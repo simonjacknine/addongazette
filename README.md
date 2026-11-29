@@ -1,9 +1,18 @@
 # Addon Gazette
 
-An in-game patch notes archive for participating addons on WoW Forever.
+**In-game patch notes for WoW Forever.** Browse and search updates from
+participating addons, and subscribe to see new releases in **Daily News**.
 
-Copy the `AddonGazette/` folder into `Interface/AddOns/`. Use `/gazette` for the
-catalog, unread news, and search, or `/gazette demo` for sample data. Left-click
-the minimap book to open Gazette. Right-click it for settings.
+[Install from source](#install) · [Integrate your addon](docs/API.md) · [Development guide](docs/DEVELOPMENT.md)
 
-[Integrate your addon](docs/API.md) · [Source layout and development](docs/DEVELOPMENT.md)
+## Install
+
+Copy the [`AddonGazette/`](AddonGazette/) folder into
+`World of Warcraft/_forever_/Interface/AddOns/`. In-game, run `/reload` if
+WoW is already open.
+
+| Open | What you get |
+| --- | --- |
+| `/gazette` | Catalog, Daily News, and search |
+| `/gazette demo` | 20 fictional addons with sample patch notes |
+| Minimap book | Left-click for Gazette. Right-click for settings. |

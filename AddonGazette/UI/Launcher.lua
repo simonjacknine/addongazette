@@ -1,3 +1,5 @@
+-- Minimap launcher and Settings canvas. Both use account-wide preferences
+-- initialized by Startup.lua.
 local _, NS = ...
 local ICON = 133741
 local de = GetLocale() == "deDE"

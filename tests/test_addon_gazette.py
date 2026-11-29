@@ -6,6 +6,7 @@ from lupa.lua51 import LuaRuntime
 
 
 ROOT = Path(__file__).resolve().parents[1]
+ADDON = ROOT / "AddonGazette"
 
 
 class GazetteTests(unittest.TestCase):
@@ -35,7 +36,7 @@ class GazetteTests(unittest.TestCase):
                 NS.StartArchive(db)
             end
         """)
-        archive = ROOT / "Archive.lua"
+        archive = ADDON / "Core/Archive.lua"
         self.assertTrue(archive.is_file(), "Gazette archive implementation is missing")
         self.load(archive, "AddonGazette")
 
@@ -44,6 +45,29 @@ class GazetteTests(unittest.TestCase):
             'local text, name = ...; assert(loadstring(text))(name, NS)',
             file.read_text(encoding="utf-8-sig"), addon,
         )
+
+    def test_manifest_loads_all_runtime_files_in_order(self):
+        manifest = (ADDON / "AddonGazette.toc").read_text(encoding="utf-8")
+        entries = [
+            entry.strip().replace(chr(92), "/")
+            for entry in manifest.splitlines()
+            if entry.strip().endswith(".lua")
+        ]
+        self.assertCountEqual(
+            entries,
+            [path.relative_to(ADDON).as_posix() for path in ADDON.rglob("*.lua")],
+        )
+        self.lua.execute((ROOT / "tests" / "wow_mock.lua").read_text(encoding="utf-8"))
+        self.lua.execute('function GetLocale() return "enUS" end')
+        for entry in entries:
+            self.load(ADDON / entry, "AddonGazette")
+        self.lua.execute("""
+            assert(type(NS.StartArchive) == "function")
+            assert(type(NS.PopulateDemo) == "function")
+            assert(type(NS.Open) == "function")
+            assert(type(NS.SetupLauncher) == "function")
+            assert(type(NS.ToggleLive) == "function")
+        """)
 
     def test_queue_initial_import_and_account_preferences(self):
         self.lua.execute("""
@@ -157,10 +181,10 @@ class GazetteTests(unittest.TestCase):
                 for _, callback in ipairs(callbacks) do callback() end
             end
         """)
-        main = ROOT / "Main.lua"
+        main = ADDON / "Core/Startup.lua"
         self.assertTrue(main.is_file(), "Gazette lifecycle implementation is missing")
-        self.load(ROOT / "Demo.lua", "AddonGazette")
-        self.load(ROOT / "Launcher.lua", "AddonGazette")
+        self.load(ADDON / "Dev/Demo.lua", "AddonGazette")
+        self.load(ADDON / "UI/Launcher.lua", "AddonGazette")
         self.load(main, "AddonGazette")
         self.lua.execute("""
             local frame = frames[1]
@@ -241,8 +265,8 @@ class GazetteTests(unittest.TestCase):
                 Hide=function(self) self.owner = nil end,
             }
         """)
-        self.load(ROOT / "Demo.lua", "AddonGazette")
-        self.load(ROOT / "UI.lua", "AddonGazette")
+        self.load(ADDON / "Dev/Demo.lua", "AddonGazette")
+        self.load(ADDON / "UI/Window.lua", "AddonGazette")
         self.lua.execute("""
             NS.Open("catalog")
             local window = AddonGazetteWindow
@@ -397,7 +421,7 @@ class GazetteTests(unittest.TestCase):
             end)))
             assert(AddonGazette.Register("Other", source(1, {1})))
         """)
-        self.load(ROOT / "UI.lua", "AddonGazette")
+        self.load(ADDON / "UI/Window.lua", "AddonGazette")
         self.lua.execute("""
             NS.Open("catalog")
             local window = AddonGazetteWindow
@@ -463,7 +487,7 @@ class GazetteTests(unittest.TestCase):
         """)
 
     def test_demo_has_twenty_addons_and_keeps_live_data_separate(self):
-        demo = ROOT / "Demo.lua"
+        demo = ADDON / "Dev/Demo.lua"
         self.assertTrue(demo.is_file(), "Gazette demo fixture is missing")
         self.load(demo, "AddonGazette")
         self.lua.execute("""
@@ -525,7 +549,7 @@ class GazetteTests(unittest.TestCase):
             end
             NS.ToggleLive = function() openedGazette = true end
         """)
-        launcher = ROOT / "Launcher.lua"
+        launcher = ADDON / "UI/Launcher.lua"
         self.assertTrue(launcher.is_file(), "Gazette launcher is missing")
         self.load(launcher, "AddonGazette")
         self.lua.execute("""

@@ -1,3 +1,5 @@
+-- Sample providers pass through the same validation as live providers. The
+-- archive supplies an in-memory receiver and subscription table.
 local _, NS = ...
 
 local catalog = {

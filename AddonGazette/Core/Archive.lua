@@ -1,3 +1,5 @@
+-- Provider contract and archive state. The public receiver always writes to
+-- the live archive, even when the window is browsing the demo archive.
 local _, NS = ...
 
 local SCHEMA = 1

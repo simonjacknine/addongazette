@@ -7,8 +7,8 @@
 ## IconTexture: Interface\Icons\INV_Misc_Book_09
 ## SavedVariables: AddonGazetteDB
 
-Archive.lua
-Demo.lua
-UI.lua
-Launcher.lua
-Main.lua
+Core\Archive.lua
+Dev\Demo.lua
+UI\Window.lua
+UI\Launcher.lua
+Core\Startup.lua

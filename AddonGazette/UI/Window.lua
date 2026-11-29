@@ -1,3 +1,5 @@
+-- Main Gazette window. The view state and pooled widgets stay local to this
+-- module. Archive reads and writes go through the addon namespace.
 local _, NS = ...
 
 local de = GetLocale() == "deDE"

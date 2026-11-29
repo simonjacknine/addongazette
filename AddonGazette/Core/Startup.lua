@@ -1,3 +1,5 @@
+-- Startup owns the UI event lifecycle and connects the live archive to
+-- slash commands, the launcher and deferred window refreshes.
 local addonName, NS = ...
 local frame = CreateFrame("Frame")
 local loggedIn, autoOpened, refreshPending

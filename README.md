@@ -3,7 +3,7 @@
 **In-game patch notes for WoW Forever.** Browse and search updates from
 participating addons, and subscribe to see new releases in **Daily News**.
 
-[Install from source](#install) · [Integrate your addon](docs/API.md) · [Development guide](docs/DEVELOPMENT.md)
+[Install from source](#install) · [Provider template](docs/PROVIDER_TEMPLATE.md) · [API reference](docs/API.md) · [Development guide](docs/DEVELOPMENT.md)
 
 ## Install
 

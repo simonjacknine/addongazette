@@ -5,6 +5,9 @@ on WoW Forever and gives players a searchable archive and an opt-in news feed.
 
 ## Quickstart
 
+For a reusable example with release history and a catalog profile, start
+with the [provider template](PROVIDER_TEMPLATE.md).
+
 1. Create `GazetteProvider.lua` in your addon folder and copy the example below.
 2. Add `GazetteProvider.lua` to your TOC after any files it uses. Optionally add
    `## X-AddonGazette: 1` to show your addon in the catalog before it loads.

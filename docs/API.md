@@ -57,8 +57,8 @@ end
 ```
 
 This example works in either load order and includes a plain-text fallback.
-For your second release, keep the first record, give the second a higher ID,
-and have the callback return every bundled record after the supplied ID.
+When you ship a second release, keep the first record and give the new one
+a higher ID. See [the two-release example](#the-fetch-callback).
 
 [Registration](#registration) · [Release IDs and archive behavior](#release-ids-and-archive-behavior) · [Content formats](#content-formats) · [Addon profile](#addon-profile) · [Errors](#errors) · [Testing](#testing)
 
@@ -82,7 +82,7 @@ when their own files load.
 | --- | --- | --- |
 | `schemaVersion` | integer | Required. Use `1`. |
 | `currentReleaseId` | integer | Required. Installed release ID, from 1 to 2,147,483,647. |
-| `currentVersion` | string | Required. Visible version, up to 80 bytes. Match the current release record's `version`. |
+| `currentVersion` | string | Required. Visible version, up to 80 bytes. When Gazette fetches a batch, the record whose `id` equals `currentReleaseId` must have exactly this `version` string. |
 | `getReleases` | function | Required. Returns a dense array of available releases. |
 | `profile` | table | Optional. Catalog name, category, description, and logo. |
 
@@ -116,24 +116,48 @@ already imported a preview or release to receive revised notes.
 
 ### The fetch callback
 
+For an update to version 1.1.0, replace the quickstart's release and provider
+tables with these. Keep the same registration code.
+
 ```lua
-getReleases = function(afterReleaseId)
-    local result = {}
-    for _, release in ipairs(bundledReleases) do
-        if release.id <= installedId
-            and (afterReleaseId == nil or release.id > afterReleaseId) then
-            result[#result + 1] = release
+local bundledReleases = {
+    { id = 1, version = "1.0.0", lines = { "Added quest filters." } },
+    { id = 2, version = "1.1.0", lines = { "Added a zone filter." } },
+}
+local installed = bundledReleases[2]
+
+local provider = {
+    schemaVersion = 1,
+    currentReleaseId = installed.id,
+    currentVersion = installed.version,
+    getReleases = function(afterReleaseId)
+        local result = {}
+        for _, release in ipairs(bundledReleases) do
+            if release.id <= installed.id
+                and (afterReleaseId == nil or release.id > afterReleaseId) then
+                result[#result + 1] = release
+            end
         end
-    end
-    return result
-end
+        return result
+    end,
+}
 ```
 
-In this snippet, `bundledReleases` is your array of release records and
-`installedId` is the same ID you pass as `currentReleaseId`. The order of
-the returned records is flexible. Every requested batch must contain the
-installed release exactly once. Every returned ID must be greater than the
-anchor when given and at most the installed ID.
+With a `nil` anchor, return all bundled releases through `currentReleaseId`.
+With an anchor, return the bundled releases whose IDs are strictly greater
+than `afterReleaseId` and at most `currentReleaseId`. The example returns
+IDs 1 and 2 for `nil`, and ID 2 for anchor 1. Record order is flexible.
+
+Gazette requests a batch on first import or when the installed ID is higher
+than its archive anchor. Every requested batch must include the record whose
+`id` equals `currentReleaseId` exactly once, with a `version` string identical
+to `currentVersion`, including case and any suffix. A missing record, a
+version mismatch, an empty array, or a `nil` result yields `invalid_batch`.
+
+When the saved anchor equals or exceeds the installed ID, Gazette skips the
+callback. If you call the callback directly with such an anchor, for example
+in a unit test, the example returns the empty array `{}`. Use an array for
+every callback result so consumers can iterate it consistently.
 
 | Player state | Gazette behavior |
 | --- | --- |
@@ -164,6 +188,15 @@ A release is a plain Lua table with these fields.
 Use UTF-8 text. Array containers are dense, one-based Lua tables without
 metatables. A selected format must be valid even when a fallback is present.
 Gazette treats provider-supplied WoW markup as literal text.
+
+### Plain text
+
+Use `lines = { "First note", "Second note" }` for plain text or as a fallback
+for older Gazette receivers. Each element starts a new logical line. Long
+lines wrap to fit the view. Every element must be a nonempty string up to
+2,048 bytes. A newline (`\n`) or other control character inside an element
+makes the selected batch invalid. Use separate array elements for line
+breaks, or use Markdown when you want paragraphs separated by blank lines.
 
 ### Markdown
 
@@ -218,10 +251,9 @@ blocks = {
 | `underline` | Optional boolean. A line is drawn beneath the block, below the last visual line when it wraps. |
 | `italic` and `italicFont` | Set `italic = true` together with a relative path to a bundled italic TTF. Gazette uses the native preset if WoW cannot load the TTF. |
 
-Style fields apply to the whole block. Paths use forward slashes and resolve
-relative to your addon folder. Font paths are limited to 160 bytes.
-Use `lines = { "First note", "Second note" }` for plain text or for the
-fallback that older Gazette receivers can render.
+Style fields apply to the whole block. Font paths are relative to your addon
+folder and limited to 160 bytes. Use forward slashes without a leading slash,
+as in `Media/Italic.ttf`.
 
 ### Batch limits
 
@@ -257,17 +289,23 @@ profile = {
 | `title` | Optional display name up to 96 bytes. Falls back to the TOC title, then to the technical addon name. |
 | `category` | Optional. Use `"quests"`, `"combat"`, `"interface"`, `"utility"`, or `"other"`. Omission uses Other. |
 | `description` | Optional tooltip text up to 240 bytes. Use one line of plain text. |
-| `logo` | Optional positive WoW FileDataID or relative `.tga`/`.blp` asset path up to 160 bytes. Use forward slashes and bundle the asset in your own addon. |
+| `logo` | Optional positive WoW FileDataID or relative `.tga`/`.blp` asset path up to 160 bytes. Bundle the asset in your addon and use forward slashes without a leading slash, as in `Media/GazetteLogo.tga`. |
 
 Gazette displays logos at 44 × 44 UI units in the catalog and the news feed.
 A square 64 × 64 source image is suitable. A missing or unloadable logo falls
 back to the Gazette book. The catalog's **All** and **Subscribed** tabs are
 player filters. Assign an actual category key to your provider.
 
-Gazette saves the supplied profile on successful registration. Register again
-with the same release ID to update it without fetching notes. Supplying a profile
-replaces its fields as a whole. Omit `profile` to retain the previously
-stored profile. You can choose the title and description for the current locale.
+Gazette saves the supplied profile on successful registration. After that,
+a valid registration for the same addon name and release ID in the same
+session returns `true` without fetching notes again. You can use it to
+update the title and description for a new locale. Archived patch notes
+retain the text imported earlier.
+
+A valid registration for the same addon name with a different release ID
+in that session returns `already_registered`. Reload the UI to register the
+newly installed ID. Supplying a profile replaces its fields as a whole.
+Omit `profile` to retain the stored profile.
 
 ## Errors
 
@@ -281,7 +319,7 @@ its catalog status after Gazette loads.
 | `unsupported_schema` | Use schema version `1` with an API v1 receiver. |
 | `invalid_profile` | Check optional field types, lengths, category keys, and asset paths. |
 | `busy` | Registration ran during a fetch. Keep fetch callbacks free of nested registration calls. |
-| `already_registered` | The same technical name already registered successfully with a different installed ID this session. Register the installed release once per load. |
+| `already_registered` | The addon already registered successfully this session with a different installed ID. Reload the UI to register the new ID. A repeat registration with the same ID can update the profile. |
 | `provider_error` | The callback raised a Lua error. Fix the callback and retry. |
 | `invalid_batch` | Check array shape, duplicate IDs, range, installed record and version match, content format, and limits. |
 

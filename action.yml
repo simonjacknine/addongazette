@@ -33,9 +33,30 @@ inputs:
     required: false
     default: enUS
   id-strategy:
-    description: Release ID strategy
+    description: numeric for X.Y.Z or sequence for a persistent counter
     required: false
     default: numeric
+  state:
+    description: Path to a persistent local JSON ledger
+    required: false
+  state-branch:
+    description: Shared Git branch gazette-state/NAME on origin
+    required: false
+  init-state:
+    description: Initialize a new ledger once. Supply previous to migrate existing IDs.
+    required: false
+    default: 'false'
+  translations:
+    description: Additional changelogs, one locale=path per line
+    required: false
+  history-limit:
+    description: auto, all or a number from 1 to 256
+    required: false
+    default: auto
+  allow-trim:
+    description: Allow validation to omit only an old prefix of the previous history
+    required: false
+    default: 'false'
   archive:
     description: Final game ZIP for verify-zip
     required: false
@@ -69,5 +90,11 @@ runs:
         GAZETTE_TAG: ${{ inputs.tag }}
         GAZETTE_CONTENT_LOCALE: ${{ inputs.content-locale }}
         GAZETTE_ID_STRATEGY: ${{ inputs.id-strategy }}
+        GAZETTE_STATE: ${{ inputs.state }}
+        GAZETTE_STATE_BRANCH: ${{ inputs.state-branch }}
+        GAZETTE_INIT: ${{ inputs.init-state }}
+        GAZETTE_TRANSLATIONS: ${{ inputs.translations }}
+        GAZETTE_HISTORY_LIMIT: ${{ inputs.history-limit }}
+        GAZETTE_ALLOW_TRIM: ${{ inputs.allow-trim }}
         GAZETTE_ARCHIVE: ${{ inputs.archive }}
       run: bash "$GITHUB_ACTION_PATH/tools/action.sh"

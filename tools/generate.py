@@ -1,16 +1,18 @@
 """Generate self-contained API v1 providers in an addon's staging directory."""
+
 import hashlib
 import html
 import json
 import os
-from pathlib import Path
 import re
 import subprocess
 import sys
 import tempfile
 import zipfile
+from pathlib import Path
 
 from build import ROOT, adapter
+from history import Store, key, merge, retain, seed, write_atomic
 
 TOOLS = ROOT / "tools"
 MARKER = b"-- Addon Gazette generated provider v1 / SHA256 "
@@ -23,13 +25,31 @@ def arguments(commands):
         parser.add_argument("--changelog", type=Path, default=Path("CHANGELOG.md"))
         parser.add_argument("--tag", help="target tag, defaults to TOC version or newest entry")
         parser.add_argument("--toc", type=Path, help="packaged TOC with its final version")
-        parser.add_argument("--output", "--provider", type=Path, help="default GazetteProvider.lua beside TOC")
+        parser.add_argument(
+            "--output", "--provider", type=Path, help="default GazetteProvider.lua beside TOC"
+        )
         parser.add_argument("--name", help="technical addon folder name, defaults to TOC stem")
         parser.add_argument("--content-locale", default="enUS")
         parser.add_argument("--previous", type=Path, help="trusted previously published provider")
-        parser.add_argument("--id-strategy", choices=["numeric"], default="numeric")
-        parser.add_argument("--dry-run", action="store_true", default=mode=="preview")
-        parser.add_argument("--github-output", type=Path, help="write safe summary fields for Actions")
+        parser.add_argument("--id-strategy", choices=["numeric", "sequence"], default="numeric")
+        parser.add_argument("--translation", action="append", default=[], metavar="LOCALE=FILE")
+        parser.add_argument(
+            "--history-limit", default="auto", help="auto, all or a cap from 1 to 256"
+        )
+        storage = parser.add_mutually_exclusive_group()
+        storage.add_argument(
+            "--state", type=Path, help="persistent release ledger outside the addon"
+        )
+        storage.add_argument("--state-branch", help="dedicated branch gazette-state/NAME on origin")
+        parser.add_argument(
+            "--init-state",
+            action="store_true",
+            help="start a new ledger, optionally from --previous",
+        )
+        parser.add_argument("--dry-run", action="store_true", default=mode == "preview")
+        parser.add_argument(
+            "--github-output", type=Path, help="write safe summary fields for Actions"
+        )
     parser = commands.add_parser("verify-zip", help="check the provider in the final game ZIP")
     parser.add_argument("archive", type=Path)
     parser.add_argument("--toc", required=True, type=Path)
@@ -37,19 +57,21 @@ def arguments(commands):
     parser.add_argument("--name")
 
 
-def version_key(text):
-    return re.sub(r"^v(?=[0-9])", "", text.strip()) if text else ""
-
-
 def parse(requests):
     # The browser and the CLI share the exact same Markdown and version rules.
     try:
-        job = subprocess.run(["node", ROOT/"site/changelog.js"], timeout=20,
-                             input=json.dumps(requests).encode(), capture_output=True)
+        job = subprocess.run(
+            ["node", ROOT / "site/changelog.js"],
+            timeout=20,
+            input=json.dumps(requests).encode(),
+            capture_output=True,
+        )
     except FileNotFoundError as exc:
         raise ValueError("Install Node.js 20+ for generation") from exc
     if job.returncode:
-        raise ValueError(job.stderr.decode(errors="replace").strip() or "Markdown conversion failed")
+        raise ValueError(
+            job.stderr.decode(errors="replace").strip() or "Markdown conversion failed"
+        )
     return json.loads(job.stdout)
 
 
@@ -62,18 +84,37 @@ def literal(value, indent=0):
     if type(value) in (int, bool):
         return json.dumps(value)
     if isinstance(value, list):
-        items = [literal(v,indent+1) for v in value]
+        items = [literal(v, indent + 1) for v in value]
     elif isinstance(value, dict):
-        items = [f"[{literal(k)}] = {literal(v,indent+1)}" for k,v in sorted(value.items())]
+        items = [f"[{literal(k)}] = {literal(v, indent + 1)}" for k, v in sorted(value.items())]
     else:
         raise ValueError("unsupported provider value")
-    padding = "    "*indent
-    return "{\n" + "".join(padding+"    "+item+",\n" for item in items) + padding+"}"
+    padding = "    " * indent
+    return "{\n" + "".join(padding + "    " + item + ",\n" for item in items) + padding + "}"
 
 
-def render(rows, locale):
-    code = "local profile = " + literal({"locale":locale}) + "\nlocal releases = " + literal(rows)
-    body = (code + "\n\n" + adapter()).encode()
+def render(rows, state):
+    fallback = state["fallback"]
+    localized = len(state["languages"]) > 1
+    chunks = []
+    if localized:
+        chunks += ["local language = GetLocale()", "local profile, releases"]
+    for locale in sorted(state["languages"], key=lambda lang: lang == fallback):
+        profile = dict(state["profiles"].get(locale, {"locale": locale}))
+        releases = [dict(e["notes"][locale], id=e["id"], version=e["version"]) for e in rows]
+        if localized:
+            if locale == fallback:
+                chunks.append("else")
+            else:
+                branch = "if" if len(chunks) == 2 else "elseif"
+                chunks.append(f"{branch} language == {literal(locale)} then")
+            profile.update(locale=locale, refreshLocale=True)
+        prefix = "    " if localized else "local "
+        chunks.append(prefix + "profile = " + literal(profile, int(localized)))
+        chunks.append(prefix + "releases = " + literal(releases, int(localized)))
+    if localized:
+        chunks.append("end")
+    body = ("\n".join(chunks) + "\n\n" + adapter()).encode()
     return MARKER + hashlib.sha256(body).hexdigest().encode() + b"\n" + body
 
 
@@ -89,91 +130,159 @@ def original(path):
     return data
 
 
-def write_atomic(path, data):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as tmp:
-        tmp.write(data)
-    scratch = Path(tmp.name)
-    try:
-        scratch.chmod(0o644)
-        os.replace(scratch, path)
-    finally:
-        scratch.unlink(missing_ok=True)
-
-
-def validate_file(path, name, locale, previous=None):
-    cmd = [sys.executable, "-I", TOOLS/"gazette", "--worker", "validate", path,
-           "--name", name, "--locale", locale]
+def validate_file(path, name, locale, previous=None, trim=False, snapshot=False):
+    cmd = [
+        sys.executable,
+        "-I",
+        TOOLS / "gazette",
+        "--worker",
+        "validate",
+        path,
+        "--name",
+        name,
+        "--locale",
+        locale,
+    ]
     if previous:
         cmd.extend(["--previous", previous])
+    if trim:
+        cmd.append("--allow-trim")
+    if snapshot:
+        cmd.append("--snapshot")
     result = subprocess.run(cmd, capture_output=True, text=True, timeout=10)
     if result.returncode:
         raise ValueError(f"{locale} · {result.stderr.strip() or 'validation failed'}")
 
+    if snapshot:
+        return json.loads(result.stdout)
+
 
 def verify_zip(args, check_toc):
     provider = args.provider or args.toc.with_name("GazetteProvider.lua")
-    check_toc(args.toc, provider)
+    if not check_toc(args.toc, provider):
+        raise ValueError("Missing final TOC version")
     folder = args.name or args.toc.stem
     with zipfile.ZipFile(args.archive) as archive:
         for path in (args.toc, provider):
-            entry = folder+"/"+path.resolve().relative_to(args.toc.resolve().parent).as_posix()
-            if archive.namelist().count(entry)!=1:
+            entry = folder + "/" + path.resolve().relative_to(args.toc.resolve().parent).as_posix()
+            if archive.namelist().count(entry) != 1:
                 raise ValueError(f"ZIP must contain {entry} exactly once")
-            if archive.getinfo(entry).file_size!=path.stat().st_size or archive.read(entry)!=path.read_bytes():
+            if (
+                archive.getinfo(entry).file_size != path.stat().st_size
+                or archive.read(entry) != path.read_bytes()
+            ):
                 raise ValueError(f"ZIP differs from the checked file {entry}")
     print("OK · ZIP matches the staged TOC and provider")
 
 
 def generate(args, read_source, check_toc):
-    output = args.output or (args.toc.parent if args.toc else Path.cwd())/"GazetteProvider.lua"
+    output = args.output or (args.toc.parent if args.toc else Path.cwd()) / "GazetteProvider.lua"
     if not LOCALE.fullmatch(args.content_locale):
         raise ValueError("Use a content locale such as enUS or deDE")
     name = args.name or (args.toc.stem if args.toc else "MyAddon")
-    if not re.fullmatch(r"!*[A-Za-z0-9_-]+",name):
+    if not re.fullmatch(r"!*[A-Za-z0-9_-]+", name):
         raise ValueError("Invalid addon name")
-    toc_version = check_toc(args.toc,output) if args.toc else None
-    target = version_key(args.tag or toc_version)
-    if toc_version and version_key(toc_version)!=target:
+    toc_version = check_toc(args.toc, output) if args.toc else None
+    if args.toc and not toc_version:
+        raise ValueError("Missing final TOC version")
+    target = key(args.tag or toc_version)
+    if toc_version and key(toc_version) != target:
         raise ValueError("TOC version differs from target tag")
+    if args.id_strategy == "sequence" and not (args.state or args.state_branch):
+        raise ValueError("The sequence strategy requires --state or --state-branch")
+    if args.init_state and not (args.state or args.state_branch):
+        raise ValueError("--init-state requires --state or --state-branch")
+    if args.state and (
+        args.state.resolve() == output.resolve() or args.state.suffix.lower() != ".json"
+    ):
+        raise ValueError("State must be a separate .json file")
     old = original(output) if not args.dry_run else None
-    request = dict(file=str(args.changelog), source=read_source(args.changelog), numeric=True, target=target)
-    rows, = parse([request])
-    for row in rows:
-        del row["line"]
-        if toc_version and toc_version.startswith("v") and toc_version!=target:
-            row["version"]="v"+row["version"]
+    files = {args.content_locale: args.changelog}
+    for spec in args.translation:
+        lang, sep, path = spec.partition("=")
+        if not LOCALE.fullmatch(lang) or not sep or not path or lang in files:
+            raise ValueError("Use unique translations such as --translation deDE=CHANGELOG.de.md")
+        files[lang] = Path(path)
+    identity = dict(
+        schema=1,
+        addon=name,
+        strategy=args.id_strategy,
+        fallback=args.content_locale,
+        languages=sorted(files),
+    )
+    store = Store(args.state, args.state_branch) if args.state or args.state_branch else None
+    state = (
+        store.load(identity, args.init_state) if store else dict(identity, entries=[], profiles={})
+    )
+    if args.init_state and args.previous:
+        seed(
+            state, {lang: validate_file(args.previous, name, lang, snapshot=True) for lang in files}
+        )
+    requests = [
+        dict(
+            file=str(path),
+            source=read_source(path),
+            numeric=args.id_strategy == "numeric",
+            target=target,
+        )
+        for path in files.values()
+    ]
+    languages = dict(zip(files, parse(requests), strict=True))
+    selected = merge(state, languages, target, toc_version)
+    rows = retain(selected, args.history_limit)
     current = rows[-1]
-    if toc_version and current["version"]!=toc_version:
-        raise ValueError("TOC version differs from currentVersion")
-    data = render(rows,args.content_locale)
+    data = render(rows, state)
+    if len(data) > 8 * 1024 * 1024:
+        raise ValueError("Generated provider exceeds 8 MiB. Reduce --history-limit.")
     with tempfile.TemporaryDirectory() as work:
-        candidate = Path(work)/"GazetteProvider.lua"
+        candidate = Path(work) / "GazetteProvider.lua"
         candidate.write_bytes(data)
-        validate_file(candidate,name,args.content_locale,args.previous or (output if old else None))
+        for lang in files:
+            validate_file(
+                candidate,
+                name,
+                lang,
+                args.previous or (output if old else None),
+                len(rows) < len(selected),
+            )
     if args.dry_run:
         if not args.github_output:
             sys.stdout.buffer.write(data)
-    elif data!=old:
-        if original(output)!=old:
+    else:
+        if original(output) != old:
             raise ValueError("Concurrent provider update, retry the build")
-        write_atomic(output,data)
+        if store:
+            store.commit(state)
+        if data != old:
+            write_atomic(output, data)
     label = "preview" if args.dry_run else "generated"
-    print(f"OK · {label} · {name} · {len(rows)} release(s) · installed ID {current['id']} · {current['version']}",
-          file=sys.stderr)
+    print(
+        f"OK · {label} · {name} · {len(rows)} release(s) · installed ID {current['id']} · {current['version']}",
+        file=sys.stderr,
+    )
     if args.github_output:
-        fields = {"release-id":current["id"], "version":current["version"],
-                  "release-count":len(rows), "provider-path":"" if args.dry_run else str(output)}
-        if any(re.search(r"[\r\n]",str(v)) for v in fields.values()):
+        fields = {
+            "release-id": current["id"],
+            "version": current["version"],
+            "release-count": len(rows),
+            "provider-path": "" if args.dry_run else str(output),
+        }
+        if any(re.search(r"[\r\n]", str(v)) for v in fields.values()):
             raise ValueError("Cannot export multiline action outputs")
-        with args.github_output.open("a",encoding="utf-8") as handle:
-            for key, value in fields.items():
-                print(f"{key}={value}",file=handle)
+        with args.github_output.open("a", encoding="utf-8") as handle:
+            for field, value in fields.items():
+                print(f"{field}={value}", file=handle)
         if os.environ.get("GITHUB_STEP_SUMMARY"):
-            with open(os.environ["GITHUB_STEP_SUMMARY"],"a",encoding="utf-8") as summary:
-                print(f"### Gazette {label} · {name} · {len(rows)} release(s) · ID {current['id']}", file=summary)
+            with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+                print(
+                    f"### Gazette {label} · {name} · {len(rows)} release(s) · ID {current['id']}",
+                    file=summary,
+                )
                 if args.dry_run:
                     excerpt = data.decode()[:16000]
-                    print("<pre>"+html.escape(excerpt)+"</pre>", file=summary)
-                    if len(data.decode())>len(excerpt):
-                        print("Showing the first 16,000 characters. Run gazette preview locally for all notes.",file=summary)
+                    print("<pre>" + html.escape(excerpt) + "</pre>", file=summary)
+                    if len(data.decode()) > len(excerpt):
+                        print(
+                            "Showing the first 16,000 characters. Run gazette preview locally for all notes.",
+                            file=summary,
+                        )

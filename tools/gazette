@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Check a standalone Gazette provider with the addon's Lua 5.1 receiver."""
+
 import argparse
+import json
 import re
 import subprocess
 import sys
@@ -19,20 +21,27 @@ def read_source(path):
 
 def check_toc(path, provider):
     entries = read_source(path).splitlines()
-    files = [line.strip().replace("\\", "/") for line in entries
-             if line.strip() and not line.lstrip().startswith("#")]
+    files = [
+        line.strip().replace("\\", "/")
+        for line in entries
+        if line.strip() and not line.lstrip().startswith("#")
+    ]
     relative = provider.resolve().relative_to(path.resolve().parent).as_posix()
     if files.count(relative) != 1:
         raise ValueError(f"TOC must list {relative} exactly once")
-    for line in entries:
-        match = re.fullmatch(r"##\s*Version:\s*(.+)", line.strip(), re.I)
-        if match:
-            return match.group(1).strip()
-    return None
+    versions = [
+        match[1].strip()
+        for line in entries
+        if (match := re.fullmatch(r"##\s*Version:\s*(.*)", line.strip(), re.IGNORECASE))
+    ]
+    if len(versions) > 1 or versions == [""]:
+        raise ValueError("Expected one non-empty TOC version")
+    return versions[0] if versions else None
 
 
 def validate(args):
-    from lupa.lua51 import LuaRuntime, LuaError
+    from lupa.lua51 import LuaError, LuaRuntime
+
     version = check_toc(args.toc, args.provider) if args.toc else None
     name = args.name or (args.toc.stem if args.toc else "MyAddon")
     if not re.fullmatch("[a-z]{2}[A-Z]{2}", args.locale):
@@ -42,33 +51,59 @@ def validate(args):
     for module in ("Database", "Provider", "Archive"):
         lua.execute(read_source(CORE / (module + ".lua")), "AddonGazette", ns)
     try:
-        return lua.execute(read_source(TOOLS / "validate.lua"), ns, name, args.locale,
-                           read_source(args.provider), read_source(args.previous) if args.previous else None,
-                           version)
+        result = lua.execute(
+            read_source(TOOLS / "validate.lua"),
+            ns,
+            name,
+            args.locale,
+            read_source(args.provider),
+            read_source(args.previous) if args.previous else None,
+            version,
+            args.allow_trim,
+            args.snapshot,
+        )
+        if args.snapshot:
+            from history import snapshot
+
+            return json.dumps(snapshot(name, *result), ensure_ascii=False)
+        return result
     except LuaError as exc:
         raise ValueError(str(exc).split("\n")[0] or "Lua execution failed") from exc
 
 
 def main():
-    sys.path.insert(0,str(TOOLS))
+    sys.path.insert(0, str(TOOLS))
     import generate
+
     parser = argparse.ArgumentParser(prog="gazette", description=__doc__)
     sub = parser.add_subparsers(required=True, dest="command")
     generate.arguments(sub)
     check = sub.add_parser("validate", help="test a trusted, standalone Lua provider")
     check.add_argument("provider", type=Path)
-    check.add_argument("--toc", type=Path, help="check the provider entry and version in this manifest")
-    check.add_argument("--name", help="technical addon folder name (defaults to TOC stem or MyAddon)")
+    check.add_argument(
+        "--toc", type=Path, help="check the provider entry and version in this manifest"
+    )
+    check.add_argument(
+        "--name", help="technical addon folder name (defaults to TOC stem or MyAddon)"
+    )
     check.add_argument("--locale", default="enUS", help="simulated GetLocale() value")
-    check.add_argument("--previous", type=Path, help="compare IDs and content with a published provider")
+    check.add_argument(
+        "--previous", type=Path, help="compare IDs and content with a published provider"
+    )
+    check.add_argument(
+        "--allow-trim",
+        action="store_true",
+        help="permit removal strictly below the oldest bundled ID",
+    )
+    check.add_argument("--snapshot", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
     try:
-        if args.command=="verify-zip":
-            return generate.verify_zip(args,check_toc)
-        if args.command!="validate":
-            return generate.generate(args,read_source,check_toc)
+        if args.command == "verify-zip":
+            return generate.verify_zip(args, check_toc)
+        if args.command != "validate":
+            return generate.generate(args, read_source, check_toc)
         result = validate(args)
-        print("OK · " + result)
+        print(result if args.snapshot else "OK · " + result)
     except ImportError:
         parser.exit(2, "Install Lupa with python3 -m pip install -r tests/requirements.txt\n")
     except (OSError, ValueError, MemoryError, zipfile.BadZipFile, subprocess.TimeoutExpired) as exc:
@@ -82,8 +117,10 @@ if __name__ == "__main__":
         main()
     else:
         try:
-            timeout = 10 if sys.argv[1:2]==["validate"] else 180
-            process = subprocess.run([sys.executable, "-I", __file__, "--worker", *sys.argv[1:]], timeout=timeout)
+            timeout = 10 if sys.argv[1:2] == ["validate"] else 180
+            process = subprocess.run(
+                [sys.executable, "-I", __file__, "--worker", *sys.argv[1:]], timeout=timeout
+            )
         except subprocess.TimeoutExpired:
             sys.exit(f"ERROR · command exceeded {timeout} seconds")
         sys.exit(process.returncode if process.returncode >= 0 else 1)

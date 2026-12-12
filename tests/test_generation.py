@@ -1,9 +1,12 @@
 """Public CLI and release pipeline regression tests. No network or external repos."""
-from pathlib import Path
+
+import os
 import subprocess
 import sys
 import tempfile
 import unittest
+import zipfile
+from pathlib import Path
 
 from lupa.lua51 import LuaRuntime
 
@@ -55,8 +58,9 @@ class Generation(unittest.TestCase):
         self.toc.write_text(f"## Version: {version}\nGazetteProvider.lua\n")
 
     def cli(self, *args, error=None):
-        result = subprocess.run([sys.executable, CLI, *args], cwd=self.root, text=True,
-                                capture_output=True, timeout=30)
+        result = subprocess.run(
+            [sys.executable, CLI, *args], cwd=self.root, text=True, capture_output=True, timeout=30
+        )
         if error is not None:
             self.assertNotEqual(result.returncode, 0)
             self.assertNotIn("Traceback", result.stderr)
@@ -72,63 +76,234 @@ class Generation(unittest.TestCase):
         return lua.globals().AddonGazettePendingV1[1][2]
 
     def test_numeric_preview_generate_and_replay(self):
-        flags = ["--toc",self.toc,"--tag","v1.10.0","--content-locale","deDE"]
+        flags = ["--toc", self.toc, "--tag", "v1.10.0", "--content-locale", "deDE"]
         preview = self.cli("preview", *flags).stdout
         self.assertFalse(self.output.exists())
-        self.assertEqual(preview,self.cli("generate","--dry-run",*flags).stdout)
-        self.cli("generate",*flags)
-        self.assertEqual(preview,self.output.read_text())
-        self.cli("generate",*flags)
-        self.assertEqual(preview,self.output.read_text())
-        self.assertIn((ROOT/"LICENSE").read_text().strip(),preview)
-        self.assertNotIn("Draft",preview)
-        p=self.provider()
-        self.assertEqual((p.currentReleaseId,p.currentVersion,p.profile.locale),(1010000,"1.10.0","deDE"))
-        rows=p.getReleases(None)
-        self.assertEqual((len(rows),rows[1].id,rows[1].lines[1]),(2,1009009,"Hello world."))
-        r=p.getReleases(1009009)[1]
-        self.assertEqual(r.date,"2026-12-12")
-        self.assertEqual([r.changes[i].type for i in range(1,7)],
-                         ["new","improved","fixed","important","important","important"])
-        self.assertEqual(r.lines[1],"Neue Kartenfilter für Quests.")
-        self.assertEqual(r.lines[2],"Die Suche reagiert schneller.")
-        self.assertIn('C:\\Karte',r.lines[3])
-        self.assertIn("Security",r.lines[6])
-        self.cli("validate",self.output,"--toc",self.toc)
+        self.assertEqual(preview, self.cli("generate", "--dry-run", *flags).stdout)
+        self.cli("generate", *flags)
+        self.assertEqual(preview, self.output.read_text())
+        self.cli("generate", *flags)
+        self.assertEqual(preview, self.output.read_text())
+        self.assertIn((ROOT / "LICENSE").read_text().strip(), preview)
+        self.assertNotIn("Draft", preview)
+        p = self.provider()
+        self.assertEqual(
+            (p.currentReleaseId, p.currentVersion, p.profile.locale), (1010000, "1.10.0", "deDE")
+        )
+        rows = p.getReleases(None)
+        self.assertEqual((len(rows), rows[1].id, rows[1].lines[1]), (2, 1009009, "Hello world."))
+        r = p.getReleases(1009009)[1]
+        self.assertEqual(r.date, "2026-12-12")
+        self.assertEqual(
+            [r.changes[i].type for i in range(1, 7)],
+            ["new", "improved", "fixed", "important", "important", "important"],
+        )
+        self.assertEqual(r.lines[1], "Neue Kartenfilter für Quests.")
+        self.assertEqual(r.lines[2], "Die Suche reagiert schneller.")
+        self.assertIn("C:\\Karte", r.lines[3])
+        self.assertIn("Security", r.lines[6])
+        self.cli("validate", self.output, "--toc", self.toc)
 
     def test_select_tag_and_use_final_toc_spelling(self):
         self.manifest("v1.9.9")
-        self.cli("generate","--toc",self.toc)
-        p=self.provider()
-        self.assertEqual((p.currentVersion,p.currentReleaseId),("v1.9.9",1009009))
-        self.assertNotIn("Kartenfilter",self.output.read_text())
-        before=self.output.read_bytes()
-        self.cli("generate","--toc",self.toc,"--tag","v1.10.0",error="TOC version")
-        self.assertEqual(before,self.output.read_bytes())
+        self.cli("generate", "--toc", self.toc)
+        p = self.provider()
+        self.assertEqual((p.currentVersion, p.currentReleaseId), ("v1.9.9", 1009009))
+        self.assertNotIn("Kartenfilter", self.output.read_text())
+        before = self.output.read_bytes()
+        self.cli("generate", "--toc", self.toc, "--tag", "v1.10.0", error="TOC version")
+        self.assertEqual(before, self.output.read_bytes())
 
     def test_bad_sources_and_edited_providers_are_protected(self):
-        for text,reason in [
-            ("## 1.0.0\n- One\n## [v1.0.0]\n- Two","duplicate"),
-            ("## 1.0.0\n### Typos\n- Whoops","CHANGELOG.md:2"),
-            ("## 1.0.0\n### Added","empty"),
-            ("## 1.0.0\n- A","not found"),
-            ("## 1.0.0-beta.1\n- Beta","numeric"),
-            ("## 1.1000.0\n- Too big","numeric"),
-            ("## 0.0.0\n- Zero","numeric"),
-            ("## 1.0.0\n- "+"ä"*1025,"2048")]:
+        for text, reason in [
+            ("## 1.0.0\n- One\n## [v1.0.0]\n- Two", "duplicate"),
+            ("## 1.0.0\n### Typos\n- Whoops", "CHANGELOG.md:2"),
+            ("## 1.0.0\n### Added", "empty"),
+            ("## 1.0.0\n- A", "not found"),
+            ("## 1.0.0-beta.1\n- Beta", "numeric"),
+            ("## 1.1000.0\n- Too big", "numeric"),
+            ("## 0.0.0\n- Zero", "numeric"),
+            ("## 1.0.0\n- " + "ä" * 1025, "2048"),
+        ]:
             with self.subTest(reason=reason):
                 self.log.write_text(text)
-                extra=["--tag","1.1.0"] if reason=="not found" else []
-                self.cli("generate",*extra,error=reason)
+                extra = ["--tag", "1.1.0"] if reason == "not found" else []
+                self.cli("generate", *extra, error=reason)
                 self.assertFalse(self.output.exists())
         self.log.write_text(LOG)
         self.output.write_text("-- handwritten")
-        self.cli("generate",error="overwrite")
-        self.assertEqual(self.output.read_text(),"-- handwritten")
+        self.cli("generate", error="overwrite")
+        self.assertEqual(self.output.read_text(), "-- handwritten")
 
     def test_real_changelog(self):
-        self.cli("generate","--changelog",ROOT/"CHANGELOG.md")
-        p=self.provider()
-        self.assertEqual(p.currentReleaseId,1000000)
-        self.assertEqual(len(p.getReleases(None)[1].lines),
-                         sum(line.startswith("- ") for line in (ROOT/"CHANGELOG.md").read_text().splitlines()))
+        self.cli("generate", "--changelog", ROOT / "CHANGELOG.md")
+        p = self.provider()
+        self.assertEqual(p.currentReleaseId, 1000000)
+        self.assertEqual(
+            len(p.getReleases(None)[1].lines),
+            sum(line.startswith("- ") for line in (ROOT / "CHANGELOG.md").read_text().splitlines()),
+        )
+
+    def test_sequence_translation_and_unchanged_rebuild(self):
+        state = self.root / "gazette.json"
+        fr = self.root / "fr.md"
+        self.log.write_text(LOG.replace("1.10.0", "1.10.0-beta.1"))
+        fr.write_text(self.log.read_text().replace("Kartenfilter", "Cartes"))
+        args = [
+            "--id-strategy",
+            "sequence",
+            "--state",
+            state,
+            "--content-locale",
+            "deDE",
+            "--translation",
+            f"frFR={fr}",
+            "--name",
+            "Atlas",
+        ]
+        self.cli("generate", *args, error="init-state")
+        self.cli("generate", *args, "--init-state", "--dry-run")
+        self.assertFalse(state.exists())
+        self.cli("generate", *args, "--init-state")
+        before = (state.read_bytes(), self.output.read_bytes())
+        self.cli("generate", *args)
+        self.assertEqual(before, (state.read_bytes(), self.output.read_bytes()))
+        self.assertEqual(self.provider().currentReleaseId, 2)
+        self.assertEqual(self.provider("frFR").currentVersion, "1.10.0-beta.1")
+        self.assertIn("Cartes", self.provider("frFR").getReleases(1)[1].lines[1])
+        self.assertEqual(self.provider("enUS").profile.locale, "deDE")
+        self.assertTrue(self.provider("frFR").profile.refreshLocale)
+        fr.write_text(fr.read_text().replace("Cartes", "EDIT"))
+        self.cli("generate", *args, error="published")
+        self.assertEqual(before, (state.read_bytes(), self.output.read_bytes()))
+        fr.write_text("## 1.9.9\n- One")
+        self.cli("generate", *args, error="versions")
+        state.write_bytes(before[0].replace(b"1.9.9", b"0.9.9"))
+        self.cli("generate", *args, error="checksum")
+
+    def test_migrate_preserves_old_ids_text_and_profile(self):
+        for variant in ["Basic", "Structured", "Markdown", "ExistingChangelog"]:
+            with self.subTest(variant=variant):
+                previous = ROOT / "examples" / variant / "GazetteProvider.lua"
+                self.log.write_text("## 2.0.0\n### Fixed\n- Next version.")
+                output = self.root / (variant + ".lua")
+                argv = [
+                    "--id-strategy",
+                    "sequence",
+                    "--state",
+                    self.root / (variant + ".json"),
+                    "--name",
+                    variant,
+                    "--output",
+                    output,
+                ]
+                result = self.cli("generate", *argv, "--init-state", "--previous", previous)
+                self.assertIn(
+                    "installed ID "
+                    + str(
+                        {"Basic": 2, "Structured": 3, "Markdown": 2, "ExistingChangelog": 121}[
+                            variant
+                        ]
+                    ),
+                    result.stderr,
+                )
+                self.cli("validate", output, "--previous", previous, "--name", variant)
+                self.cli("generate", *argv)
+                if variant == "Structured":
+                    self.assertIn("My Quest Addon", output.read_text())
+
+    def test_limit_keeps_newest_suffix_and_previous_check_stays_strict(self):
+        self.log.write_text("".join(f"## 1.0.{i}\n- Entry {i}\n" for i in range(256, -1, -1)))
+        self.cli("generate", "--history-limit", "all", error="256")
+        result = self.cli("generate")
+        self.assertIn("trimmed 1", result.stderr)
+        self.assertEqual(len(self.provider().getReleases(None)), 256)
+        prior = self.root / "prior.lua"
+        prior.write_bytes(self.output.read_bytes())
+        self.cli("generate", "--history-limit", "2", "--previous", prior)
+        self.assertEqual(len(self.provider().getReleases(None)), 2)
+        self.cli("validate", self.output, "--previous", prior, error="published ID")
+        self.cli("validate", self.output, "--previous", prior, "--allow-trim")
+        self.assertEqual(self.provider().getReleases(None)[1].id, 1000255)
+
+    def test_state_branch_can_be_reused_across_workspaces(self):
+        remote = self.root / "remote.git"
+
+        def git(*args):
+            return subprocess.check_output(
+                ["git", *args], cwd=self.root, text=True, stderr=subprocess.STDOUT
+            )
+
+        git("init", "--bare", str(remote))
+        git("init")
+        git("remote", "add", "origin", str(remote))
+        args = [
+            "--id-strategy",
+            "sequence",
+            "--state-branch",
+            "gazette-state/Atlas",
+            "--name",
+            "Atlas",
+        ]
+        self.cli("generate", *args, "--init-state")
+        self.assertIn("gazette-state/Atlas", git("ls-remote", "origin"))
+        self.log.write_text("## 2.0.0-rc\n- New\n" + LOG.removeprefix("# Changelog"))
+        self.cli("generate", *args)
+        self.assertEqual(self.provider().currentReleaseId, 3)
+        self.cli("generate", "--state-branch", "main", error="gazette-state/")
+
+    def test_localized_migration_and_historical_build(self):
+        previous = ROOT / "examples/Localized/GazetteProvider.lua"
+        de = self.root / "de.md"
+        self.log.write_text("## 2.0.0\n- Two\n## 1.0.0\n- One")
+        de.write_text("## 2.0.0\n- Zwei\n## 1.0.0\n- Eins")
+        args = [
+            "--id-strategy",
+            "sequence",
+            "--state",
+            self.root / "state.json",
+            "--translation",
+            f"deDE={de}",
+        ]
+        self.cli("generate", *args, "--init-state", "--previous", previous)
+        self.assertIn("Questliste", self.provider("deDE").getReleases(None)[1].lines[1])
+        self.assertIn("quest list", self.provider("enUS").getReleases(None)[1].lines[1])
+        self.assertEqual(self.provider("deDE").getReleases(1)[1].lines[1], "Zwei")
+        self.cli("generate", *args, "--tag", "v1.0.0", "--output", "old.lua")
+        self.assertNotIn("Zwei", (self.root / "old.lua").read_text())
+
+    def test_stale_writers_cannot_publish_the_same_id(self):
+        from tools.history import Store
+
+        self.addCleanup(os.chdir, Path.cwd())
+        os.chdir(self.root)
+        subprocess.run(["git", "init", "-q", "--bare", "remote.git"], check=True)
+        subprocess.run(["git", "init", "-q"], check=True)
+        subprocess.run(
+            ["git", "remote", "add", "origin", str(self.root / "remote.git")], check=True
+        )
+        for args in [(self.root / "state.json", None), (None, "gazette-state/Atlas")]:
+            first = Store(*args)
+            stale = Store(*args)
+            first.commit({"entries": [{"id": 42, "version": "alpha"}]})
+            with self.assertRaisesRegex(ValueError, "Concurrent|parallel"):
+                stale.commit({"entries": [{"id": 42, "version": "beta"}]})
+            self.assertIn(b"alpha", Store(*args).before)
+
+    def test_require_final_manifest_and_compare_packaged_bytes(self):
+        for version in ["", "## Version: 1.10.0\n## Version: 2.0.0"]:
+            self.toc.write_text(version + "\nGazetteProvider.lua\n")
+            self.cli("generate", "--toc", self.toc, error="TOC version")
+        self.manifest("1.10.0")
+        self.cli("generate", "--toc", self.toc)
+        archive = self.root / "Atlas.zip"
+        for content, error in [
+            (None, "exactly once"),
+            (b"-- changed", "differs"),
+            (self.output.read_bytes(), None),
+        ]:
+            with zipfile.ZipFile(archive, "w") as package:
+                package.write(self.toc, "Atlas/Atlas.toc")
+                if content is not None:
+                    package.writestr("Atlas/GazetteProvider.lua", content)
+            self.cli("verify-zip", archive, "--toc", self.toc, error=error)

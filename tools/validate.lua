@@ -1,6 +1,6 @@
 -- CLI driver. The trusted receiver is loaded in a private Lua 5.1 VM.
 -- Provider source has a much smaller environment and no host or file APIs.
-local NS, addon, locale, source, previous, tocVersion = ...
+local NS, addon, locale, source, previous, tocVersion, allowTrim, snapshot = ...
 local P = NS.Provider
 if not P.validName(addon) then error("Invalid addon name", 0) end
 
@@ -111,7 +111,9 @@ end
 if previous then
     local old = run(previous, "previous provider")
     for id, record in pairs(old.releases) do
-        if not equal(record, full.releases[id]) then error("Changed or removed published ID " .. id, 0) end
+        if not (allowTrim and id < ids[1]) and not equal(record, full.releases[id]) then
+            error("Changed or removed published ID " .. id, 0)
+        end
     end
     for id in pairs(full.releases) do
         if id <= old.highest and not old.releases[id] then error("New ID below published ID " .. old.highest, 0) end
@@ -119,6 +121,18 @@ if previous then
     if old.highest < full.highest then anchors[old.highest] = true end
 end
 for id in pairs(anchors) do compareUpdate(provider, full, id) end
+if snapshot then
+    -- Preserve the original Markdown as well as validated, normalized styles.
+    local raw = provider.getReleases(nil)
+    local again = P.copyBatch(addon, raw, nil, full.highest, provider.currentVersion,
+        provider.profile and provider.profile.locale)
+    if not equal(again, full.releases) then error("Unstable provider snapshot", 0) end
+    local markdown = {}
+    for _, record in ipairs(raw) do
+        if record.changes == nil and record.blocks == nil then markdown[record.id] = record.markdown end
+    end
+    return full.releases, profile, markdown
+end
 debug.sethook()
 return string.format("%s · %s · %d release(s) · installed ID %d · %s", addon, locale, #ids,
     full.highest, provider.currentVersion)

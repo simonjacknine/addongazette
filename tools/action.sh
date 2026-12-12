@@ -8,12 +8,20 @@ if [[ -n "$GAZETTE_NAME" ]]; then args+=("--name=$GAZETTE_NAME"); fi
 if [[ -n "$GAZETTE_PREVIOUS" ]]; then args+=("--previous=$GAZETTE_PREVIOUS"); fi
 case "$GAZETTE_MODE" in
   validate)
+    if [[ "$GAZETTE_ALLOW_TRIM" == true ]]; then args+=(--allow-trim); fi
     args+=("--locale=$GAZETTE_LOCALE" -- "${GAZETTE_PROVIDER:-GazetteProvider.lua}")
     ;;
   generate|preview)
     if [[ -z "$GAZETTE_TAG" && "${GITHUB_REF_TYPE:-}" == tag ]]; then GAZETTE_TAG="$GITHUB_REF_NAME"; fi
     if [[ -n "$GAZETTE_TAG" ]]; then args+=("--tag=$GAZETTE_TAG"); fi
     if [[ -n "$GAZETTE_PROVIDER" ]]; then args+=("--output=$GAZETTE_PROVIDER"); fi
+    if [[ -n "$GAZETTE_STATE" ]]; then args+=("--state=$GAZETTE_STATE"); fi
+    if [[ -n "$GAZETTE_STATE_BRANCH" ]]; then args+=("--state-branch=$GAZETTE_STATE_BRANCH"); fi
+    if [[ "$GAZETTE_INIT" == true ]]; then args+=(--init-state); fi
+    while IFS= read -r entry; do
+      if [[ -n "$entry" ]]; then args+=("--translation=$entry"); fi
+    done <<< "$GAZETTE_TRANSLATIONS"
+    args+=("--history-limit=$GAZETTE_HISTORY_LIMIT")
     args+=("--changelog=$GAZETTE_CHANGELOG" "--content-locale=$GAZETTE_CONTENT_LOCALE"
            "--id-strategy=$GAZETTE_ID_STRATEGY" "--github-output=$GITHUB_OUTPUT")
     ;;

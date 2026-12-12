@@ -51,18 +51,26 @@ reuse release IDs. When adding runtime files, update the TOC.
 
 ## Verification
 
-From the repository root, run the Lua 5.1 tests with Python and Lupa.
+From the repository root, run the Lua 5.1 and build tests with Python 3.10+,
+Lupa, Git and Node.js 20+. The Git tests use temporary local repositories.
 
 ```sh
 python3 -m venv .venv
 .venv/bin/python -m pip install -r tests/requirements.txt
 .venv/bin/python -m unittest discover -s tests -v
+node --test tests/generator.test.js
 ```
 
 Set `GAZETTE_NEXT_ADDON_DIR` to the Next! addon directory to include its
 real localized patch notes. See the [API test instructions](API.md#testing).
 
 ### Build the examples and provider editor
+
+[Generation](GENERATION.md) uses `tools/gazette`, `tools/generate.py`,
+`tools/sources.py` and `tools/history.py`. Both CLI and Studio use
+`site/changelog.js`. When updating Action pins, keep `site/workflow.js`,
+[the example workflow](provider-generate.yml) and the documentation in sync.
+The editor tests compare the downloaded default workflow with the example.
 
 Run `python3 tools/build.py` from the root to build the runtime ZIP, the
 example archive and `dist/pages/index.html`. Open the resulting HTML file

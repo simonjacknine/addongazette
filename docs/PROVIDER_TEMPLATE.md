@@ -1,5 +1,8 @@
 # Choose a provider
 
+Already maintaining Markdown or release notes? [Generate the provider at
+build time](GENERATION.md) or import a changelog in [Provider studio](https://simonjacknine.github.io/addongazette/).
+
 [Download all five runnable projects](https://raw.githubusercontent.com/simonjacknine/addongazette/main/examples/GazetteExamples.zip) or copy just the Lua file you need. The ZIP contains five separate
 addon folders. Extract them into `_forever_/Interface/AddOns`, enable the
 examples you want and reload. For instance, run `/gazette check GazetteExampleStructured`.

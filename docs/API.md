@@ -14,8 +14,14 @@ These are opt-in. The addon release number and the API version are independent.
 
 ## Quickstart
 
+**For automated builds** use [`gazette generate`](GENERATION.md) or
+the [release workflow](provider-generate.yml). The generator uses this same
+API v1 contract. [Keep published IDs](GENERATION.md#migrate-a-provider)
+when adopting it for an existing provider.
+
 [Provider studio](https://simonjacknine.github.io/addongazette/) generates
-a complete structured provider in your browser. [Save the project file](QUICKSTART.md#choose-a-starting-point)
+a complete provider in your browser. Import Markdown or enter your notes by
+hand. [Save the project file](QUICKSTART.md#choose-a-starting-point)
 for subsequent releases. For plain text, use the starter below.
 
 1. [Download GazetteProvider.lua](https://raw.githubusercontent.com/simonjacknine/addongazette/main/examples/Basic/GazetteProvider.lua) and copy it into your addon folder.
@@ -486,6 +492,23 @@ time. Gazette loads approved relative asset paths from the registered addon's
 folder and uses no network or addon messages to fetch patch notes.
 
 ## Publishing from an existing changelog
+
+For Markdown, run the [generator](GENERATION.md) on your package directory.
+The [GitHub Action](../action.yml) defaults to `validate`. Set `mode: generate`
+to build a provider or `mode: preview` to inspect it without writing the file.
+A separate `verify-zip` step checks the final package.
+
+```sh
+gazette preview --tag v1.10.0 --toc dist/MyAddon/MyAddon.toc
+gazette generate --tag v1.10.0 --toc dist/MyAddon/MyAddon.toc
+```
+
+The generated adapter sets `currentReleaseId` from the highest bundled ID.
+The default numeric strategy maps `1.10.0` to `1010000`. Use a
+[persistent sequence](GENERATION.md#choose-a-release-id-strategy) for
+custom versions and existing counters. [Translations](GENERATION.md#translations-and-history)
+share IDs and switch content at load time. The generator and its state
+stay outside the runtime addon.
 
 If you already generate localized Lua notes from a changelog, map each
 version to a stable integer ID and emit one Gazette record for each

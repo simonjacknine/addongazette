@@ -11,10 +11,16 @@ Publish patch notes with **one Lua file and one TOC entry**. Your addon
 continues to work without Gazette. No extra library or registration service
 is required.
 
+**Already writing a changelog?** [Automate the release build](docs/GENERATION.md)
+or download a [GitHub workflow](docs/provider-generate.yml). A version tag
+can generate the provider, validate its history and check the final ZIP.
+If you already ship notes, [preserve your existing IDs](docs/GENERATION.md#migrate-a-provider).
+
 [Provider studio](https://simonjacknine.github.io/addongazette/) · [Quickstart](docs/QUICKSTART.md) · [Download GazetteProvider.lua](https://raw.githubusercontent.com/simonjacknine/addongazette/main/examples/Basic/GazetteProvider.lua) · [Five example addons](examples/README.md) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [Migration](docs/MIGRATION.md)
 
 | Choose | Best for |
 | --- | --- |
+| [Automatic](docs/GENERATION.md) | Markdown, GitHub releases, annotated tags or selected Conventional Commits |
 | [Basic](docs/PROVIDER_TEMPLATE.md#basic) | One list of plain-text updates |
 | [Standard](docs/PROVIDER_TEMPLATE.md#standard) | Change filters, profiles and Markdown |
 | [Advanced](docs/PROVIDER_TEMPLATE.md#advanced) | Localized notes or an existing changelog |

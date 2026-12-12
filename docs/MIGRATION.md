@@ -1,5 +1,8 @@
 # Moving an existing provider to 1.0.0
 
+Moving to automatic release builds? [Seed a persistent ledger](GENERATION.md#migrate-a-provider)
+from your last published provider before you generate the next one.
+
 1. Keep the technical folder name, API version 1, schema version 1 and existing numeric IDs. Gaps are allowed. Keep the ID of each translation aligned.
 2. Continue serving your existing format. To add type filtering, supply `changes` on new releases. Use the [structured adapter](../examples/Structured/GazetteProvider.lua) to derive a plain text fallback, or provide it yourself.
 3. Keep your full profile when updating a field. Omission retains a stored profile. A supplied profile replaces it.

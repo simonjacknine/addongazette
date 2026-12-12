@@ -4,6 +4,9 @@ The `gazette validate` command loads a **standalone Lua file** in a disposable
 Lua 5.1 environment. It uses the same provider validation, parser and archive
 code as the addon. It never writes to the game or SavedVariables.
 
+To turn Markdown or release messages into a checked provider, see
+[automatic generation](GENERATION.md). Only generation and preview need Node.js.
+
 ## Local check
 
 From a checkout of [Addon Gazette](https://github.com/simonjacknine/addongazette),
@@ -31,7 +34,8 @@ gazette validate GazetteProvider.lua --previous previous/GazetteProvider.lua
 | `--toc MyAddon.toc` | File exists and lists the provider exactly once at the right relative path. A declared version must match exactly. Use the packaged TOC after replacing version tokens. |
 | `--name MyAddon` | Technical folder name. Defaults to the TOC stem or `MyAddon`. |
 | `--locale deDE` | Simulate `GetLocale()`. Default is `enUS`. Run once for each translation and fallback. |
-| `--previous path.lua` | Compare the previous published provider for the same locale. Reject changes or removal of archived content, including versions, and newly inserted IDs below the previous highest ID. Omit for an intentional history trim. |
+| `--previous path.lua` | Compare the previous published provider for the same locale. Reject changes or removal of archived content, including versions, and newly inserted IDs below the previous highest ID. |
+| `--allow-trim` | With `--previous`, allow removal of an old prefix strictly below the lowest included ID. All checks on retained IDs still apply. |
 
 A zero exit status means both load orders produced identical archives and
 profiles. The validator checks the complete first import and compares
@@ -63,18 +67,19 @@ Already have a release workflow? Add this step after checkout and Python
 setup, before building or uploading the addon. A failed check stops the job.
 
 ```yaml
-- uses: simonjacknine/addongazette@c66a089f24c39ee197f239cca356af005e049156
+- uses: simonjacknine/addongazette@f592def4ff6ef4ae81dc661616c2d2fd21907d62
   with:
     provider: GazetteProvider.lua
     toc: MyAddon.toc
     locale: enUS
 ```
 
-All inputs are optional. The provider defaults to `GazetteProvider.lua`,
+In the default `validate` mode all inputs are optional. The provider defaults to `GazetteProvider.lua`,
 the locale to `enUS`. Omit `toc` to skip manifest checks. Supply
 `addon-name` for a folder name that differs from the manifest stem.
 Set `previous` to a trusted prior Lua file available in the checkout to
-check published IDs. To check several translations, run the step for each
+check published IDs. Set `allow-trim: 'true'` only when deliberately
+removing the oldest entries. To check several translations, run the step for each
 locale. See the [action definition](../action.yml) and
 [Gazette's own workflow](../.github/workflows/providers.yml).
 

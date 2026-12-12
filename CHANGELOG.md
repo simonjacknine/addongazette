@@ -44,4 +44,11 @@
 - Optional [translation refresh](docs/API.md#localized-releases) preserves
   read state, removed history and the previous import dates. The catalog
   shows the profile language and releases show the actual supplied language.
+- [Release automation](docs/GENERATION.md) generates and previews providers
+  from changelogs, release notes, annotated tags or selected Conventional
+  Commits. The GitHub Action can also check the final ZIP.
+- Numeric or persistent release IDs, migration from existing providers,
+  translation files and history limits support automated builds.
+- Provider studio imports Markdown, edits plain lists and generates
+  downloadable GitHub workflows for three release sources.
 - The [MIT license](LICENSE) covers the repository, including the examples.

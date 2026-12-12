@@ -6,13 +6,20 @@ can opt into Daily News.
 
 ## Choose a starting point
 
+**Already writing release notes?** Choose **Import changelog** in
+[Provider studio](https://simonjacknine.github.io/addongazette/) to start
+from a Markdown file. To generate the file on every release, choose
+**GitHub workflow** and follow the [one-time setup](GENERATION.md#set-up-once).
+If your addon has published Gazette releases, [migrate your IDs](GENERATION.md#migrate-a-provider)
+before switching to automation.
+
 For a visual editor, use [Provider studio](https://simonjacknine.github.io/addongazette/).
 Choose **Start fresh**, fill in your release and optional addon profile, and
 download the Lua file. Follow steps 2 and 4 below. Save the project JSON
 beside your sources. Open it again and choose **Add release** next time.
 All editing happens in your browser. The preview illustrates the selected
 release. The download includes every release and uses the highest ID.
-The editor creates structured changes with automatic text fallbacks.
+Choose plain notes or structured changes with automatic text fallbacks.
 
 ## Edit a plain-text provider
 

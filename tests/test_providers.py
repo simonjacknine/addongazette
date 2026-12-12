@@ -1,0 +1,68 @@
+"""Integration checks for the same provider files that authors download."""
+import unittest
+import test_addon_gazette as core
+
+EXAMPLES = core.ROOT / "examples"
+VARIANTS = ("Basic", "Structured", "Markdown", "Localized", "ExistingChangelog")
+
+
+class ProviderExamples(unittest.TestCase):
+    def runtime(self, locale="deDE"):
+        harness = core.GazetteTests()
+        harness.setUp()
+        harness.lua.execute("""
+            local locale = ...
+            function GetLocale() return locale end
+            db={}
+        """,locale)
+        return harness.lua
+
+    def test_examples_are_optional_and_work_in_either_load_order(self):
+        for variant in VARIANTS:
+            with self.subTest(variant=variant):
+                code = (EXAMPLES/variant/"GazetteProvider.lua").read_text()
+                lua = self.runtime()
+                lua.execute("""
+                    local code = ...
+                    local function loadProvider() assert(loadstring(code))("Example",{}) end
+                    C_AddOns={DoesAddOnExist=function() return true end,
+                        GetAddOnEnableState=function() return 0 end}
+                    loadProvider()
+                    assert(not AddonGazettePendingV1)
+                    C_AddOns=nil
+                    loadProvider()
+                    local queue=AddonGazettePendingV1
+                    local p=queue[1][2]
+                    local all=p.getReleases(nil)
+                    for _,r in ipairs(all) do assert(r.lines and #r.lines>0,"missing legacy text") end
+                    assert(#p.getReleases(p.currentReleaseId)==0)
+                    start(db,queue)
+                    local s=AddonGazette.GetStatus("Example")
+                    assert(s.state=="ready" and s.current==p.currentReleaseId and #NS.Releases("Example")==#all)
+                    start({})
+                    loadProvider()
+                    assert(AddonGazette.GetStatus("Example").state=="ready")
+                """,code)
+
+    def test_structured_text_is_derived_from_changes(self):
+        lua=self.runtime()
+        lua.execute("""
+            assert(loadstring(...))("Example",{})
+            local p=AddonGazettePendingV1[1][2]
+            local batch=p.getReleases(1)
+            assert(#batch==1 and batch[1].id==2)
+            for i,c in ipairs(batch[1].changes) do assert(c.text==batch[1].lines[i]) end
+            start(db,AddonGazettePendingV1)
+            assert(#NS.Search("",{kind="fixed"})==1)
+        """,(EXAMPLES/"Structured/GazetteProvider.lua").read_text())
+
+    def test_examples_are_installable_and_share_the_adapter(self):
+        adapters = set()
+        for variant in VARIANTS:
+            directory = EXAMPLES/variant
+            toc = (directory / (variant + ".toc")).read_text()
+            self.assertIn("GazetteProvider.lua", toc.splitlines())
+            provider=(directory/"GazetteProvider.lua").read_text()
+            self.assertIn((core.ROOT/"LICENSE").read_text().strip(), provider)
+            adapters.add(provider.split("-- Addon Gazette API v1.",1)[1])
+        self.assertEqual(len(adapters),1)

@@ -1,0 +1,30 @@
+# Publish your first update
+
+You can add patch notes to an existing WoW Forever addon without making
+Gazette a dependency. Players who use Gazette get a searchable history and
+can opt into Daily News.
+
+1. Save [GazetteProvider.lua](https://raw.githubusercontent.com/simonjacknine/addongazette/main/examples/Basic/GazetteProvider.lua) next to your addon's TOC. Keep the included MIT notice.
+2. Add the line below to the file list in your TOC. Add the file to your release ZIP too.
+
+   ```text
+   GazetteProvider.lua
+   ```
+
+3. Edit the sample record at the top. Choose an integer ID starting at 1,
+   the version players will see, and one string per line. Leave the adapter below it alone.
+4. With both addons enabled, reload and run `/gazette check MyAddon`.
+   Use your exact folder name. Check the version and find a distinctive phrase
+   in **Search**. Select the star on your card to see unread updates.
+
+## Next release
+
+Keep the first record and [add a second](API.md#quickstart). Give each
+published update a higher ID, including any correction you want existing
+readers to receive. Reordering the list is safe. Keep drafts out of the list.
+The starter uses the highest ID as the installed version.
+
+You can add `## X-AddonGazette: 1` to your TOC metadata if you want a
+catalog listing before the addon loads. Registration still requires the Lua file.
+
+[Choose another format](PROVIDER_TEMPLATE.md) · [Troubleshooting](TROUBLESHOOTING.md) · [API v1](API.md)

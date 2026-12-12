@@ -553,6 +553,43 @@ class GazetteTests(unittest.TestCase):
             assert(table.concat(messages):find("X%-AddonGazette"))
         """)
 
+    def test_import_summary_separates_cache_from_failed_second_attempt(self):
+        self.lua.execute("""
+            local db={}
+            start(db)
+            assert(AddonGazette.Register("Demo",source(3,{1,2,3})))
+            local status=AddonGazette.GetStatus("Demo")
+            assert(status.lastAction=="imported" and status.importedCount==3,"missing import summary")
+            assert(status.currentVersion=="3" and status.archivedVersion=="3" and not status.warning)
+            start(db)
+            local p=source(3,{})
+            p.currentVersion="3.1"
+            assert(AddonGazette.Register("Demo",p))
+            assert(not AddonGazette.Register("Demo",source(4,{4})))
+            status=AddonGazette.GetStatus("Demo")
+            assert(status.lastAction=="cached" and status.importedCount==0 and #calls==1)
+            assert(status.state=="ready" and not status.error and status.lastError=="already_registered")
+            assert(status.currentVersion=="3.1" and status.archivedVersion=="3")
+            assert(status.warning=="id_version_mismatch")
+            NS.Prune(1)
+            start(db)
+            assert(AddonGazette.Register("Demo",source(1,{1})))
+            status=AddonGazette.GetStatus("Demo")
+            assert(status.lastAction=="recovered" and status.importedCount==1 and status.highest==3)
+        """)
+
+    def test_queue_reports_overflow_and_does_not_drop_later_valid_entries_after_gap(self):
+        self.lua.execute("""
+            start({}, {[1]={"First",source(1,{1})},[3]={"Third",source(1,{1})},
+                [4]={"Invalid/name",source(1,{1})},[257]={"Beyond",source(1,{1})}})
+            assert(AddonGazette.GetStatus("Third").state=="ready","queue stopped at a gap")
+            local report=AddonGazette.GetQueueStatus()
+            assert(report.registered==2 and report.failed==1 and report.overflow)
+            report.registered=0
+            assert(AddonGazette.GetQueueStatus().registered==2)
+            assert(AddonGazette.GetStatus("Beyond").state=="unknown")
+        """)
+
     def test_only_confirm_rendered_news(self):
         self.open_ui()
         self.lua.execute("""
@@ -745,7 +782,7 @@ class GazetteTests(unittest.TestCase):
             start = doc.index(section + "\n")
             return re.search(r"```lua\n(.*?)\n```", doc[start:], re.S)[1]
 
-        template = snippet("## 2. Copy and customize the provider", "PROVIDER_TEMPLATE.md")
+        template = (ROOT / "examples/Structured/GazetteProvider.lua").read_text()
         for queued in (False, True):
             with self.subTest(queued=queued):
                 self.lua.execute("AddonGazette=nil; AddonGazettePendingV1=nil")

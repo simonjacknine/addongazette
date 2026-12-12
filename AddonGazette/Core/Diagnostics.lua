@@ -33,8 +33,16 @@ function NS.CheckProvider(name)
     if status.current or status.highest then
         output(L("Installed ID %s  ·  Highest ID %s", tostring(status.current or "-"), tostring(status.highest or "-")))
     end
-    if status.error then output(status.error) end
-    if status.issue then describe(status.issue) end
+    if status.currentVersion then
+        output(L("Reported %s  ·  Archived %s", status.currentVersion, status.archivedVersion or "-"))
+    end
+    if status.lastAction then output(status.lastAction .. "  ·  " .. L("%d imported", status.importedCount)) end
+    if status.warning then output(status.warning .. "  ·  " .. L("Assign a new ID to publish changed notes.")) end
+    if status.lastError then output(status.lastError) end
+    if status.lastIssue then describe(status.lastIssue) end
+    local queue = AddonGazette.GetQueueStatus()
+    if queue.overflow then output(L("Registration queue exceeded 256 entries.")) end
+    if queue.failed > 0 then output(L("Failed queue entries: %d", queue.failed)) end
     if status.state == "archived" or status.state == "unknown" then
         if C_AddOns and C_AddOns.GetNumAddOns and C_AddOns.GetAddOnMetadata then
             for i = 1, C_AddOns.GetNumAddOns() do

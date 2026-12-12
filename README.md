@@ -5,6 +5,20 @@ to updates and search your account-wide archive. Everything runs locally.
 
 [Install](#install) · [What's new](CHANGELOG.md) · [Provider template](docs/PROVIDER_TEMPLATE.md) · [API v1 reference](docs/API.md) · [Development](docs/DEVELOPMENT.md)
 
+## For addon developers
+
+Publish patch notes with **one Lua file and one TOC entry**. Your addon
+continues to work without Gazette. No extra library or registration service
+is required.
+
+[Quickstart](docs/QUICKSTART.md) · [Download GazetteProvider.lua](https://raw.githubusercontent.com/simonjacknine/addongazette/main/examples/Basic/GazetteProvider.lua) · [Five example addons](examples/README.md) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [Migration](docs/MIGRATION.md)
+
+| Choose | Best for |
+| --- | --- |
+| [Basic](docs/PROVIDER_TEMPLATE.md#basic) | One list of plain-text updates |
+| [Standard](docs/PROVIDER_TEMPLATE.md#standard) | Change filters, profiles and Markdown |
+| [Advanced](docs/PROVIDER_TEMPLATE.md#advanced) | Localized notes or an existing changelog |
+
 ## Install
 
 Copy the [`AddonGazette/`](AddonGazette/) folder into
@@ -14,6 +28,7 @@ folder contains `AddonGazette/AddonGazette.toc`. Run `/reload` in the game.
 | Open | What you get |
 | --- | --- |
 | `/gazette` | Toggle Gazette or return from the demo to the live catalog |
+| `/gazette check MyAddon` | Check a provider by folder name without changing its archive |
 | `/gazette demo` | Try all four content formats with 20 fictional addons |
 | Minimap book | Left-click to toggle, middle-click for the catalog, right-click for settings. Drag to reposition. |
 
@@ -52,3 +67,9 @@ See [retention details](docs/API.md#reading-display-and-retention).
 
 The interface and demo support German and English. Providers choose the
 language of their own notes.
+
+## License
+
+[MIT](LICENSE) applies to the addon, documentation, examples and tools.
+You can modify and redistribute the provider with your addon. Keep the
+included copyright and permission notice.

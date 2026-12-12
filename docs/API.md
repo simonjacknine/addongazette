@@ -61,8 +61,8 @@ when their own files load.
 
 If Gazette loads first, use the receiver when available. If your addon loads
 first, append the pair `{ addonName, provider }` to
-`_G.AddonGazettePendingV1` as shown in the quickstart. Gazette consumes the
-first 256 consecutive queue entries when it initializes. Queue entries have
+`_G.AddonGazettePendingV1` as shown in the [starter](../examples/Basic/GazetteProvider.lua).
+Gazette processes positions 1–256 at initialization, skipping empty slots. Queue entries have
 no immediate return value. An optional TOC marker advertises participation
 without installing a dependency or loading any addon.
 
@@ -77,6 +77,8 @@ check on `features` when checking support in an older receiver.
 | `features.structuredChanges` | 1.0.0 | Typed, searchable change entries with localized labels |
 | `features.providerMetadata` | 1.0.0 | Optional `profile.author` and `profile.locale` |
 | `features.diagnostics` | 1.0.0 | `AddonGazette.GetStatus(addonName)` |
+| `features.importSummary` | 1.0.0 | Version, import action, counts and warnings |
+| `features.queueStatus` | 1.0.0 | `AddonGazette.GetQueueStatus()` |
 | `features.detailedIssues` | 1.0.0 | Structured diagnostics with field paths |
 
 You can ship Markdown or blocks together with `lines` to cover older receivers
@@ -380,8 +382,16 @@ end
 | `current` | Installed release ID for this session, when known |
 | `highest` | Highest archived ID, when present. May exceed `current` on a downgrade. |
 | `error` | Registration error code when the provider is in the error state |
+| `currentVersion`, `archivedVersion` | Reported version and stored version at the installed ID, when known |
+| `lastAction`, `importedCount` | Last import decision (`imported`, `recovered`, `cached`, `error`) and number of records written. A profile-only update keeps the preceding import decision. |
+| `warning` | `id_version_mismatch` when the version label changed on an archived ID |
+| `lastError`, `lastIssue` | Most recent registration failure, including a rejected replacement of a ready provider. Cleared on success. |
 | `issue` | Optional detached table with `code`, `path` and, where available, `releaseId`, `allowed`, `limit`, `actual` (bytes or first out-of-range index). For example `unknown_change_type` at `releases[2].changes[1].type`. |
 | `detail` | Optional hint for `invalid_batch`. Examples include `batch`, `release[2]`, `changes[1]`, `blocks[3]`, `lines[4]`, `markdown`, `size` and `currentVersion`. Indices are one-based positions in the corresponding array. |
+
+`AddonGazette.GetQueueStatus()` returns a fresh table with counts
+`registered` and `failed` and a boolean `overflow` for the startup queue.
+Direct registrations do not contribute to these totals.
 
 A failed attempt to replace an already ready provider leaves that provider
 ready. Check the return values of `Register` for the outcome of an individual

@@ -120,6 +120,12 @@ local de = {
     ["Use unique positive integer IDs."]="Verwende eindeutige positive ganzzahlige IDs.",
     ["Use a locale like deDE or enUS."]="Verwende einen Sprachcode wie deDE oder enUS.",
 
+    ["Reported %s  ·  Archived %s"]="Gemeldet %s  ·  Archiviert %s",
+    ["%d imported"]="%d importiert",
+    ["Assign a new ID to publish changed notes."]="Vergib für geänderte Meldungen eine neue ID.",
+    ["Registration queue exceeded 256 entries."]="Mehr als 256 Einträge in der Warteschlange.",
+    ["Failed queue entries: %d"]="Fehlerhafte Warteschlangeneinträge: %d",
+
     -- Sample providers
     ["Shows unfinished quests by zone."]="Zeigt offene Quests nach Zone.",
     ["Filter by current zone"]="Filter für die aktuelle Zone",

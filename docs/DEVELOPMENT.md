@@ -19,6 +19,7 @@ the account-wide `AddonGazetteDB` variable and the Lua load order.
 | `UI/Catalog.lua`, `UI/DailyNews.lua`, `UI/Search.lua` | View-specific controls and drawing |
 | `UI/Window.lua` | Window creation, screen bounds, dragging, shared controls and refresh |
 | `UI/Settings.lua`, `UI/Launcher.lua` | Native settings and minimap book |
+| `Core/Diagnostics.lua` | Read-only in-game provider checks in English and German |
 | `Core/Startup.lua` | Events, registration refresh, deferred alerts and slash commands |
 
 ## Runtime boundaries

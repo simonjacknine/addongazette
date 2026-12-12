@@ -1,135 +1,39 @@
-# Addon Gazette provider template
+# Choose a provider
 
-Use this template to publish your addon's patch notes in Gazette on WoW
-Forever. Your addon can load with or without Gazette installed.
+[Download all five runnable projects](https://raw.githubusercontent.com/simonjacknine/addongazette/main/examples/GazetteExamples.zip) or copy just the Lua file you need. The ZIP contains five separate
+addon folders. Extract them into `_forever_/Interface/AddOns`, enable the
+examples you want and reload. For instance, run `/gazette check GazetteExampleStructured`.
 
-## 1. Add the provider to your TOC
+## Basic
 
-Create `GazetteProvider.lua` in your addon folder. Add the file to your existing
-TOC after the Lua files it reads. Add the optional participation marker
-alongside your other TOC metadata.
+Use [Basic](../examples/Basic/GazetteProvider.lua) for a single list of notes.
+Follow the [quickstart](QUICKSTART.md). Only edit the data at the top.
+The title falls back to your TOC title.
 
-```text
-## X-AddonGazette: 1
+## Standard
 
-GazetteProvider.lua
-```
+- [Structured](../examples/Structured/GazetteProvider.lua) gives you a profile and change-type filters. Use `new`, `improved`, `fixed` and `important`. Gazette translates the labels.
+- [Markdown](../examples/Markdown/GazetteProvider.lua) accepts a local multiline string per release. See the [supported subset](API.md#markdown).
 
-## 2. Copy and customize the provider
+The shared adapter derives plain `lines` for older receivers from change
+texts, block texts or nonempty Markdown lines. It keeps explicit `lines`.
+These fallbacks preserve text, with simpler presentation. Make sure both
+the primary format and any legacy fallback meet the [limits](API.md#batch-limits).
+Invalid primary data still fails validation.
 
-Replace the example name, category, description, and release texts. Start with
-one release if you have no history. The highest ID is the installed release. Exclude future drafts. Gazette uses the technical addon name passed by WoW.
+## Advanced
 
-```lua
-local addonName = ...
+- [Localized](../examples/Localized/GazetteProvider.lua) selects the player's language with an English fallback. Use the same ID for all translations.
+- [Existing changelog](../examples/ExistingChangelog/GazetteProvider.lua) maps a private Lua table to releases. Load the data file first. Set the installed ID explicitly to exclude newer drafts.
+- For custom fetch logic, use the [API contract](API.md#the-fetch-callback).
+  Keep the registration and queue handling from the starter. Direct registration
+  returns a result immediately. For queued registrations, check the status
+  after Gazette loads.
 
-local releases = {
-    {
-        id = 1,
-        version = "1.0.0",
-        lines = {
-            "Added a searchable quest list.",
-        },
-    },
-    {
-        id = 2,
-        version = "1.1.0",
-        headline = "Quest filters",
-        date = "2026-12-12",
-        changes = {
-            {type = "new", text = "Save your quest filters between sessions."},
-            {type = "improved", text = "Filter quests by zone."},
-            {type = "fixed", text = "The search keeps focus when the list updates."},
-        },
-        markdown = [=[
-### Added
-- Save your **quest filters** between sessions.
-- Filter quests by zone.
+## Before publishing
 
-### Fixed
-- The search keeps focus when the list updates.
-]=],
-        lines = {
-            "Added",
-            "Save your quest filters between sessions.",
-            "Filter quests by zone.",
-            "Fixed",
-            "The search keeps focus when the list updates.",
-        },
-    },
-}
+Try a fresh import and an update from an older archive. Confirm that your
+catalog profile, search filters and history agree. Run the addon with Gazette
+disabled too. Keep the MIT notice in copies of the provider.
 
-local installed = releases[1]
-for _, release in ipairs(releases) do
-    if release.id > installed.id then installed = release end
-end
-local provider = {
-    schemaVersion = 1,
-    currentReleaseId = installed.id,
-    currentVersion = installed.version,
-    profile = {
-        title = "My Quest Addon",
-        category = "quests",
-        author = "My Team",
-        locale = "enUS",
-        description = "Find quests and save your preferred filters.",
-        -- logo = "Media/GazetteLogo.tga",
-    },
-    getReleases = function(afterReleaseId)
-        local result = {}
-        for _, release in ipairs(releases) do
-            if release.id <= installed.id
-                and (afterReleaseId == nil or release.id > afterReleaseId) then
-                result[#result + 1] = release
-            end
-        end
-        return result
-    end,
-}
-
-local receiver = _G.AddonGazette
-if type(receiver) == "table" and receiver.apiVersion == 1
-    and type(receiver.Register) == "function" then
-    local ok, code = receiver.Register(addonName, provider)
-    if not ok then
-        print(addonName, "Gazette", code)
-    end
-else
-    local pending = _G.AddonGazettePendingV1
-    if type(pending) ~= "table" then
-        pending = {}
-        _G.AddonGazettePendingV1 = pending
-    end
-    pending[#pending + 1] = { addonName, provider }
-end
-```
-
-- **Category.** Choose `quests`, `combat`, `interface`, `utility`, or `other`.
-- **Logo.** To use your own, uncomment `logo` and ship a square TGA or BLP at
-  that relative path. Gazette displays it at 48 × 48 UI units.
-- **Language.** Set `locale` to the language you actually supply and change
-  or remove the sample author name.
-- **Formatting.** Gazette 1.0.0 uses [structured changes](API.md#structured-changes)
-  first. Use `new`, `improved`, `fixed` or `important`. Omit `changes` to
-  display rich blocks or Markdown. The example includes older-client fallbacks.
-  Write headings, bullets and `**emphasis**` in `markdown`.
-  Keep one string per line in `lines` as the plain-text fallback. Use
-  [formatted blocks](API.md#formatted-blocks) for custom alignment or colors.
-- **Next release.** Append a record with a higher integer ID and update its
-  display version. Keep IDs stable across translations and rebuilds.
-- **Downgrades.** Keep the installed version in every full response.
-  Gazette can request `getReleases(nil)` to [recover missing installed notes](API.md#the-fetch-callback)
-  after cleanup. The template already supports this.
-
-## 3. Test in WoW Forever
-
-- [ ] Run `/reload`, open `/gazette`, and find your addon in the catalog.
-- [ ] Check the name, category, description tooltip, author, locale and logo.
-- [ ] Filter the search by **Fixed** and verify your note appears. Check [diagnostics](API.md#diagnostics) if the import fails.
-- [ ] Open the archive and search for a phrase from your patch notes.
-- [ ] Subscribe and check that your latest release appears in **Daily News**.
-- [ ] After appending a new release, reload and check that the existing history
-  stays available and the new release appears in **Daily News**.
-
-See the [API reference](API.md) for the full field contract, load ordering,
-limits, and error codes.
+[Migration](MIGRATION.md) · [Troubleshooting](TROUBLESHOOTING.md)

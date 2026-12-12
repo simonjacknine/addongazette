@@ -74,8 +74,11 @@ local function register(db, participants, name, provider)
     if not P.validName(name) then return false, "invalid_provider" end
     local function reject(code, issue)
         if not participants[name] or not participants[name].ready then
-            participants[name] = {error=code, issue=issue}
+            participants[name] = {error=code, issue=issue, action="error"}
             if db == liveDB then notify() end
+        else
+            participants[name].lastError = code
+            participants[name].lastIssue = issue
         end
         return false, code
     end
@@ -93,7 +96,10 @@ local function register(db, participants, name, provider)
         if not profile then return reject("invalid_profile", issue) end
     end
     if participants[name] and participants[name].ready then
-        if participants[name].current ~= current then return false, "already_registered" end
+        if participants[name].current ~= current then return reject("already_registered") end
+        local active = participants[name]
+        active.lastError, active.lastIssue = nil, nil
+        active.version = version
         if profile then
             P.saveProfile(db, name, profile)
             if db == liveDB then notify() end
@@ -102,7 +108,7 @@ local function register(db, participants, name, provider)
     end
 
     local participant = {
-        current = current, version = version,
+        current = current, version = version, importedCount = 0, action = "cached",
         provider = { schemaVersion = SCHEMA, currentReleaseId = current, currentVersion = version, getReleases = fetch, profile = profile },
     }
     participants[name] = participant
@@ -124,6 +130,7 @@ local function register(db, participants, name, provider)
         end
         importing = false
         if not releases then
+            participant.action = "error"
             participant.error = ok and "invalid_batch" or "provider_error"
             if db == liveDB then notify() end
             return false, participant.error
@@ -131,10 +138,13 @@ local function register(db, participants, name, provider)
         archive = archive or { releases = {}, unread = {} }
         local today = date and date("%Y-%m-%d")
         if recover then
+            participant.action, participant.importedCount = "recovered", 1
             releases[current].importedOn = today
             archive.releases[current] = releases[current]
         else
+            participant.action = "imported"
             for releaseId, release in pairs(releases) do
+                participant.importedCount = participant.importedCount + 1
                 release.importedOn = today
                 archive.releases[releaseId] = release
                 if after or releaseId == current then archive.unread[releaseId] = true end
@@ -174,10 +184,15 @@ end
 local function getStatus(name)
     if not P.validName(name) then return {state="unknown"} end
     local p, archive = liveParticipants[name], liveDB.addons[name]
+    local stored = p and archive and archive.releases[p.current]
     return {
         state = p and (p.ready and "ready" or p.error and "error" or "loading")
             or archive and "archived" or "unknown",
         current = p and p.current, highest = archive and archive.highest,
+        currentVersion = p and p.version, archivedVersion = stored and stored.version,
+        importedCount = p and p.importedCount or 0, lastAction = p and p.action,
+        warning = stored and p.version ~= stored.version and "id_version_mismatch" or nil,
+        lastError = p and (p.lastError or p.error), lastIssue = p and copyIssue(p.lastIssue or p.issue),
         error = p and p.error, detail = p and p.detail, issue = p and copyIssue(p.issue),
     }
 end
@@ -190,23 +205,31 @@ function NS.StartArchive(saved)
     NS.PrepareDatabase(db, P.validName, P.validRelease, P.validProfile)
     NS.PrepareOptions(db)
     for _, archive in pairs(db.addons) do sorted[archive] = nil end
+    local queue = {registered=0, failed=0, overflow=false}
     _G.AddonGazette = {
         apiVersion = SCHEMA,
         Register = function(name, provider) return register(liveDB, liveParticipants, name, provider) end,
         GetStatus = getStatus,
+        GetQueueStatus = function()
+            return {registered=queue.registered, failed=queue.failed, overflow=queue.overflow}
+        end,
         features = {
             styledBlocks=true, markdown=true, addonProfiles=true,
-            structuredChanges=true, providerMetadata=true, diagnostics=true, detailedIssues=true,
+            structuredChanges=true, providerMetadata=true, diagnostics=true, detailedIssues=true, importSummary=true, queueStatus=true,
         },
     }
 
     local pending = _G.AddonGazettePendingV1
     _G.AddonGazettePendingV1 = nil
     if P.plain(pending) then
+        queue.overflow = pending[257] ~= nil or #pending > 256
         for index = 1, 256 do
             local item = pending[index]
-            if item == nil then break end
-            if P.plain(item) then register(liveDB, liveParticipants, item[1], item[2]) end
+            if item ~= nil then
+                local ok = P.plain(item) and register(liveDB, liveParticipants, item[1], item[2])
+                local key = ok and "registered" or "failed"
+                queue[key] = queue[key] + 1
+            end
         end
     end
 end

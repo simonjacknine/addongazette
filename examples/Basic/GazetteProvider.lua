@@ -1,5 +1,6 @@
 -- Edit this list only. Keep old IDs stable. Give each update a higher ID.
 -- The highest ID is the installed release. Do not include future drafts.
+local profile = nil
 local releases = {
     { id = 1, version = "1.0.0", lines = { "Added saved quest filters." } },
 }
@@ -21,7 +22,26 @@ for _, release in ipairs(releases) do
     if not installed or release.id > installed.id then installed = release end
 end
 
+-- Supply text for older receivers only when the author did not supply it.
+local function addFallback(release)
+    if release.lines ~= nil then return end
+    local items = release.changes or release.blocks
+    local lines = {}
+    if type(items) == "table" then
+        for i, item in ipairs(items) do
+            if type(item) == "table" then lines[i] = item.text end
+        end
+    elseif type(release.markdown) == "string" then
+        for raw in release.markdown:gmatch("[^\r\n]+") do
+            local line = raw:gsub("\t", " "):gsub("^#+ +", ""):gsub("%*%*([^*]+)%*%*", "%1")
+            if line:find("%S") then lines[#lines+1] = line end
+        end
+    end
+    release.lines = lines
+end
+
 local provider = {
+    profile = profile,
     schemaVersion = 1,
     currentReleaseId = installed and installed.id,
     currentVersion = installed and installed.version,
@@ -29,6 +49,7 @@ local provider = {
         local result = {}
         for _, release in ipairs(releases) do
             if after == nil or release.id > after then
+                addFallback(release)
                 result[#result + 1] = release
             end
         end
@@ -46,3 +67,27 @@ elseif api == nil then
     end
     if type(queue) == "table" then queue[#queue + 1] = {addonName, provider} end
 end
+
+--[[
+MIT License
+
+Copyright (c) 2026 Simon Rath
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+]]

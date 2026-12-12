@@ -1,0 +1,6 @@
+## Interface: 16001
+## Title: Gazette Example – ExistingChangelog
+## Version: 1.2.0
+## X-AddonGazette: 1
+
+GazetteProvider.lua

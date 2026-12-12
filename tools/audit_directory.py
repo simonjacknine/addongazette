@@ -11,6 +11,7 @@ import zipfile
 import zlib
 from datetime import datetime, timezone
 from http.client import HTTPException, HTTPSConnection
+from urllib.error import HTTPError
 from urllib.parse import quote, urlencode
 from urllib.request import Request, urlopen
 
@@ -23,6 +24,7 @@ OUTPUT = directory.SOURCE.parents[1] / "dist/directory-review"
 MAX_ZIP = 32 * 1024 * 1024
 MAX_TEXT = 8 * 1024 * 1024
 AGENT = "AddonGazette-directory/1.0"
+UNAVAILABLE = (OSError, HTTPException, subprocess.SubprocessError, KeyError, ValueError, TypeError)
 
 
 class Review(Exception):
@@ -170,36 +172,73 @@ def release_data(project, release):
     return info, version, hashlib.sha1(data).hexdigest()
 
 
+def failure(exc):
+    # Summaries are public. Keep request headers, tokens and response bodies out.
+    if isinstance(exc, HTTPError):
+        return f"HTTP {exc.code}"
+    return type(exc).__name__
+
+
+def link_check(url):
+    try:
+        fetch(url, 1)
+    except HTTPError as exc:
+        if exc.code in (404, 410):
+            raise Review("CurseForge file no longer found. Check the listing") from exc
+        return failure(exc)
+    except (OSError, HTTPException) as exc:
+        return failure(exc)
+    return None
+
+
 def audit(project, today, key):
     if project["status"] != "verified":
         return project, "Skipped · " + directory.STATUS[project["status"]]
     file_url = directory.curseforge(project) + "/files/"
-    fetch(file_url + str(project["fileId"]), 1)
     if "github" not in project:
-        return project, "CurseForge link reachable · manual provider check required"
+        problem = link_check(file_url + str(project["fileId"]))
+        outcome = f"link unavailable ({problem})" if problem else "link reachable"
+        return project, f"CurseForge {outcome} · manual provider check required"
     repo = project["github"]["repository"]
-    release = github(f"repos/{repo}/releases/latest")
-    info, version, digest = release_data(project, release)
+    try:
+        release = github(f"repos/{repo}/releases/latest")
+        info, version, digest = release_data(project, release)
+    except UNAVAILABLE as exc:
+        problem = link_check(file_url + str(project["fileId"]))
+        outcome = f"unavailable ({problem})" if problem else "reachable"
+        return project, f"GitHub check unavailable ({failure(exc)}) · CurseForge link {outcome}"
     current = info == project["github"]
     file_id = project["fileId"]
     if current:
         check(version == project["version"], "TOC and listed versions differ")
     relation = ""
     if key:
-        file = file_match(
-            curseforge_files(project["projectId"], key), project["projectId"], info["asset"], digest
-        )
+        try:
+            files = curseforge_files(project["projectId"], key)
+            file = file_match(files, project["projectId"], info["asset"], digest)
+        except UNAVAILABLE as exc:
+            return (
+                project,
+                f"GitHub ZIP v{version} checked · CurseForge API unavailable ({failure(exc)})",
+            )
         file_id = file["id"]
-        if file_id != project["fileId"]:
-            fetch(file_url + str(file_id), 1)
         gazette = os.environ.get("GAZETTE_CURSEFORGE_ID", "")
         if gazette.isdecimal():
             linked = any(
                 d["modId"] == int(gazette) and d["relationType"] == 2 for d in file["dependencies"]
             )
             relation = " · optional dependency " + ("listed" if linked else "missing")
-    elif not current:
-        raise Review(f"GitHub ZIP v{version} checked. Confirm its new CurseForge file ID manually")
+    else:
+        problem = link_check(file_url + str(file_id))
+        if not current:
+            raise Review(
+                f"GitHub ZIP v{version} checked. Confirm its new CurseForge file ID manually"
+            )
+        if problem:
+            return project, (
+                f"GitHub ZIP v{version} checked · CurseForge link unavailable ({problem}). "
+                "Check the link manually or configure the REST API key."
+            )
     proposed = dict(project, github=info, version=version, fileId=file_id, checkedOn=today)
     directory.validate([proposed])
     status = "Checked" if current and file_id == project["fileId"] else "Proposed update"
@@ -239,13 +278,12 @@ def run(projects, today, key, search):
     if not key:
         report.extend(["No CurseForge API key. New file IDs need manual confirmation.", ""])
     proposed = []
-    errors = (OSError, HTTPException, subprocess.SubprocessError, KeyError, ValueError, TypeError)
     for project in projects:
         try:
             candidate, message = audit(project, today, key)
         except Review as exc:
             candidate, message = dict(project, status="review"), "Review · " + str(exc)
-        except errors:
+        except UNAVAILABLE:
             candidate, message = (
                 project,
                 "Check unavailable · kept previous evidence, retry this project",
@@ -260,7 +298,7 @@ def run(projects, today, key, search):
                 [f"- [{repo}](https://github.com/{repo})" for repo in results]
                 or ["No new candidates in the sampled code results."]
             )
-        except errors:
+        except UNAVAILABLE:
             report.append("GitHub code search unavailable. Retry with an authenticated gh session.")
     report.extend(
         ["", "Review the proposed addons.json before merging. No projects were published.", ""]

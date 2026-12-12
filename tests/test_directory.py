@@ -8,6 +8,7 @@ import unittest
 import zipfile
 from pathlib import Path
 from unittest.mock import patch
+from urllib.error import HTTPError
 
 from tools import audit_directory as audit
 from tools import directory
@@ -214,8 +215,32 @@ class DirectoryAudit(unittest.TestCase):
             self.release = dict(original, **changes)
             self.assertEqual(self.run_check("key")[0], dict(self.item, status="review"))
 
+    def test_a_blocked_curseforge_page_does_not_skip_the_release_check(self):
+        item, _ = self.run_check("test-key")
+
+        def fetch(url, _limit):
+            if "github.com" in url:
+                return self.payload
+            raise HTTPError(url, 403, "Restricted", {}, None)
+
+        with (
+            patch.object(audit, "github", return_value=self.release),
+            patch.object(audit, "fetch", side_effect=fetch),
+        ):
+            result, text = audit.audit(item, "2026-12-13", None)
+            self.assertEqual(item, result)
+            self.assertIn("GitHub ZIP v1.1.0 checked", text)
+            self.assertIn("HTTP 403", text)
+            with patch.object(audit, "curseforge_files", return_value=[self.cf]):
+                result, text = audit.audit(item, "2026-12-13", "key")
+                self.assertEqual(result["checkedOn"], "2026-12-13")
+                self.assertIn("SHA-1", text)
+
     def test_outages_preserve_the_last_review_and_manual_entries(self):
-        with patch.object(audit, "fetch", side_effect=OSError("test-key")) as fetch:
+        with (
+            patch.object(audit, "github", side_effect=OSError("test-key")),
+            patch.object(audit, "fetch", side_effect=OSError("test-key")) as fetch,
+        ):
             items, report = audit.run(
                 [self.item, project(projectId=2, folder="Old", slug="old", status="archived")],
                 "2026-12-12",

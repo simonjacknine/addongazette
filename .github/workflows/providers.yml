@@ -114,8 +114,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA" || exit 0
-          test -s website/addons/index.html && test -s website/index.html
+          current="$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)"
+          test "$current" = "$GITHUB_SHA" || exit 0
+          test -s website/addons/index.html
+          test -s website/index.html
           cp website/.nojekyll website/index.html public/
           rsync -r --delete website/addons/ public/addons/
           cd public
@@ -124,5 +126,10 @@ jobs:
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
             commit -m "Publish Studio and the addon directory from $GITHUB_SHA"
           git push origin HEAD:gh-pages
-          # Push events using GITHUB_TOKEN do not start a legacy Pages build.
+          # Only request a Pages build if the branch update did not start one.
+          for delay in 2 4 8; do
+            sleep "$delay"
+            latest="$(gh api "repos/$GITHUB_REPOSITORY/pages/builds/latest" --jq .commit)"
+            if [[ "$latest" == "$(git rev-parse HEAD)" ]]; then exit 0; fi
+          done
           gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"

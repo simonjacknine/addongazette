@@ -27,6 +27,29 @@ jobs:
           provider: examples/Localized/GazetteProvider.lua
           toc: examples/Localized/Localized.toc
           locale: deDE
+      - name: Stage a test addon for the release workflow
+        run: |
+          mkdir -p dist/Atlas
+          printf '## Interface: 16001\n## Version: 1.0.0\nGazetteProvider.lua\n' > dist/Atlas/Atlas.toc
+      - name: Generate from the repository changelog
+        id: generate
+        uses: ./
+        with:
+          mode: generate
+          tag: v1.0.0
+          toc: dist/Atlas/Atlas.toc
+      - name: Check generated ID and package the example
+        working-directory: dist
+        env:
+          RELEASE_ID: ${{ steps.generate.outputs.release-id }}
+        run: |
+          test "$RELEASE_ID" = 1000000
+          zip -qr Atlas.zip Atlas
+      - uses: ./
+        with:
+          mode: verify-zip
+          archive: dist/Atlas.zip
+          toc: dist/Atlas/Atlas.toc
       - name: Run editor, archive and CLI tests
         run: |
           python3 -m pip install --only-binary=:all: -r tests/requirements.txt

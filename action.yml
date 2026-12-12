@@ -1,41 +1,73 @@
-name: Validate Addon Gazette provider
-description: Check a standalone WoW Gazette provider with the Lua 5.1 API v1 receiver
+name: Addon Gazette providers
+description: Validate, preview or generate a WoW Gazette provider with the Lua 5.1 API v1 receiver
 inputs:
-  provider:
-    description: Path to the Lua provider in your checkout
+  mode:
+    description: validate, generate, preview or verify-zip
     required: false
-    default: GazetteProvider.lua
+    default: validate
+  provider:
+    description: Provider path. Defaults to GazetteProvider.lua (beside the TOC in generation modes).
+    required: false
   toc:
-    description: Optional path to the packaged TOC
+    description: Path to the packaged TOC
     required: false
   locale:
-    description: Simulated WoW client locale
+    description: Simulated WoW client locale for validation
     required: false
     default: enUS
   previous:
-    description: Optional path to a trusted previous provider for the same locale
+    description: Optional trusted previous provider
     required: false
   addon-name:
-    description: Optional technical folder name, overriding the TOC stem
+    description: Technical folder name, overriding the TOC stem
     required: false
+  changelog:
+    description: Markdown input
+    required: false
+    default: CHANGELOG.md
+  tag:
+    description: Target version, defaults to the triggering tag, TOC or newest entry
+    required: false
+  content-locale:
+    description: Language of the source notes
+    required: false
+    default: enUS
+  id-strategy:
+    description: Release ID strategy
+    required: false
+    default: numeric
+  archive:
+    description: Final game ZIP for verify-zip
+    required: false
+outputs:
+  provider-path:
+    description: Path of the generated Lua file
+    value: ${{ steps.gazette.outputs.provider-path }}
+  release-id:
+    description: Installed release ID
+    value: ${{ steps.gazette.outputs.release-id }}
+  version:
+    description: Installed version
+    value: ${{ steps.gazette.outputs.version }}
+  release-count:
+    description: Number of bundled releases
+    value: ${{ steps.gazette.outputs.release-count }}
 runs:
   using: composite
   steps:
-    - name: Validate provider and update history
+    - name: Run Addon Gazette
+      id: gazette
       shell: bash
       env:
+        GAZETTE_MODE: ${{ inputs.mode }}
         GAZETTE_PROVIDER: ${{ inputs.provider }}
         GAZETTE_TOC: ${{ inputs.toc }}
         GAZETTE_LOCALE: ${{ inputs.locale }}
         GAZETTE_PREVIOUS: ${{ inputs.previous }}
         GAZETTE_NAME: ${{ inputs.addon-name }}
-      run: |
-        set -euo pipefail
-        venv="$(mktemp -d "$RUNNER_TEMP/gazette.XXXXXXXX")"
-        python3 -m venv "$venv"
-        "$venv/bin/python" -m pip install --only-binary=:all: --disable-pip-version-check -r "$GITHUB_ACTION_PATH/tests/requirements.txt"
-        args=(validate "--locale=$GAZETTE_LOCALE")
-        if [[ -n "$GAZETTE_TOC" ]]; then args+=("--toc=$GAZETTE_TOC"); fi
-        if [[ -n "$GAZETTE_PREVIOUS" ]]; then args+=("--previous=$GAZETTE_PREVIOUS"); fi
-        if [[ -n "$GAZETTE_NAME" ]]; then args+=("--name=$GAZETTE_NAME"); fi
-        "$venv/bin/python" "$GITHUB_ACTION_PATH/tools/gazette" "${args[@]}" -- "$GAZETTE_PROVIDER"
+        GAZETTE_CHANGELOG: ${{ inputs.changelog }}
+        GAZETTE_TAG: ${{ inputs.tag }}
+        GAZETTE_CONTENT_LOCALE: ${{ inputs.content-locale }}
+        GAZETTE_ID_STRATEGY: ${{ inputs.id-strategy }}
+        GAZETTE_ARCHIVE: ${{ inputs.archive }}
+      run: bash "$GITHUB_ACTION_PATH/tools/action.sh"

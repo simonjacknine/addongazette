@@ -4,6 +4,7 @@ import argparse
 import re
 import subprocess
 import sys
+import zipfile
 from pathlib import Path
 
 TOOLS = Path(__file__).resolve().parent
@@ -49,8 +50,11 @@ def validate(args):
 
 
 def main():
+    sys.path.insert(0,str(TOOLS))
+    import generate
     parser = argparse.ArgumentParser(prog="gazette", description=__doc__)
-    sub = parser.add_subparsers(required=True)
+    sub = parser.add_subparsers(required=True, dest="command")
+    generate.arguments(sub)
     check = sub.add_parser("validate", help="test a trusted, standalone Lua provider")
     check.add_argument("provider", type=Path)
     check.add_argument("--toc", type=Path, help="check the provider entry and version in this manifest")
@@ -59,11 +63,15 @@ def main():
     check.add_argument("--previous", type=Path, help="compare IDs and content with a published provider")
     args = parser.parse_args()
     try:
+        if args.command=="verify-zip":
+            return generate.verify_zip(args,check_toc)
+        if args.command!="validate":
+            return generate.generate(args,read_source,check_toc)
         result = validate(args)
         print("OK · " + result)
     except ImportError:
         parser.exit(2, "Install Lupa with python3 -m pip install -r tests/requirements.txt\n")
-    except (OSError, ValueError, MemoryError) as exc:
+    except (OSError, ValueError, MemoryError, zipfile.BadZipFile, subprocess.TimeoutExpired) as exc:
         message = str(exc) or "Lua memory limit exceeded"
         parser.exit(1, "ERROR · " + re.sub(r"[\x00-\x1f\x7f]", " ", message[:512]) + "\n")
 
@@ -74,7 +82,8 @@ if __name__ == "__main__":
         main()
     else:
         try:
-            process = subprocess.run([sys.executable, "-I", __file__, "--worker", *sys.argv[1:]], timeout=10)
+            timeout = 10 if sys.argv[1:2]==["validate"] else 180
+            process = subprocess.run([sys.executable, "-I", __file__, "--worker", *sys.argv[1:]], timeout=timeout)
         except subprocess.TimeoutExpired:
-            sys.exit("ERROR · provider exceeded 10 seconds")
+            sys.exit(f"ERROR · command exceeded {timeout} seconds")
         sys.exit(process.returncode if process.returncode >= 0 else 1)

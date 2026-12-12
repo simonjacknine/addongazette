@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Write and preview WoW Forever patch notes. Build a local Addon Gazette API v1 provider.">
+<link rel="icon" href="data:,">
+<title>Provider studio · Addon Gazette</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" class="icons">
+  <symbol id="book" viewBox="0 0 32 32"><path d="M16 9Q10 4 2 6v20q8-2 14 2 6-4 14-2V6Q22 4 16 9v19M6 11l6 1.5M6 16l6 1.5M6 21l6 1.5M20 12.5l6-1.5M20 17.5l6-1.5M20 22.5l6-1.5"/></symbol>
+  <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
+  <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V3H4v13h1"/></symbol>
+  <symbol id="folder" viewBox="0 0 24 24"><path d="M3 19V5h7l2 3h9v3H6l-3 8h16l3-8"/></symbol>
+  <symbol id="disk" viewBox="0 0 24 24"><path d="M3 3h14l4 4v14H3zM8 3v6h8V3M7 21v-7h10v7"/></symbol>
+</svg>
+<header><div class="wrap bar">
+    <div class="brand"><svg><use href="#book"/></svg>Addon Gazette</div>
+    <nav><a href="https://github.com/simonjacknine/addongazette/blob/main/docs/QUICKSTART.md">Quickstart</a>
+    <a href="https://github.com/simonjacknine/addongazette/blob/main/docs/API.md">API v1</a></nav>
+</div></header>
+<main class="wrap">
+    <div class="intro">
+        <div><h1>Provider studio</h1><p>Turn your patch notes into a ready-to-use WoW addon file.</p></div>
+        <div class="buttons">
+            <button id="fresh">Start fresh</button>
+            <button id="open"><svg><use href="#folder"/></svg>Open project</button>
+            <input id="upload" hidden type="file" accept=".json,application/json">
+            <button id="save"><svg><use href="#disk"/></svg>Save project</button>
+        </div>
+    </div>
+    <p id="notice" role="status" hidden></p>
+    <div class="layout">
+      <section class="editor" aria-label="Provider editor">
+        <div class="switch" aria-label="Edit section">
+            <button data-panel="notes" aria-pressed="true">Release notes</button>
+            <button data-panel="profile" aria-pressed="false">Addon profile</button>
+        </div>
+        <section id="notes">
+            <div class="history">
+                <select id="history" aria-label="Select a release"></select>
+                <button id="add">＋ Add release</button>
+                <button id="remove" class="text">Remove</button>
+            </div>
+            <div class="fields">
+                <label>Release ID<input name="id" inputmode="numeric" placeholder="1"></label>
+                <label>Version<input name="version" placeholder="1.0.0"></label>
+                <label>Date<input name="date" type="date"></label>
+            </div>
+            <p class="hint">The highest ID is installed. Always give new updates a higher ID.</p>
+            <label>Headline <span>Optional</span><input name="headline" placeholder="What changed?"></label>
+            <div class="sub"><h2>Changes</h2><small>One change per line</small></div>
+            <label class="new"><i>+</i>New<textarea rows="2" name="new" placeholder="What's new?"></textarea></label>
+            <label class="improved"><i>↑</i>Improved<textarea rows="2" name="improved" placeholder="What works better?"></textarea></label>
+            <label class="fixed"><i>✓</i>Fixed<textarea rows="2" name="fixed" placeholder="Which issues have you fixed?"></textarea></label>
+            <label class="important"><i>!</i>Important<textarea rows="2" name="important" placeholder="Anything players need to do?"></textarea></label>
+        </section>
+        <section id="profile" hidden>
+            <h2>Addon details</h2>
+            <p class="hint">Optional. The provider reads the technical folder name from WoW.</p>
+            <label>Display name<input name="title" placeholder="Use the TOC title"></label>
+            <label>Author<input name="author" placeholder="Your name or team"></label>
+            <label>Category<select name="category"><option value="other">Other</option><option value="quests">Quests &amp; leveling</option><option value="combat">Combat</option><option value="interface">Interface</option><option value="utility">Utilities</option></select></label>
+            <label>Content language<input name="locale" list="locales" placeholder="e.g. enUS"></label>
+            <datalist id="locales"><option>enUS</option><option>deDE</option><option>frFR</option><option>esES</option><option>esMX</option><option>itIT</option><option>ptBR</option><option>koKR</option><option>zhCN</option><option>zhTW</option><option>ruRU</option></datalist>
+            <p class="hint">Describes the text you supply. For multiple languages use the <a href="https://github.com/simonjacknine/addongazette/tree/main/examples/Localized">localized example</a>.</p>
+            <label>Logo<input name="logo" placeholder="Media/Logo.tga or file ID"></label>
+            <label>Description<input name="description" placeholder="One line for the catalog"></label>
+            <button id="back">Continue to release notes →</button>
+        </section>
+      </section>
+      <aside>
+        <section class="preview">
+            <div class="bar"><h2>Live preview</h2><div class="toggle"><button id="showNotes" aria-pressed="true">Notes</button><button id="showLua" aria-pressed="false">Lua</button></div></div>
+            <article id="paper">
+                <div class="mast">The Gazette</div>
+                <div class="edition"><span id="previewVersion"></span><span id="previewDate"></span></div>
+                <h3 id="previewTitle"></h3><div id="byline"></div>
+                <div class="ornament"><b>◆</b></div>
+                <h4 id="previewHeadline"></h4><div id="changes"></div>
+            </article>
+            <pre id="code" tabindex="0" hidden></pre>
+            <div id="status" role="status"></div>
+        </section>
+        <div class="buttons export"><button id="download"><svg><use href="#down"/></svg>Download GazetteProvider.lua</button>
+            <button id="copy"><svg><use href="#copy"/></svg>Copy Lua</button></div>
+        <section class="install"><h2>Install in your addon</h2>
+            <p>Save the Lua file beside your TOC. Add this line to its file list.</p>
+            <div class="line"><code>GazetteProvider.lua</code><button id="toc" aria-label="Copy TOC line"><svg><use href="#copy"/></svg></button></div>
+            <p>Reload and run <code>/gazette check MyAddon</code> with your folder name. Save the project JSON to keep your history for the next update.</p>
+        </section>
+      </aside>
+    </div>
+    <footer>Addon Gazette 1.0.0 &nbsp;·&nbsp; API v1 &nbsp;·&nbsp; Everything runs in this browser. Download your project before closing the page.</footer>
+</main>
+<script src="adapter.js"></script>
+<script src="generator.js"></script>
+<script src="app.js"></script>
+</body></html>

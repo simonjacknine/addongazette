@@ -1,5 +1,6 @@
 """Build reproducible addon and example archives using only the standard library."""
 import argparse
+import json
 import zipfile
 from pathlib import Path
 
@@ -38,6 +39,23 @@ def pack(path, entries):
     print(path.relative_to(ROOT))
 
 
+def build_site():
+    site = ROOT / "site"
+    html = (site / "index.html").read_text()
+    html = html.replace('<link rel="stylesheet" href="style.css">',
+                        "<style>\n" + (site / "style.css").read_text() + "</style>")
+    scripts = {"adapter": "const GAZETTE_ADAPTER = " + json.dumps(adapter(), ensure_ascii=False) + ";",
+               "generator": (site / "generator.js").read_text(), "app": (site / "app.js").read_text()}
+    for name, script in scripts.items():
+        html = html.replace(f'<script src="{name}.js"></script>',
+                            "<script>\n" + script.replace("</", r"<\/") + "\n</script>")
+    target = ROOT / "dist/pages/index.html"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(html)
+    target.with_name(".nojekyll").touch()
+    print(target.relative_to(ROOT))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--sync", action="store_true", help="copy the Basic adapter to other providers")
@@ -48,6 +66,7 @@ def main():
                for p in sorted((ROOT / "AddonGazette").rglob("*")) if p.suffix in (".lua", ".toc")]
     runtime.append(("AddonGazette/LICENSE", (ROOT / "LICENSE").read_bytes()))
     pack(ROOT / "dist/AddonGazette-1.0.0.zip", runtime)
+    build_site()
 
 
 if __name__ == "__main__":

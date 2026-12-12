@@ -30,8 +30,8 @@ The editor creates structured changes with automatic text fallbacks.
    in **Search**. Select the star on your card to see unread updates.
 
 For reproducible builds, these links point to the 1.0.0 snapshots of the
-[starter](https://raw.githubusercontent.com/simonjacknine/addongazette/c66a089f24c39ee197f239cca356af005e049156/examples/Basic/GazetteProvider.lua)
-and the [five example addons](https://raw.githubusercontent.com/simonjacknine/addongazette/c66a089f24c39ee197f239cca356af005e049156/examples/GazetteExamples.zip).
+[starter](https://raw.githubusercontent.com/simonjacknine/addongazette/1182a2ccacd30bec7b253a01472ceb1e63aa3a09/examples/Basic/GazetteProvider.lua)
+and the [five example addons](https://raw.githubusercontent.com/simonjacknine/addongazette/1182a2ccacd30bec7b253a01472ceb1e63aa3a09/examples/GazetteExamples.zip).
 The links on the project home page follow the latest source.
 
 ## Next release

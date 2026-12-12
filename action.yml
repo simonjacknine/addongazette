@@ -94,7 +94,23 @@ inputs:
   archive:
     description: Final game ZIP for verify-zip
     required: false
+  directory-registration:
+    description: Prepare a directory submission link for review after a successful check
+    required: false
+    default: 'false'
+  curseforge-project-id:
+    description: Numeric CurseForge ID of your addon for directory-registration
+    required: false
+  gazette-curseforge-slug:
+    description: Published CurseForge slug of Gazette for optional dependency metadata
+    required: false
 outputs:
+  directory-url:
+    description: Prefilled GitHub issue link for the addon author to review and submit
+    value: ${{ steps.directory.outputs.directory-url }}
+  curseforge-relation:
+    description: JSON entry to merge into the upload metadata relations.projects array
+    value: ${{ steps.directory.outputs.curseforge-relation }}
   migration-dir:
     description: Reviewable project files produced by migrate
     value: ${{ steps.gazette.outputs.migration-dir }}
@@ -145,3 +161,16 @@ runs:
         GAZETTE_ALLOW_TRIM: ${{ inputs.allow-trim }}
         GAZETTE_ARCHIVE: ${{ inputs.archive }}
       run: bash "$GITHUB_ACTION_PATH/tools/action.sh"
+    - name: Prepare optional directory and CurseForge links
+      if: inputs.directory-registration != 'false' || inputs.gazette-curseforge-slug != ''
+      id: directory
+      shell: bash
+      env:
+        GAZETTE_MODE: ${{ inputs.mode }}
+        GAZETTE_PRIVATE: ${{ github.event.repository.private }}
+        GAZETTE_DIRECTORY: ${{ inputs.directory-registration }}
+        GAZETTE_PROJECT_ID: ${{ inputs.curseforge-project-id }}
+        GAZETTE_REPO: ${{ inputs.repository }}
+        GAZETTE_TAG: ${{ inputs.tag }}
+        GAZETTE_SLUG: ${{ inputs.gazette-curseforge-slug }}
+      run: python3 -I "$GITHUB_ACTION_PATH/tools/registration.py"

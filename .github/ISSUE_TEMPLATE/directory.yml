@@ -1,0 +1,30 @@
+name: List an addon in the directory
+description: Suggest a published WoW Forever addon with Addon Gazette support, or update an existing listing.
+title: "[Directory] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        We check the public release before listing it. Handwritten providers are welcome.
+        Only include public information. Never post tokens, private builds or player data.
+  - type: input
+    id: project
+    attributes:
+      label: CurseForge project
+      description: Paste the public project link.
+      placeholder: https://www.curseforge.com/wow/addons/your-addon
+    validations:
+      required: true
+  - type: input
+    id: release
+    attributes:
+      label: Release with Gazette support
+      description: Link to the published CurseForge file or GitHub release containing the game ZIP.
+      placeholder: https://www.curseforge.com/wow/addons/your-addon/files/12345678
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Additional details
+      description: Optional. Mention a custom provider path, a technical folder name, a correction or a request to archive the listing.

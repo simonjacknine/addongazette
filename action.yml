@@ -1,0 +1,41 @@
+name: Validate Addon Gazette provider
+description: Check a standalone WoW Gazette provider with the Lua 5.1 API v1 receiver
+inputs:
+  provider:
+    description: Path to the Lua provider in your checkout
+    required: false
+    default: GazetteProvider.lua
+  toc:
+    description: Optional path to the packaged TOC
+    required: false
+  locale:
+    description: Simulated WoW client locale
+    required: false
+    default: enUS
+  previous:
+    description: Optional path to a trusted previous provider for the same locale
+    required: false
+  addon-name:
+    description: Optional technical folder name, overriding the TOC stem
+    required: false
+runs:
+  using: composite
+  steps:
+    - name: Validate provider and update history
+      shell: bash
+      env:
+        GAZETTE_PROVIDER: ${{ inputs.provider }}
+        GAZETTE_TOC: ${{ inputs.toc }}
+        GAZETTE_LOCALE: ${{ inputs.locale }}
+        GAZETTE_PREVIOUS: ${{ inputs.previous }}
+        GAZETTE_NAME: ${{ inputs.addon-name }}
+      run: |
+        set -euo pipefail
+        venv="$(mktemp -d "$RUNNER_TEMP/gazette.XXXXXXXX")"
+        python3 -m venv "$venv"
+        "$venv/bin/python" -m pip install --only-binary=:all: --disable-pip-version-check -r "$GITHUB_ACTION_PATH/tests/requirements.txt"
+        args=(validate "--locale=$GAZETTE_LOCALE")
+        if [[ -n "$GAZETTE_TOC" ]]; then args+=("--toc=$GAZETTE_TOC"); fi
+        if [[ -n "$GAZETTE_PREVIOUS" ]]; then args+=("--previous=$GAZETTE_PREVIOUS"); fi
+        if [[ -n "$GAZETTE_NAME" ]]; then args+=("--name=$GAZETTE_NAME"); fi
+        "$venv/bin/python" "$GITHUB_ACTION_PATH/tools/gazette" "${args[@]}" -- "$GAZETTE_PROVIDER"

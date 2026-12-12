@@ -1,0 +1,35 @@
+name: Provider checks
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+      - name: Validate the localized example with the public action
+        uses: ./
+        with:
+          provider: examples/Localized/GazetteProvider.lua
+          toc: examples/Localized/Localized.toc
+          locale: deDE
+      - name: Run editor, archive and CLI tests
+        run: |
+          python3 -m pip install --only-binary=:all: -r tests/requirements.txt
+          node --test tests/generator.test.js
+          python3 -m unittest discover -s tests -v
+          python3 tools/build.py

@@ -1,87 +1,138 @@
 # Addon Gazette 1.0.0
 
-**In-game patch notes for WoW Forever.** Browse participating addons, subscribe
-to updates and search your account-wide archive. Everything runs locally.
+**In-game patch notes for WoW Forever.** Players can follow your addon and search past updates locally.
+Publish with **one Lua file and one TOC entry**. Gazette stays optional for your players.
 
-[Install](#install) · [What's new](CHANGELOG.md) · [Provider template](docs/PROVIDER_TEMPLATE.md) · [API v1 reference](docs/API.md) · [Development](docs/DEVELOPMENT.md)
+[![Open Provider Studio](docs/images/open-studio.svg)](https://simonjacknine.github.io/addongazette/)
 
-## For addon developers
+[Automate releases](docs/GENERATION.md) · [API v1](docs/API.md) · [Install](#install)
 
-Publish patch notes with **one Lua file and one TOC entry**. Your addon
-continues to work without Gazette. No extra library or registration service
-is required.
+<a name="for-addon-developers"></a>
 
-**Already writing a changelog?** [Automate the release build](docs/GENERATION.md)
-or download a [GitHub workflow](docs/provider-generate.yml). A version tag
-can generate the provider, validate its history and check the final ZIP.
-If you already ship notes, [preserve your existing IDs](docs/GENERATION.md#migrate-a-provider).
+## Publish your first update
 
-[Provider studio](https://simonjacknine.github.io/addongazette/) · [Quickstart](docs/QUICKSTART.md) · [Download GazetteProvider.lua](https://raw.githubusercontent.com/simonjacknine/addongazette/main/examples/Basic/GazetteProvider.lua) · [Five example addons](examples/README.md) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [Migration](docs/MIGRATION.md)
+1. **Create your notes.** In Provider Studio, choose **Start fresh** to clear the sample.
+   Enter your version and one change. Download `GazetteProvider.lua`.
+   Use **Save project** to keep the JSON for next time.
 
-| Choose | Best for |
+2. **Add the file.** Place the Lua file next to your addon's `.toc` file. Include both
+   in your ZIP. Add this line once to the TOC.
+
+   ```text
+   GazetteProvider.lua
+   ```
+
+3. **Check in game.** Enable both addons and run `/reload`. Replace `MyAddon`
+   with your exact folder name, including capitalization.
+
+   ```text
+   /gazette check MyAddon
+   ```
+
+> [!TIP]
+> **Look for `ready` and your version.** Open `/gazette`, find your addon in the
+> catalog and select its star to see unread updates in **Daily News**.
+
+Seeing `unknown`? Check the folder name, TOC entry and Lua file in your ZIP.
+[Diagnose other results](docs/TROUBLESHOOTING.md)
+
+<details>
+<summary>Preview sample patch notes in Provider Studio</summary>
+
+<img src="docs/images/provider-studio.png" width="460" alt="Provider Studio showing a fictional Quest Atlas release with New, Improved and Fixed changes.">
+
+</details>
+
+## Publish your next update
+
+In Provider Studio, choose **Open project**, load your JSON and select **Add release**.
+Keep earlier entries. Use a **higher release ID** for each new update, including corrections.
+Replace the Lua file and save your project again. The TOC stays the same.
+
+## More ways to publish
+
+| I want to… | Start here |
 | --- | --- |
-| [Automatic](docs/GENERATION.md) | Markdown, GitHub releases, annotated tags or selected Conventional Commits |
-| [Basic](docs/PROVIDER_TEMPLATE.md#basic) | One list of plain-text updates |
-| [Standard](docs/PROVIDER_TEMPLATE.md#standard) | Change filters, profiles and Markdown |
-| [Advanced](docs/PROVIDER_TEMPLATE.md#advanced) | Localized notes or an existing changelog |
+| Write notes directly in Lua | Save the [starter file](https://raw.githubusercontent.com/simonjacknine/addongazette/main/examples/Basic/GazetteProvider.lua) and [edit the sample](docs/QUICKSTART.md#edit-a-plain-text-provider). |
+| Reuse `CHANGELOG.md` | Choose **Import changelog** in Studio for a one-time import or [generate on each release](docs/GENERATION.md#set-up-once). |
+| Use GitHub releases or annotated tags | [Choose a release source](docs/GENERATION.md#other-release-sources) for your build. |
+| Switch an existing provider to automation | [Preserve published IDs](docs/GENERATION.md#migrate-a-provider) before the first build. |
+| Check a provider I already have | [Run the CLI locally](docs/VALIDATION.md#local-check) or [validate in GitHub Actions](docs/VALIDATION.md#github-action). |
+| Add filters, Markdown or a profile | [Compare the examples](docs/PROVIDER_TEMPLATE.md#standard) or [set up a profile](docs/API.md#addon-profile). |
+| Translate notes or reuse a Lua changelog | See the [translation example](examples/Localized/GazetteProvider.lua) or [Lua adapter](examples/ExistingChangelog/GazetteProvider.lua). |
 
-Before publishing, run [`gazette validate`](docs/VALIDATION.md) or add the
-[GitHub Action](docs/VALIDATION.md#github-action) to your build. In game,
-`/gazette check MyAddon` shows the installed and archived versions and languages.
-Use [`AddonGazette.Validate`](docs/API.md#validate-a-batch) for data already in memory.
+[Five runnable examples](examples/README.md) · [Upgrade to 1.0.0](docs/MIGRATION.md) · [Validate a batch in Lua](docs/API.md#validate-a-batch)
 
 ## Install
 
-Copy the [`AddonGazette/`](AddonGazette/) folder into
-`World of Warcraft/_forever_/Interface/AddOns/`. Check that the resulting
-folder contains `AddonGazette/AddonGazette.toc`. Run `/reload` in the game.
+Copy the [`AddonGazette/` folder](AddonGazette/) into
+`World of Warcraft/_forever_/Interface/AddOns/`. Check that you have
+`AddonGazette/AddonGazette.toc`. Enable Addon Gazette and run `/reload`.
 
 | Open | What you get |
 | --- | --- |
-| `/gazette` | Toggle Gazette or return from the demo to the live catalog |
-| `/gazette check MyAddon` | Check a provider by folder name without changing its archive |
-| `/gazette demo` | Try all four content formats with 20 fictional addons |
-| Minimap book | Left-click to toggle, middle-click for the catalog, right-click for settings. Drag to reposition. |
+| `/gazette` | Open or close Gazette, or leave the demo. |
+| `/gazette demo` | Explore 20 fictional addons and four content formats. |
+| `/gazette check AddonGazette` | Check Gazette's own registration without changing the archive. |
+| Minimap book | Left-click to toggle, middle-click for the catalog, right-click for settings. Drag to move. |
 
 ## Read your first update
 
-1. Open Gazette and select **Choose addons** or **Subscribe to all**.
-   The catalog includes **Addon Gazette** under **Utilities**, even if
-   you have no other participating addons. Run `/gazette check AddonGazette`
-   to check its registration. Select **Try the demo** to explore sample updates.
-2. Select a star to subscribe or pause. Open the card to browse versions,
-   mute alerts for that addon or mark an older release unread.
-3. In **Daily News**, expand individual entries or show only the latest
-   unread version per addon. Mark a release, all eligible updates for an
-   addon or the expanded entries on the current page as read. **Undo**
-   restores the last confirmation, including after archive cleanup. Entering
-   or leaving the demo clears Undo.
-4. Search the archive by name, version, headline or text. Combine filters
-   for addon, category, change type, subscriptions and unread status. Open
-   a result and press **Back** to return to the same page.
+1. Open `/gazette` and select **Choose addons** or **Subscribe to all**.
+   You can always find **Addon Gazette** under **Utilities**.
+2. Select a star to subscribe or pause. Open a card to browse versions,
+   mute alerts or mark an older release unread.
+3. Open **Daily News** for unread updates. Use **Search** for your local,
+   account-wide archive. Search by name, version, headline or text.
+
+<details>
+<summary>Filters, reading controls and Undo</summary>
+
+In **Daily News**, expand individual entries or show only the latest unread
+version per addon. Mark a release, all eligible updates for an addon or the
+expanded entries on the current page as read. **Undo** restores the last
+confirmation, including after archive cleanup. Entering or leaving the demo clears Undo.
+
+Combine search filters for addon, category, change type, subscriptions and
+unread status. Open a result and press **Back** to return to the same page.
+
+</details>
 
 ## Settings
 
-Drag the window to move it. Use **Settings → AddOns → Addon Gazette** for
-window scale, text size, position, page size and notifications. The default
-page shows five releases. Chat, sound, opening at login and automatic archive
-cleanup start disabled. You can mute any addon while keeping it in the feed.
-After combat, Gazette only delivers alerts that were waiting and still apply.
-With **Remember window position** off, the window stays where you drag it
-until you close it or choose **Center window**.
+Open **Settings → AddOns → Addon Gazette** for display, notifications and
+archive cleanup. The interface and demo support English and German.
+Each provider chooses the language of its notes.
+**Removing older read notes can be permanent.** Automatic cleanup starts disabled.
 
-Manual cleanup asks for confirmation again if the list of releases changes.
-Both cleanup modes pause during the demo and protect the 20 newest versions
-per addon, the installed version, unread notes and any notes covered by Undo.
-**Removing older read notes can be permanent.** If you later install a
-missing older version, Gazette can recover its notes from that addon as read.
+<details>
+<summary>Window position, text size and alerts</summary>
+
+Drag the window to move it. Adjust scale, text size and page size in settings.
+The default page shows five releases. With **Remember window position** off,
+the window stays where you drag it until you close it or choose **Center window**.
+
+Chat, sound and opening at login start disabled. You can mute any addon while
+keeping it in the feed. After combat, Gazette only delivers alerts that were
+waiting and still apply.
+
+</details>
+
+<details>
+<summary>Archive cleanup and protected releases</summary>
+
+Manual cleanup asks for confirmation again if the list changes.
+Both modes pause during the demo and protect the 20 newest versions per addon,
+the installed version, unread notes and any notes covered by Undo. If you
+install a missing older version later, Gazette can recover its notes as read.
 See [retention details](docs/API.md#reading-display-and-retention).
 
-The interface and demo support German and English. Providers choose the
-language of their own notes.
+</details>
 
 ## License
 
-[MIT](LICENSE) applies to the addon, documentation, examples and tools.
-You can modify and redistribute the provider with your addon. Keep the
-included copyright and permission notice.
+[MIT](LICENSE) covers the addon, docs, examples and tools. You can modify
+and redistribute the provider with your addon. Keep the included copyright
+and permission notice.
+
+[What's new](CHANGELOG.md) · [Contribute](docs/DEVELOPMENT.md) · [Back to quickstart](#publish-your-first-update)

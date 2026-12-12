@@ -1,0 +1,26 @@
+<article id="addon-$projectId" data-status="$status" data-category="$category" data-folder="$folder" data-slug="$slug">
+    <div class="identity">
+        $image
+        <div><span class="category">$category</span><h2>$name</h2></div>
+    </div>
+    <p class="description">$description</p>
+    <p class="meta">
+        <span class="status"><svg aria-hidden="true"><use href="#status-$status"/></svg>$statusText</span>
+        <span>v$version</span>
+        <time datetime="$checkedOn">$date</time>
+    </p>
+    <div class="links">
+        $download
+        <a class="project" href="$project">CurseForge <svg aria-hidden="true"><use href="#external"/></svg></a>
+    </div>
+    <details>
+        <summary>Integration details<svg aria-hidden="true"><use href="#chevron"/></svg></summary>
+        <p>Last checked on $date for $flavor.</p>
+        <p><a href="$project/files/$fileId">CurseForge file</a>$evidence</p>
+        <div class="command"><code>/gazette check $folder</code>
+            <button type="button" aria-label="Copy check command for $name" data-copy="/gazette check $folder" hidden><svg aria-hidden="true"><use href="#copy"/></svg></button>
+        </div>
+        $badge
+        <span role="status"></span>
+    </details>
+</article>

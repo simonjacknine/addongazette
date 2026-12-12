@@ -1,0 +1,288 @@
+"""Read-only checks of public releases. Never extract archives or run addon code."""
+
+import argparse
+import hashlib
+import io
+import json
+import os
+import re
+import subprocess
+import zipfile
+import zlib
+from datetime import datetime, timezone
+from http.client import HTTPException, HTTPSConnection
+from urllib.parse import quote, urlencode
+from urllib.request import Request, urlopen
+
+if __package__:
+    from . import directory
+else:
+    import directory
+
+OUTPUT = directory.SOURCE.parents[1] / "dist/directory-review"
+MAX_ZIP = 32 * 1024 * 1024
+MAX_TEXT = 8 * 1024 * 1024
+AGENT = "AddonGazette-directory/1.0"
+
+
+class Review(Exception):
+    """A permanent discrepancy needs a maintainer decision."""
+
+
+def check(condition, reason):
+    if not condition:
+        raise Review(reason)
+
+
+def github(endpoint):
+    result = subprocess.run(
+        ["gh", "api", "--method", "GET", endpoint], capture_output=True, timeout=30, check=True
+    )
+    return json.loads(result.stdout)
+
+
+def curseforge_files(project_id, key):
+    # Never forward an API key to a redirected host or a public download.
+    conn = HTTPSConnection("api.curseforge.com", timeout=20)
+    try:
+        conn.request(
+            "GET",
+            f"/v1/mods/{project_id}/files?pageSize=50",
+            headers={"x-api-key": key, "User-Agent": AGENT},
+        )
+        response = conn.getresponse()
+        if response.status != 200:
+            raise OSError("CurseForge API unavailable")
+        return json.loads(response.read(MAX_TEXT))["data"]
+    finally:
+        conn.close()
+
+
+def file_match(files, project_id, name, sha1):
+    """A filename alone is insufficient to advance an existing download link."""
+    releases = [
+        f
+        for f in files
+        if f["modId"] == project_id
+        and f["isAvailable"]
+        and f["releaseType"] == 1
+        and any(re.fullmatch(r"1\.60\.\d+", v) for v in f["gameVersions"])
+    ]
+    check(releases, "No stable WoW Forever file in the latest CurseForge results")
+    latest = max(releases, key=lambda f: f["fileDate"])
+    check(
+        latest["fileName"] == name
+        and any(h["algo"] == 1 and h["value"].lower() == sha1 for h in latest["hashes"]),
+        "Check the latest CurseForge filename and SHA-1 against the GitHub ZIP",
+    )
+    return latest
+
+
+def fetch(url, limit):
+    with urlopen(Request(url, headers={"User-Agent": AGENT}), timeout=20) as response:
+        if response.status != 200 or not response.url.startswith("https://"):
+            raise OSError("Could not check a public URL")
+        return response.read(limit)
+
+
+def inspect_zip(payload, folder):
+    with zipfile.ZipFile(io.BytesIO(payload)) as archive:
+
+        def read(name):
+            path = folder + "/" + name
+            matches = [
+                i
+                for i in archive.infolist()
+                if i.filename.replace("\\", "/").casefold() == path.casefold()
+            ]
+            check(
+                len(matches) == 1 and matches[0].filename == path, f"Check the packaged {name} path"
+            )
+            info = matches[0]
+            check(
+                info.file_size <= MAX_TEXT and info.compress_type in (0, 8),
+                "Check ZIP size or compression",
+            )
+            return archive.read(info).decode("utf-8-sig")
+
+        toc = [line.strip() for line in read(folder + ".toc").splitlines()]
+        versions = [
+            line.partition(":")[2].strip() for line in toc if line.lower().startswith("## version:")
+        ]
+        check(
+            len(versions) == 1 and re.fullmatch(directory.VERSION, versions[0]),
+            "Check the TOC version",
+        )
+        check(
+            any(re.match(r"##\s*Interface:\s*.*\b16001\b", line, re.IGNORECASE) for line in toc),
+            "Check WoW Forever support",
+        )
+        check(
+            toc.count("GazetteProvider.lua") == 1,
+            "Review the TOC provider entry or custom integration",
+        )
+        lua = read("GazetteProvider.lua")
+        check(
+            "AddonGazette" in lua
+            and re.search(r"\.Register\s*\(", lua)
+            and "AddonGazettePendingV1" in lua,
+            "Check registration and pending queue support",
+        )
+        return versions[0]
+
+
+def release_data(project, release):
+    repo = project["github"]["repository"]
+    check(
+        release["draft"] is False and release["prerelease"] is False,
+        "Wait for a public stable release",
+    )
+    assets = [a for a in release["assets"] if a["name"].lower().endswith(".zip")]
+    check(len(assets) == 1, "Choose the correct game ZIP manually")
+    asset = assets[0]
+    check(0 < asset["size"] <= MAX_ZIP, "Review ZIP size")
+    info = {
+        "repository": repo,
+        "tag": release["tag_name"],
+        "asset": asset["name"],
+        "digest": asset["digest"],
+    }
+    try:
+        directory.validate([{**project, "github": info}])
+    except ValueError as exc:
+        raise Review("Check the tag, asset name or SHA-256 metadata") from exc
+    if info["tag"] == project["github"]["tag"]:
+        check(info == project["github"], "Asset changed under a previously checked tag")
+    url = (
+        f"https://github.com/{repo}/releases/download/"
+        f"{quote(info['tag'], safe='')}/{quote(info['asset'], safe='')}"
+    )
+    data = fetch(url, MAX_ZIP + 1)
+    check(
+        len(data) == asset["size"]
+        and "sha256:" + hashlib.sha256(data).hexdigest() == info["digest"],
+        "GitHub release digest or size mismatch",
+    )
+    try:
+        version = inspect_zip(data, project["folder"])
+    except (zipfile.BadZipFile, RuntimeError, ValueError, EOFError, zlib.error, OSError) as exc:
+        raise Review("Check ZIP contents and UTF-8 encoding") from exc
+    return info, version, hashlib.sha1(data).hexdigest()
+
+
+def audit(project, today, key):
+    if project["status"] != "verified":
+        return project, "Skipped · " + directory.STATUS[project["status"]]
+    file_url = directory.curseforge(project) + "/files/"
+    fetch(file_url + str(project["fileId"]), 1)
+    if "github" not in project:
+        return project, "CurseForge link reachable · manual provider check required"
+    repo = project["github"]["repository"]
+    release = github(f"repos/{repo}/releases/latest")
+    info, version, digest = release_data(project, release)
+    current = info == project["github"]
+    file_id = project["fileId"]
+    if current:
+        check(version == project["version"], "TOC and listed versions differ")
+    relation = ""
+    if key:
+        file = file_match(
+            curseforge_files(project["projectId"], key), project["projectId"], info["asset"], digest
+        )
+        file_id = file["id"]
+        if file_id != project["fileId"]:
+            fetch(file_url + str(file_id), 1)
+        gazette = os.environ.get("GAZETTE_CURSEFORGE_ID", "")
+        if gazette.isdecimal():
+            linked = any(
+                d["modId"] == int(gazette) and d["relationType"] == 2 for d in file["dependencies"]
+            )
+            relation = " · optional dependency " + ("listed" if linked else "missing")
+    elif not current:
+        raise Review(f"GitHub ZIP v{version} checked. Confirm its new CurseForge file ID manually")
+    proposed = dict(project, github=info, version=version, fileId=file_id, checkedOn=today)
+    directory.validate([proposed])
+    status = "Checked" if current and file_id == project["fileId"] else "Proposed update"
+    proof = "CurseForge SHA-1" if key else "CurseForge file link"
+    return proposed, f"{status} · GitHub ZIP v{version} and {proof}" + relation
+
+
+def discover(projects):
+    known = {"simonjacknine/addongazette"}
+    known.update(p["github"]["repository"].lower() for p in projects if "github" in p)
+    found = set()
+    for term in (
+        '"AddonGazettePendingV1" extension:lua',
+        '"X-AddonGazette" extension:toc',
+        '"simonjacknine/addongazette" extension:yml',
+    ):
+        params = urlencode({"q": term, "per_page": 100})
+        for hit in github("search/code?" + params)["items"]:
+            repo = hit["repository"]
+            name = repo["full_name"]
+            if (
+                not repo["private"]
+                and not repo["fork"]
+                and not repo.get("archived")
+                and re.fullmatch(directory.REPO, name)
+                and name.lower() not in known
+                and not re.search(
+                    r"(^|/)(examples?|tests?|demo|fixtures?)/", hit["path"], re.IGNORECASE
+                )
+            ):
+                found.add(name)
+    return sorted(found, key=str.lower)
+
+
+def run(projects, today, key, search):
+    report = [f"## Addon Gazette directory · {today}", ""]
+    if not key:
+        report.extend(["No CurseForge API key. New file IDs need manual confirmation.", ""])
+    proposed = []
+    errors = (OSError, HTTPException, subprocess.SubprocessError, KeyError, ValueError, TypeError)
+    for project in projects:
+        try:
+            candidate, message = audit(project, today, key)
+        except Review as exc:
+            candidate, message = dict(project, status="review"), "Review · " + str(exc)
+        except errors:
+            candidate, message = (
+                project,
+                "Check unavailable · kept previous evidence, retry this project",
+            )
+        proposed.append(candidate)
+        report.append(f"- [{project['slug']}]({directory.curseforge(project)}) · {message}")
+    if search:
+        report.extend(["", "### Possible new integrations", ""])
+        try:
+            results = discover(projects)
+            report.extend(
+                [f"- [{repo}](https://github.com/{repo})" for repo in results]
+                or ["No new candidates in the sampled code results."]
+            )
+        except errors:
+            report.append("GitHub code search unavailable. Retry with an authenticated gh session.")
+    report.extend(
+        ["", "Review the proposed addons.json before merging. No projects were published.", ""]
+    )
+    return directory.validate(proposed), "\n".join(report)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--discover", action="store_true", help="search for potential integrations on GitHub"
+    )
+    args = parser.parse_args()
+    proposals, summary = run(
+        directory.load(),
+        datetime.now(timezone.utc).date().isoformat(),
+        os.environ.get("CURSEFORGE_API_KEY"),
+        args.discover,
+    )
+    OUTPUT.mkdir(parents=True, exist_ok=True)
+    (OUTPUT / "addons.json").write_text(
+        json.dumps({"projects": proposals}, ensure_ascii=False, indent=2) + "\n"
+    )
+    (OUTPUT / "report.md").write_text(summary)
+    print(summary)

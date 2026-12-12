@@ -77,7 +77,7 @@ jobs:
           toc.write_bytes(toc.read_bytes().replace(b"@project-version@", version.encode()))
           PY
       - name: Generate the provider and check every translation
-        uses: simonjacknine/addongazette@a076e07d2b8bcb146c5dfa6e9d4a46148e63b6c7
+        uses: simonjacknine/addongazette@dc74a3c6d63e806f241f1df4a2f6187af3eb2998
         env:
           GH_TOKEN: ${{ github.token }}
         with:
@@ -102,7 +102,7 @@ jobs:
       - name: Build the game ZIP
         working-directory: ${{ runner.temp }}/gazette-stage
         run: zip -qr "$ADDON.zip" "$ADDON"
-      - uses: simonjacknine/addongazette@a076e07d2b8bcb146c5dfa6e9d4a46148e63b6c7
+      - uses: simonjacknine/addongazette@dc74a3c6d63e806f241f1df4a2f6187af3eb2998
         with:
           mode: verify-zip
           toc: ${{ runner.temp }}/gazette-stage/${{ inputs.addon }}/${{ inputs.addon }}.toc

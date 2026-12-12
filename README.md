@@ -5,7 +5,8 @@ Publish with **one Lua file and one TOC entry**. Gazette stays optional for your
 
 [![Open Provider Studio](docs/images/open-studio.svg)](https://simonjacknine.github.io/addongazette/)
 
-[Automate releases](docs/GENERATION.md) · [API v1](docs/API.md) · [Install](#install)
+[![Verified addons in the directory](https://simonjacknine.github.io/addongazette/addons/count.svg)](https://simonjacknine.github.io/addongazette/addons/)
+[Browse the directory](https://simonjacknine.github.io/addongazette/addons/) · [List your addon](docs/DIRECTORY.md#list-your-addon) · [Automate releases](docs/GENERATION.md) · [API v1](docs/API.md) · [Install](#install)
 
 <a name="for-addon-developers"></a>
 

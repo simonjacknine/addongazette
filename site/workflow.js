@@ -1,7 +1,7 @@
 // Download a read-only GitHub workflow. Only validated path components enter YAML.
 const GazetteWorkflow = (() => {
-    const action = "simonjacknine/addongazette@a076e07d2b8bcb146c5dfa6e9d4a46148e63b6c7";
-    function build({addon,source,changelog,locale,tagSuffix="",migrated=false,translations={},aliases={}}) {
+    const action = "simonjacknine/addongazette@dc74a3c6d63e806f241f1df4a2f6187af3eb2998";
+    function build({addon,source,changelog,locale,projectId="",tagSuffix="",migrated=false,translations={},aliases={}}) {
         if (!/^!*[A-Za-z0-9_][A-Za-z0-9_-]*$/.test(addon) || addon.length>128)
             throw Error("Enter a folder name such as QuestAtlas.");
         if (!/^[a-z]{2}[A-Z]{2}$/.test(locale))
@@ -27,6 +27,8 @@ const GazetteWorkflow = (() => {
         mappings("translations",translations,(_,path)=>/^(?:[\w-]+\/)*[\w-][\w.-]*\.md$/i.test(path));
         for (const language of Object.keys(translations)) languages.add(language);
         mappings("locale-aliases",aliases,(_,target)=>languages.has(target));
+        if (projectId && !/^[1-9][0-9]{0,9}$/.test(projectId))
+            throw Error("Use the numeric CurseForge project ID of your addon.");
         const trigger=source==="github" ? "  release:\n    types: [published]" : "  push:\n    tags: ['v*']";
         const input={
             changelog:"\n          changelog: '"+changelog+"'",
@@ -86,7 +88,7 @@ jobs:
       - name: Verify the provider and TOC in the ZIP
         uses: ${action}
         with:
-          mode: verify-zip
+          mode: verify-zip${projectId ? "\n          directory-registration: 'true'\n          curseforge-project-id: '"+projectId+"'" : ""}
           toc: '${toc}'
           archive: '${stage}${addon}.zip'
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6

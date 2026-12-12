@@ -20,7 +20,8 @@ class PackageTests(unittest.TestCase):
             shutil.copyfile(ROOT / "LICENSE", root / "LICENSE")
             (root / "tools").mkdir()
             script = root / "tools/build.py"
-            shutil.copyfile(ROOT / "tools/build.py", script)
+            for name in ("build.py", "directory.py", "registration.py"):
+                shutil.copyfile(ROOT / "tools" / name, script.with_name(name))
             archives = [root / "dist/AddonGazette-1.0.0.zip", root / "examples/GazetteExamples.zip"]
             subprocess.run([sys.executable, script], check=True, stdout=subprocess.DEVNULL)
             first = [path.read_bytes() for path in archives]

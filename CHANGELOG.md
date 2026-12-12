@@ -2,6 +2,10 @@
 
 ## 1.0.0
 
+- The [addon directory](https://simonjacknine.github.io/addongazette/addons/)
+  lists checked WoW Forever releases with CurseForge downloads, original
+  project images when available and copyable in-game checks. Authors can
+  [submit two links](docs/DIRECTORY.md) or prepare them in the GitHub Action.
 - Addon Gazette now lists its own patch notes under Utilities in English
   and German. Select its star to follow future updates in Daily News.
 - Daily News now sorts by date, counts unread releases and lets players

@@ -1,0 +1,73 @@
+{
+  "projects": [
+    {
+      "projectId": 1867422,
+      "slug": "forever-ui-studio",
+      "name": "Forever UI Studio",
+      "folder": "ForeverUIStudio",
+      "category": "Interface",
+      "description": "Inspect frames, measure UI elements and design your own layouts.",
+      "flavor": "WoW Forever",
+      "status": "verified",
+      "checkedOn": "2026-12-12",
+      "version": "1.0.1",
+      "fileId": 10243810,
+      "github": {
+        "repository": "simonjacknine/ForeverUIStudio",
+        "tag": "v1.0.1",
+        "asset": "ForeverUIStudio-1.0.1.zip",
+        "digest": "sha256:314ded26e1ff77d6c431cd39ecb991d286b97a9b86e47026071b87b1464d6164"
+      },
+      "image": {
+        "source": "https://media.forgecdn.net/avatars/thumbnails/2291/171/256/256/639325899928657431.png",
+        "sha256": "0edfd7806899b0f3712b17c2469ef6cef08bb56ea39ad67467604c622c5d8a4a"
+      }
+    },
+    {
+      "projectId": 1849454,
+      "slug": "inputmonitor",
+      "name": "Input Monitor",
+      "folder": "InputMonitor",
+      "category": "Interface",
+      "description": "Show keystrokes, mouse clicks and controller input while you play.",
+      "flavor": "WoW Forever",
+      "status": "verified",
+      "checkedOn": "2026-12-12",
+      "version": "1.1.5",
+      "fileId": 10242520,
+      "github": {
+        "repository": "simonjacknine/inputmonitor",
+        "tag": "v1.1.5",
+        "asset": "InputMonitor-1.1.5.zip",
+        "digest": "sha256:bd1cedd6b98a3c0af7255988a5e0fd3c1787d6f7db599bb08fad127d1fd8de54"
+      },
+      "image": {
+        "source": "https://media.forgecdn.net/avatars/thumbnails/2266/743/256/256/639319174024092278.png",
+        "sha256": "e0149e1602a2175b0845e025554370f601690425a53db40ad681d768f5f16f43"
+      }
+    },
+    {
+      "projectId": 1709717,
+      "slug": "next",
+      "name": "Next!",
+      "folder": "QuestTargets",
+      "category": "Quests",
+      "description": "Target your next quest objective, nearby rare or guide step with one button.",
+      "flavor": "WoW Forever",
+      "status": "verified",
+      "checkedOn": "2026-12-12",
+      "version": "1.9.6",
+      "fileId": 10222029,
+      "github": {
+        "repository": "simonjacknine/next",
+        "tag": "v1.9.6",
+        "asset": "Next-1.9.6.zip",
+        "digest": "sha256:5a01f6bc52c308935486022ea05f875d6c5aeabcc91524416e27b1c0ab026acc"
+      },
+      "image": {
+        "source": "https://media.forgecdn.net/avatars/thumbnails/2247/477/256/256/639314012834045608.png",
+        "sha256": "04938218b9f71d9f38acd4cc5e28100d072ffb695343b17a57fd5728cd2e6452"
+      }
+    }
+  ]
+}

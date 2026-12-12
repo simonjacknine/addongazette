@@ -46,6 +46,9 @@ need fallbacks. See the [provider guide](PROVIDER_TEMPLATE.md) for options.
 Optional TOC metadata `## X-AddonGazette: 1` advertises your addon before
 it loads. Only registration imports its notes.
 
+Once your release is public, [list your addon in the directory](DIRECTORY.md).
+Registration in WoW stays local. Listing is optional and requires no Lua changes.
+
 ## Registration
 
 Use the technical addon folder name that WoW passes as the first file argument

@@ -36,7 +36,7 @@ jobs:
         run: |
           [[ "$EXPECTED" =~ ^[0-9a-f]{64}$ ]]
           test "$(sha256sum "package/$ADDON.zip" | cut -d ' ' -f1)" = "$EXPECTED"
-      - uses: simonjacknine/addongazette@a076e07d2b8bcb146c5dfa6e9d4a46148e63b6c7
+      - uses: simonjacknine/addongazette@dc74a3c6d63e806f241f1df4a2f6187af3eb2998
         with:
           mode: verify-zip
           toc: reference/${{ inputs.addon }}.toc

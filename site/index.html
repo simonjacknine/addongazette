@@ -11,7 +11,6 @@
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" class="icons">
-  <symbol id="book" viewBox="0 0 32 32"><path d="M16 9Q10 4 2 6v20q8-2 14 2 6-4 14-2V6Q22 4 16 9v19M6 11l6 1.5M6 16l6 1.5M6 21l6 1.5M20 12.5l6-1.5M20 17.5l6-1.5M20 22.5l6-1.5"/></symbol>
   <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
   <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V3H4v13h1"/></symbol>
   <symbol id="folder" viewBox="0 0 24 24"><path d="M3 19V5h7l2 3h9v3H6l-3 8h16l3-8"/></symbol>
@@ -19,22 +18,7 @@
   <symbol id="document" viewBox="0 0 24 24"><path d="M5 8V2h10l5 5v15H5v-6m10-14v6h5M2 12h11m-4-4 4 4-4 4"/></symbol>
   <symbol id="branch" viewBox="0 0 24 24"><circle cx="6" cy="5" r="3"/><circle cx="6" cy="19" r="3"/><circle cx="18" cy="7" r="3"/><path d="M6 8v8m12-6c0 5-12 1-12 6"/></symbol>
 </svg>
-<header><div class="wrap bar">
-    <div class="brand"><svg><use href="#book"/></svg>Addon Gazette</div>
-    <nav>
-        <a href="https://github.com/simonjacknine/addongazette/blob/main/docs/QUICKSTART.md">Quickstart</a>
-        <a href="https://github.com/simonjacknine/addongazette/blob/main/docs/API.md">API v1</a>
-        <button type="button" id="themeSwitch" role="switch" aria-label="Dark mode" aria-checked="true">
-            <span class="theme-label">Dark mode</span>
-            <span class="track" aria-hidden="true">
-                <span class="thumb">
-                    <svg class="moon" viewBox="0 0 24 24"><path d="M20 14A9 9 0 0 1 10 4a8.5 8.5 0 1 0 10 10Z"/></svg>
-                    <svg class="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
-                </span>
-            </span>
-        </button>
-    </nav>
-</div></header>
+<!-- shared header -->
 <main class="wrap">
     <div class="intro">
         <div><h1>Provider studio</h1><p>Turn your patch notes into a ready-to-use WoW addon file.</p></div>
@@ -112,6 +96,7 @@
             <p>Save the Lua file beside your TOC. Add this line to its file list.</p>
             <div class="line"><code>GazetteProvider.lua</code><button id="toc" aria-label="Copy TOC line"><svg><use href="#copy"/></svg></button></div>
             <p>Reload and run <code>/gazette check MyAddon</code> with your folder name. Save the project JSON to keep your history for the next update.</p>
+            <p>Already published? <a href="https://github.com/simonjacknine/addongazette/issues/new?template=directory.yml" target="_blank" rel="noopener">List your addon</a> in the directory.</p>
         </section>
       </aside>
     </div>
@@ -149,6 +134,11 @@
         <label>Translations <span>One locale and file per line</span><textarea rows="2" id="workflowTranslations" placeholder="esES=CHANGELOG.es.md" spellcheck="false"></textarea></label>
         <label>Regional aliases <span>One client and content locale per line</span><textarea rows="2" id="workflowAliases" placeholder="esMX=esES" spellcheck="false"></textarea></label>
         <label>Tag suffix to remove <span>Optional</span><input id="workflowSuffix" placeholder="-hotfix" spellcheck="false"></label>
+    </details>
+    <details>
+        <summary>List your addon after publishing</summary>
+        <label>CurseForge project ID <span>Optional</span><input id="workflowProject" inputmode="numeric" placeholder="Your numeric project ID"></label>
+        <p>Get a prefilled directory link in your workflow summary. Review and submit it once your release is public.</p>
     </details>
     <p id="workflowTip" class="tip"></p>
     <details id="workflowDetails"><summary>Preview workflow</summary><pre id="yaml" tabindex="0"></pre></details>

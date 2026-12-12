@@ -34,7 +34,7 @@ jobs:
           toc.write_bytes(toc.read_bytes().replace(b"@project-version@", tag.removeprefix("v").encode()))
           PY
       - name: Generate and validate patch notes
-        uses: simonjacknine/addongazette@a076e07d2b8bcb146c5dfa6e9d4a46148e63b6c7
+        uses: simonjacknine/addongazette@dc74a3c6d63e806f241f1df4a2f6187af3eb2998
         with:
           mode: generate
           source: changelog
@@ -45,7 +45,7 @@ jobs:
         working-directory: '${{ runner.temp }}/gazette-build/'
         run: zip -qr "$ADDON.zip" "$ADDON"
       - name: Verify the provider and TOC in the ZIP
-        uses: simonjacknine/addongazette@a076e07d2b8bcb146c5dfa6e9d4a46148e63b6c7
+        uses: simonjacknine/addongazette@dc74a3c6d63e806f241f1df4a2f6187af3eb2998
         with:
           mode: verify-zip
           toc: '${{ runner.temp }}/gazette-build/MyAddon/MyAddon.toc'

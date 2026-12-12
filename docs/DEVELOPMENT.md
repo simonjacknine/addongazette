@@ -90,7 +90,14 @@ offline. It embeds the common adapter, scripts and CSS. The HTML under
 converter. After editing the adapter in the Basic provider or the MIT
 notice, run `python3 tools/build.py --sync` and commit the regenerated
 examples. GitHub Pages serves the contents of `dist/pages/` from the root
-of the `gh-pages` branch. Publish only those generated files.
+of the `gh-pages` branch. The publish job updates the site after successful
+checks on `main`. It never deploys pull requests or tags.
+
+The same build produces `dist/pages/addons/index.html`, the project artwork,
+badges, public JSON and CurseForge Markdown. See [directory maintenance](DIRECTORY.md#maintain-the-list)
+for record fields, optional artwork, review and discovery. Check search, the
+empty result, a badge link, missing images, both themes and narrow screens
+when changing either site's shared navigation.
 
 ### In-client checklist
 

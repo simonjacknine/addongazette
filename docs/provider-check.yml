@@ -17,7 +17,7 @@ jobs:
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.12'
-      - uses: simonjacknine/addongazette@a076e07d2b8bcb146c5dfa6e9d4a46148e63b6c7 # 1.0.0
+      - uses: simonjacknine/addongazette@dc74a3c6d63e806f241f1df4a2f6187af3eb2998 # 1.0.0
         with:
           provider: GazetteProvider.lua
           toc: MyAddon.toc

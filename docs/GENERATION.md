@@ -66,7 +66,7 @@ the newest entry. On branch builds you can supply `tag` explicitly.
 ```yaml
 - name: Generate the patch notes
   id: gazette
-  uses: simonjacknine/addongazette@a076e07d2b8bcb146c5dfa6e9d4a46148e63b6c7
+  uses: simonjacknine/addongazette@dc74a3c6d63e806f241f1df4a2f6187af3eb2998
   with:
     mode: generate
     changelog: CHANGELOG.md
@@ -77,7 +77,7 @@ the newest entry. On branch builds you can supply `tag` explicitly.
 After your packaging step, compare the exact TOC and Lua bytes in the ZIP.
 
 ```yaml
-- uses: simonjacknine/addongazette@a076e07d2b8bcb146c5dfa6e9d4a46148e63b6c7
+- uses: simonjacknine/addongazette@dc74a3c6d63e806f241f1df4a2f6187af3eb2998
   with:
     mode: verify-zip
     archive: dist/MyAddon.zip
@@ -98,6 +98,13 @@ ID from `${{ steps.gazette.outputs.release-id }}`. Override `provider` for a
 nested file and `addon-name` if the folder differs from the TOC stem.
 The same overrides apply during ZIP verification. Pass untrusted values
 through step environment variables and quote them in shell commands.
+
+## List a published addon
+
+[Prepare a directory submission](DIRECTORY.md#get-the-form-link-in-your-workflow)
+with `directory-registration` and `curseforge-project-id`. The action can also
+[prepare an optional relation](DIRECTORY.md#optional-curseforge-dependency)
+for your existing CurseForge uploader.
 
 ## Try it locally
 
@@ -268,7 +275,7 @@ the result. When uploading the folder as an artifact, include hidden files
 from this new folder only. The Action never commits the migration.
 
 ```yaml
-- uses: simonjacknine/addongazette@a076e07d2b8bcb146c5dfa6e9d4a46148e63b6c7
+- uses: simonjacknine/addongazette@dc74a3c6d63e806f241f1df4a2f6187af3eb2998
   id: migrate
   with:
     mode: migrate

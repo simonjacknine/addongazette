@@ -121,3 +121,13 @@ test("workflow downloads are pinned, read-only and use checked paths", () => {
         {changelog:"x$"+"{{ content }}.md"},{source:"other"},{locale:"bad"}])
         assert.throws(()=>workflow.build({...options,...edit}));
 });
+
+test("directory links are optional and only added to the final ZIP check", () => {
+    const workflow = require("../site/workflow.js");
+    const options = {addon:"MyAddon",changelog:"CHANGELOG.md",locale:"enUS",source:"changelog"};
+    assert.ok(!workflow.build(options).includes("directory-registration"));
+    const yaml = workflow.build({...options,projectId:"1849454"});
+    assert.match(yaml,/mode: verify-zip\n +directory-registration: 'true'\n +curseforge-project-id: '1849454'/);
+    for (const projectId of ["0","-12","123456789012","1\nrun: bad","foo"])
+        assert.throws(() => workflow.build({...options,projectId}));
+});

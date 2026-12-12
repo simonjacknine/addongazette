@@ -43,21 +43,38 @@ def pack(path, entries):
 
 
 def build_site():
+    if __package__:
+        from . import directory
+    else:
+        import directory
+
     site = ROOT / "site"
-    html = (site / "index.html").read_text()
-    html = html.replace('<link rel="stylesheet" href="style.css">',
-                        "<style>\n" + (site / "style.css").read_text() + "</style>")
+    pages = ROOT / "dist/pages"
+    header = (site / "header.html").read_text()
+    shared = (site / "common.css").read_text()
+    theme = (site / "theme.js").read_text()
+
+    def write(folder, html, link, scripts):
+        html = html.replace("<!-- shared header -->", header.replace("<!-- cross-link -->", link))
+        css = shared + (site / folder / "style.css").read_text()
+        html = html.replace('<link rel="stylesheet" href="style.css">', "<style>\n" + css + "</style>")
+        for name, script in {"theme": theme, **scripts}.items():
+            html = html.replace(f'<script src="{name}.js"></script>',
+                                "<script>\n" + script.replace("</", r"<\/") + "\n</script>")
+        target = pages / folder / "index.html"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(html, encoding="utf-8")
+        print(target.relative_to(ROOT))
+
     scripts = {"adapter": "const GAZETTE_ADAPTER = " + json.dumps(adapter(), ensure_ascii=False) + ";",
                **{name: (site / (name + ".js")).read_text()
-                  for name in ("theme", "changelog", "generator", "workflow", "app")}}
-    for name, script in scripts.items():
-        html = html.replace(f'<script src="{name}.js"></script>',
-                            "<script>\n" + script.replace("</", r"<\/") + "\n</script>")
-    target = ROOT / "dist/pages/index.html"
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(html)
-    target.with_name(".nojekyll").touch()
-    print(target.relative_to(ROOT))
+                  for name in ("changelog", "generator", "workflow", "app")}}
+    write("", (site / "index.html").read_text(),
+          '<a class="cross-link" href="addons/index.html" target="_blank" rel="noopener">Directory</a>', scripts)
+    write("addons", directory.render(pages / "addons"),
+          '<a class="cross-link" href="../index.html">Provider Studio</a>',
+          {"directory": (site / "addons/directory.js").read_text()})
+    (pages / ".nojekyll").touch()
 
 
 def main():

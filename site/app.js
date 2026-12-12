@@ -210,7 +210,8 @@
         el("workflowPath").hidden=source!=="changelog";
         let yaml="";
         try {
-            yaml=GazetteWorkflow.build({addon,source,locale,changelog,tagSuffix:el("workflowSuffix").value.trim(),
+            yaml=GazetteWorkflow.build({addon,source,locale,changelog,projectId:el("workflowProject").value.trim(),
+                tagSuffix:el("workflowSuffix").value.trim(),
                 translations:mappings("workflowTranslations"),aliases:mappings("workflowAliases")});
             const trigger=source==="github" ? "Publish a GitHub release for vX.Y.Z."
                 : source==="tag" ? "Push an annotated vX.Y.Z tag with your notes." : "Push a vX.Y.Z tag.";

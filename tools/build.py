@@ -49,7 +49,7 @@ def build_site():
                         "<style>\n" + (site / "style.css").read_text() + "</style>")
     scripts = {"adapter": "const GAZETTE_ADAPTER = " + json.dumps(adapter(), ensure_ascii=False) + ";",
                **{name: (site / (name + ".js")).read_text()
-                  for name in ("changelog", "generator", "workflow", "app")}}
+                  for name in ("theme", "changelog", "generator", "workflow", "app")}}
     for name, script in scripts.items():
         html = html.replace(f'<script src="{name}.js"></script>',
                             "<script>\n" + script.replace("</", r"<\/") + "\n</script>")

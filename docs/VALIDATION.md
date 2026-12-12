@@ -5,7 +5,7 @@ Lua 5.1 environment. It uses the same provider validation, parser and archive
 code as the addon. It never writes to the game or SavedVariables.
 
 To turn Markdown or release messages into a checked provider, see
-[automatic generation](GENERATION.md). Only generation and preview need Node.js.
+[automatic generation](GENERATION.md). Generation, preview and migration also need Node.js.
 
 ## Local check
 
@@ -67,7 +67,7 @@ Already have a release workflow? Add this step after checkout and Python
 setup, before building or uploading the addon. A failed check stops the job.
 
 ```yaml
-- uses: simonjacknine/addongazette@f592def4ff6ef4ae81dc661616c2d2fd21907d62
+- uses: simonjacknine/addongazette@a076e07d2b8bcb146c5dfa6e9d4a46148e63b6c7
   with:
     provider: GazetteProvider.lua
     toc: MyAddon.toc

@@ -56,7 +56,8 @@ Replace the Lua file and save your project again. The TOC stays the same.
 | Write notes directly in Lua | Save the [starter file](https://raw.githubusercontent.com/simonjacknine/addongazette/main/examples/Basic/GazetteProvider.lua) and [edit the sample](docs/QUICKSTART.md#edit-a-plain-text-provider). |
 | Reuse `CHANGELOG.md` | Choose **Import changelog** in Studio for a one-time import or [generate on each release](docs/GENERATION.md#set-up-once). |
 | Use GitHub releases or annotated tags | [Choose a release source](docs/GENERATION.md#other-release-sources) for your build. |
-| Switch an existing provider to automation | [Preserve published IDs](docs/GENERATION.md#migrate-a-provider) before the first build. |
+| Migrate an existing provider | [Export changelogs, IDs and a workflow](docs/GENERATION.md#migrate-a-provider) from your existing Lua file. |
+| Connect a release or CurseForge pipeline | [Use the packaging and ZIP checks](docs/GENERATION.md#release-and-curseforge-workflows) in your existing jobs. |
 | Check a provider I already have | [Run the CLI locally](docs/VALIDATION.md#local-check) or [validate in GitHub Actions](docs/VALIDATION.md#github-action). |
 | Add filters, Markdown or a profile | [Compare the examples](docs/PROVIDER_TEMPLATE.md#standard) or [set up a profile](docs/API.md#addon-profile). |
 | Translate notes or reuse a Lua changelog | See the [translation example](examples/Localized/GazetteProvider.lua) or [Lua adapter](examples/ExistingChangelog/GazetteProvider.lua). |

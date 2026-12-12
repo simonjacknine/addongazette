@@ -1,6 +1,6 @@
 // Download a read-only GitHub workflow. Only validated path components enter YAML.
 const GazetteWorkflow = (() => {
-    const action = "simonjacknine/addongazette@40eed7fc236c94f3c5ecc4fce3d89b6f87f14db8";
+    const action = "simonjacknine/addongazette@a076e07d2b8bcb146c5dfa6e9d4a46148e63b6c7";
     function build({addon,source,changelog,locale,tagSuffix="",migrated=false,translations={},aliases={}}) {
         if (!/^!*[A-Za-z0-9_][A-Za-z0-9_-]*$/.test(addon) || addon.length>128)
             throw Error("Enter a folder name such as QuestAtlas.");

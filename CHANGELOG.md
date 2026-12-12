@@ -53,4 +53,12 @@
   translation files and history limits support automated builds.
 - Provider studio imports Markdown, edits plain lists and generates
   downloadable GitHub workflows for three release sources.
+- The [generator](docs/GENERATION.md) supports regional language aliases,
+  optional Markdown headlines, explicit GitHub drafts and literal hotfix
+  suffixes. It warns when a regional client would miss a translation.
+- [Provider migration](docs/GENERATION.md#migrate-a-provider) exports a
+  reviewed Lua file into translated changelogs, a release ledger, a provider
+  and a workflow. Later edits to frozen history trigger a warning.
+- [Reusable workflows](docs/GENERATION.md#release-and-curseforge-workflows)
+  prepare a release ZIP and check it before an existing CurseForge upload.
 - The [MIT license](LICENSE) covers the repository, including the examples.

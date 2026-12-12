@@ -1,0 +1,43 @@
+name: Verify the package before the existing CurseForge upload
+on:
+  workflow_call:
+    inputs:
+      addon:
+        type: string
+        default: MyAddon
+      sha256:
+        description: Digest from the trusted packaging job in this run
+        type: string
+        required: true
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check the package name
+        env:
+          ADDON: ${{ inputs.addon }}
+        run: |
+          [[ "$ADDON" =~ ^!*[A-Za-z0-9_][A-Za-z0-9_-]*$ ]]
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: ${{ inputs.addon }}-package
+          path: package
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: ${{ inputs.addon }}-gazette-reference
+          path: reference
+      - name: Compare the entire ZIP with the build digest
+        env:
+          ADDON: ${{ inputs.addon }}
+          EXPECTED: ${{ inputs.sha256 }}
+        run: |
+          [[ "$EXPECTED" =~ ^[0-9a-f]{64}$ ]]
+          test "$(sha256sum "package/$ADDON.zip" | cut -d ' ' -f1)" = "$EXPECTED"
+      - uses: simonjacknine/addongazette@a076e07d2b8bcb146c5dfa6e9d4a46148e63b6c7
+        with:
+          mode: verify-zip
+          toc: reference/${{ inputs.addon }}.toc
+          archive: package/${{ inputs.addon }}.zip

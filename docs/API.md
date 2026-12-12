@@ -497,6 +497,10 @@ For Markdown, run the [generator](GENERATION.md) on your package directory.
 The [GitHub Action](../action.yml) defaults to `validate`. Set `mode: generate`
 to build a provider or `mode: preview` to inspect it without writing the file.
 A separate `verify-zip` step checks the final package.
+For a trusted standalone provider, [`mode: migrate`](GENERATION.md#migrate-a-provider)
+exports its published records and IDs into a new project directory.
+The [regional alias settings](GENERATION.md#regional-aliases) let several
+clients share the same content language and history.
 
 ```sh
 gazette preview --tag v1.10.0 --toc dist/MyAddon/MyAddon.toc

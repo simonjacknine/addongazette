@@ -9,6 +9,8 @@ Gazette remains optional for players. The generator runs outside WoW.
 **Already shipped a provider?** [Import the previous IDs first](#migrate-a-provider).
 Changing the ID of an old release can duplicate it or hide a later update.
 
+[Regional aliases](#regional-aliases) · [Drafts and hotfix tags](#drafts-and-hotfix-tags) · [Release and CurseForge workflows](#release-and-curseforge-workflows)
+
 ## Set up once
 
 1. Put your game files in `MyAddon/` and your `CHANGELOG.md` at the repository root.
@@ -39,6 +41,7 @@ GazetteProvider.lua
 - Work in progress
 
 ## [1.10.0] - 2026-12-12
+headline: Quest tracking on the map
 ### Added
 - Track quests on the map.
 ### Fixed
@@ -63,7 +66,7 @@ the newest entry. On branch builds you can supply `tag` explicitly.
 ```yaml
 - name: Generate the patch notes
   id: gazette
-  uses: simonjacknine/addongazette@f592def4ff6ef4ae81dc661616c2d2fd21907d62
+  uses: simonjacknine/addongazette@a076e07d2b8bcb146c5dfa6e9d4a46148e63b6c7
   with:
     mode: generate
     changelog: CHANGELOG.md
@@ -74,7 +77,7 @@ the newest entry. On branch builds you can supply `tag` explicitly.
 After your packaging step, compare the exact TOC and Lua bytes in the ZIP.
 
 ```yaml
-- uses: simonjacknine/addongazette@f592def4ff6ef4ae81dc661616c2d2fd21907d62
+- uses: simonjacknine/addongazette@a076e07d2b8bcb146c5dfa6e9d4a46148e63b6c7
   with:
     mode: verify-zip
     archive: dist/MyAddon.zip
@@ -86,6 +89,7 @@ After your packaging step, compare the exact TOC and Lua bytes in the ZIP.
 | `validate` (default) | [Check a trusted Lua file](VALIDATION.md) with the existing validation inputs. |
 | `preview` | Validate a candidate in temporary storage and show a Lua excerpt in the job summary. The output and ID ledger stay untouched. |
 | `generate` | Validate every supplied language and both load orders, then write the provider. |
+| `migrate` | [Export a trusted provider](#migrate-a-provider) after explicit confirmation. |
 | `verify-zip` | Require one exact copy of each staged file at the expected game path. Run after generation or validation. |
 
 The generation modes export `release-id`, `version`, `release-count` and
@@ -126,6 +130,7 @@ edits across builds. The numeric formula alone cannot detect changed text.
 | Input | Result |
 | --- | --- |
 | `## [1.10.0] - 2026-12-12` or `## 1.10.0` | One release with an optional calendar date |
+| `headline: New map filters` | Optional title before the first category or change. Use one line of 1–240 UTF-8 bytes per release. |
 | `### Added` / `### Changed` / `### Fixed` | `new` / `improved` / `fixed` |
 | `### Deprecated` / `### Removed` / `### Security` | `important` with the original heading as a prefix |
 | `### Important` | `important` |
@@ -220,6 +225,62 @@ Never force-push or reset the ledger to work around an error.
 
 ## Migrate a provider
 
+Run [the CLI](VALIDATION.md#local-check) and Node.js 20+ from your repository
+root. The first command only identifies the file and exits with a confirmation
+hint. The second runs the **trusted Lua file** in the validator. Review the
+provider first. Avoid running it on untrusted pull requests.
+
+```sh
+gazette migrate
+gazette migrate --confirm-migration
+```
+
+Gazette looks for one `GazetteProvider.lua` at the root or one folder below.
+Use `--toc MyAddon/MyAddon.toc` to select an addon. For a provider without
+a matching TOC, use `--provider path/GazetteProvider.lua --name MyAddon`.
+The default language is `enUS`. Override it with `--content-locale`.
+Migration probes `enUS`, `enGB`, `deDE`, `esES`, `esMX`, `frFR`, `itIT`, `koKR`,
+`ptBR`, `ptPT`, `ruRU`, `zhCN` and `zhTW`. Supply extra `--migration-locale xxXX`
+options for other clients. Review the inferred translations and redirects.
+
+The new `gazette-migration/` folder contains the following files.
+
+| File | Purpose |
+| --- | --- |
+| `CHANGELOG.md`, `CHANGELOG.deDE.md` and other detected languages | Editable release history with headings and categories |
+| `.gazette/MyAddon.json` | Published IDs, exact records, language profiles and checksums |
+| `MyAddon/GazetteProvider.lua` | Generated provider checked against the original in both load orders |
+| `.github/workflows/provider-generate.yml` | Read-only packaging workflow with the detected languages and regional aliases |
+
+Review the folder before merging it into the repository. Include the two
+hidden directories. Existing output folders are protected. Use
+`--migration-dir another-folder` to export again. The template assumes
+`MyAddon/MyAddon.toc` and tags such as `v1.1.5`. Adapt paths for flat projects.
+For future releases, update the changelogs and final TOC, run the exact
+`gazette generate` command printed by migration, and commit the provider and
+ledger before tagging. For tokenized TOCs run it on a copy with the final version.
+The workflow checks both files to prevent a disposable runner from allocating
+unrecorded IDs.
+
+To run migration once in a **trusted** GitHub job, use the same setup as for
+generation and pass the following inputs. The `migration-dir` output identifies
+the result. When uploading the folder as an artifact, include hidden files
+from this new folder only. The Action never commits the migration.
+
+```yaml
+- uses: simonjacknine/addongazette@a076e07d2b8bcb146c5dfa6e9d4a46148e63b6c7
+  id: migrate
+  with:
+    mode: migrate
+    toc: MyAddon/MyAddon.toc
+    confirm-migration: true
+    migration-dir: gazette-migration
+```
+
+**Existing changelogs and ledger** — If you already have both, keep your
+current ledger. To seed a ledger manually from existing Markdown and a
+previous provider, follow these steps.
+
 1. Save a trusted copy of the last shipped standalone provider. Include
    all previously published languages. If the file needs host globals,
    prepare a standalone fixture that returns the same data.
@@ -242,6 +303,12 @@ history supplied by that provider can be recovered. Check any older trimmed
 history separately. Compare the output per locale and run the [in-game
 checks](API.md#testing). Keep the ledger and omit `--init-state` and the
 migration file on future runs.
+
+For imported `legacy` entries the ledger retains the published data, including
+styles or Markdown that the editable list cannot represent exactly. A warning
+identifies ignored edits by ID and language. Publish corrections under a new
+version. New migrations record a digest of the parsed Markdown. Older ledgers
+compare supplied fields against the snapshot without rewriting the ledger.
 
 ## Translations and history
 
@@ -275,6 +342,69 @@ The standalone `validate --previous` check stays strict. Add `--allow-trim`
 or the Action input `allow-trim: 'true'` to permit removal strictly below
 the first included ID. Holes, changed records and inserted older IDs still fail.
 
+## Regional aliases
+
+Map a client to an existing content language. Spanish clients can share one
+file while Gazette reports the actual language `esES`.
+
+```yaml
+content-locale: enUS
+translations: |
+  esES=CHANGELOG.es.md
+  ptBR=CHANGELOG.pt.md
+locale-aliases: |
+  esMX=esES
+  enGB=enUS
+  ptPT=ptBR
+```
+
+Use `--translation esES=CHANGELOG.es.md --locale-alias esMX=esES` locally.
+Repeat the options for additional mappings. Destinations must be supplied
+languages. Duplicate clients, aliases that replace actual translations and
+alias chains fail. The generator checks both load orders for each alias.
+Aliases leave the ledger language set and IDs unchanged. Keep supplying
+them on each build. Studio offers the same fields under **GitHub workflow**.
+
+If a client would miss a regional translation and receive an unrelated
+default, Gazette suggests a mapping for the Spanish, Portuguese and English
+pairs above. It leaves the choice of wording to the author.
+
+## Drafts and hotfix tags
+
+GitHub drafts require explicit approval for each import. Use a trusted
+release JSON response or event with a boolean `draft` field and a nonempty
+body. A published release continues to work without the option.
+
+```yaml
+mode: generate
+source: github
+release-file: release.json
+tag: v1.1.5-hotfix
+tag-suffix: '-hotfix'
+allow-drafts: true
+toc: dist/MyAddon/MyAddon.toc
+```
+
+```sh
+gazette preview --source github --release-file release.json --tag v1.1.5-hotfix \
+  --tag-suffix=-hotfix --allow-drafts --toc dist/MyAddon/MyAddon.toc
+```
+
+GitHub and Git lookups still use the **exact original tag**. The optional
+suffix removes one literal ending from the tag and Markdown version headings
+for matching against the numeric TOC. A normal `v1.1.5` tag also works.
+Two headings that reduce to the same version are rejected. This is a
+packaging convention. Both tags name the same release ID. To deliver a new
+fix to existing readers, publish a new version such as `1.1.6`.
+
+Without a file, `--allow-drafts` searches the repository's visible releases
+for exactly one matching tag. The GitHub token must be able to read drafts.
+If the runner has limited access, supply a trusted JSON export instead.
+A draft import does not publish to GitHub. Generated files, job summaries
+and ledgers can contain private notes. Use a private job and avoid persisting
+draft text until it is final. Published-event workflows run after publication.
+Use a tag or manual trigger to prepare an earlier build.
+
 ## Other release sources
 
 These sources import **one release per run**. Use a persistent ledger to
@@ -304,7 +434,8 @@ gazette preview --source commits --from-tag v1.9.9 --tag v1.10.0
 The event file avoids an extra API request. For a lookup, authenticate
 GitHub CLI and provide `GH_TOKEN` with read access in CI. The repository
 defaults to `GITHUB_REPOSITORY`. The release tag must match exactly.
-Drafts and empty bodies fail. A tag push can precede release publication.
+Empty bodies fail. [Drafts require opt-in](#drafts-and-hotfix-tags).
+A tag push can precede release publication.
 
 **Git tags.** Fetch the history with `fetch-depth: 0` in checkout. Create
 annotated tags with `git tag -a v1.10.0 --cleanup=whitespace -F notes.md`
@@ -318,3 +449,42 @@ are eligible. Reverts, `!` and `BREAKING CHANGE` footers mark an eligible
 change as important. Bodies, merges and other commit types are excluded.
 The job fails on an empty range of supported changes. Review the preview
 before publishing because even a filtered title can contain internal text.
+
+## Release and CurseForge workflows
+
+Copy [provider-release.yml](provider-release.yml) and
+[provider-curseforge.yml](provider-curseforge.yml) into `.github/workflows/`.
+Call them from the trusted workflow that already handles your releases.
+The example assumes a version tag, an addon folder named `MyAddon` and
+`CHANGELOG.md` at the repository root.
+
+```yaml
+jobs:
+  package:
+    uses: ./.github/workflows/provider-release.yml
+    with:
+      addon: MyAddon
+      tag: ${{ github.ref_name }}
+      tag-suffix: '-hotfix'
+  check-curseforge:
+    needs: package
+    uses: ./.github/workflows/provider-curseforge.yml
+    with:
+      addon: MyAddon
+      sha256: ${{ needs.package.outputs.sha256 }}
+```
+
+The packaging job reads the caller's checkout. Run it at the intended tag.
+It expands `@project-version@`, validates the provider, packages and checks
+the ZIP, then uploads `MyAddon-package` and `MyAddon-gazette-reference` as
+workflow artifacts. Choose `source: github` for GitHub release notes. The
+optional `state` input selects a committed sequence ledger. Pass translations
+and aliases as above. These templates target numeric TOC versions.
+
+The second job downloads both artifacts from the same run, checks the entire
+ZIP against the build's SHA-256 and compares its TOC and Lua bytes with the
+staged reference. Set `needs: check-curseforge` on your existing upload job
+and use `MyAddon.zip` from `MyAddon-package` unchanged. Keep publishing
+credentials in the upload job. The templates only build and verify artifacts.
+If you already produce your own ZIP, [add the verification step](#add-to-an-existing-build)
+immediately before uploading it.

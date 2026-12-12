@@ -95,6 +95,31 @@ footer{text-align:center;padding:32px 0}
 @media(max-width:980px){.layout{gap:16px}.editor,.preview,.install{padding:18px}.fields{grid-template-columns:1fr 1fr}.fields label:last-child{grid-column:span 2}article{padding:22px}.export button{flex:auto}}
 @media(max-width:810px){.wrap{width:min(620px,93%)}.layout{display:block}aside{margin-top:16px;position:static}.intro{margin:26px 0 19px}.brand{font-size:22px}header .bar{min-height:62px}nav{gap:10px}nav a{font-size:12px}h1{font-size:37px}.buttons button{padding:9px 11px;font-size:13px}.history{flex-wrap:wrap}.history select{flex-basis:100%}.history button{min-height:34px}.switch{gap:17px}.switch button{font-size:15px}#changes p{grid-template-columns:72px 1fr;gap:6px}#fresh{padding-left:0}article{max-height:600px}}
 @media(max-width:490px){nav a:first-child{display:none}.brand svg{width:26px}.buttons{gap:6px}.intro .buttons button{font-size:12px;padding:6px 7px}.intro .buttons button svg{display:none}.export button{flex-basis:100%}.sub h2{font-size:20px}.preview h2{font-size:18px}.toggle button{padding:5px 11px}}
+.tools{display:flex;gap:14px;margin:0 0 22px}
+.tools button{flex:1;background:#e6efeb;border-color:#cdded6;color:#105751;min-height:54px;gap:10px;padding:10px 20px}
+.tools svg{width:20px;height:20px}
+.tools span{font-weight:400;color:#496461;font-size:13px;border-left:1px solid #afc8bf;padding-left:13px;margin-left:4px}
+.tools button::after{content:"→";margin-left:auto;font-size:19px;font-weight:400}
+input:read-only:not([type=file]){color:var(--muted);background:#f3f5f1}
+details{border-top:1px solid var(--hair);padding-top:13px}
+summary{cursor:pointer;color:var(--teal);font-size:14px;font-weight:600}
+details label{margin:12px 0 0}
+dialog{background:white;color:var(--ink);border:1px solid var(--hair);border-radius:16px;box-shadow:0 15px 70px #112c3029;width:min(560px,94%);padding:24px 30px 29px;max-height:92dvh;overflow-wrap:anywhere}
+dialog::backdrop{background:#0b2429a6}
+dialog .bar button{font-size:22px;font-weight:400;width:38px;min-height:36px;padding:0;border-color:transparent}
+dialog h2{font-size:26px}
+dialog p{margin:8px 0 18px;font-size:14px;color:var(--muted)}
+dialog .pair{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+dialog .pair label{min-width:0}
+dialog .tip,.feedback{font-size:13px;padding:11px 14px;border-radius:8px;background:#edf5f2;margin:0 0 16px;color:#234843}
+dialog .feedback{background:#fff5da;color:#7a3a16}
+dialog .primary{background:var(--teal);color:white;border-color:var(--teal)}
+dialog .primary:hover:enabled{color:white;background:#04564f}
+dialog pre{min-height:0;max-height:250px;font-size:12px}
+#markdown{font:13px/1.5 monospace}
+input::file-selector-button{background:#e8f4ef;border:0;color:#105751;padding:7px 10px;border-radius:5px;margin-right:10px;cursor:pointer;font-weight:600}
+@media(max-width:980px){.tools span{display:none}.tools button{padding:9px 13px;min-height:44px}}
+@media(max-width:520px){.tools{gap:7px;margin-bottom:15px}.tools button{font-size:12px;padding:6px;gap:5px}.tools button::after{display:none}.tools svg{width:15px;height:15px}dialog{padding:16px}dialog .pair{gap:9px}dialog label{font-size:13px}dialog .buttons button{flex:auto}}
 </style>
 </head>
 <body>
@@ -104,6 +129,8 @@ footer{text-align:center;padding:32px 0}
   <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V3H4v13h1"/></symbol>
   <symbol id="folder" viewBox="0 0 24 24"><path d="M3 19V5h7l2 3h9v3H6l-3 8h16l3-8"/></symbol>
   <symbol id="disk" viewBox="0 0 24 24"><path d="M3 3h14l4 4v14H3zM8 3v6h8V3M7 21v-7h10v7"/></symbol>
+  <symbol id="document" viewBox="0 0 24 24"><path d="M5 8V2h10l5 5v15H5v-6m10-14v6h5M2 12h11m-4-4 4 4-4 4"/></symbol>
+  <symbol id="branch" viewBox="0 0 24 24"><circle cx="6" cy="5" r="3"/><circle cx="6" cy="19" r="3"/><circle cx="18" cy="7" r="3"/><path d="M6 8v8m12-6c0 5-12 1-12 6"/></symbol>
 </svg>
 <header><div class="wrap bar">
     <div class="brand"><svg><use href="#book"/></svg>Addon Gazette</div>
@@ -119,6 +146,10 @@ footer{text-align:center;padding:32px 0}
             <input id="upload" hidden type="file" accept=".json,application/json">
             <button id="save"><svg><use href="#disk"/></svg>Save project</button>
         </div>
+    </div>
+    <div class="tools">
+      <button id="importOpen"><svg><use href="#document"/></svg>Import changelog <span>Start from Markdown</span></button>
+      <button id="workflowOpen"><svg><use href="#branch"/></svg>GitHub workflow <span>Automate each release</span></button>
     </div>
     <p id="notice" role="status" hidden></p>
     <div class="layout">
@@ -138,13 +169,17 @@ footer{text-align:center;padding:32px 0}
                 <label>Version<input name="version" placeholder="1.0.0"></label>
                 <label>Date<input name="date" type="date"></label>
             </div>
-            <p class="hint">The highest ID is installed. Always give new updates a higher ID.</p>
+            <p class="hint" id="idHint">The highest ID is installed. Always give new updates a higher ID.</p>
             <label>Headline <span>Optional</span><input name="headline" placeholder="What changed?"></label>
             <div class="sub"><h2>Changes</h2><small>One change per line</small></div>
             <label class="new"><i>+</i>New<textarea rows="2" name="new" placeholder="What's new?"></textarea></label>
             <label class="improved"><i>↑</i>Improved<textarea rows="2" name="improved" placeholder="What works better?"></textarea></label>
             <label class="fixed"><i>✓</i>Fixed<textarea rows="2" name="fixed" placeholder="Which issues have you fixed?"></textarea></label>
             <label class="important"><i>!</i>Important<textarea rows="2" name="important" placeholder="Anything players need to do?"></textarea></label>
+            <details id="plain">
+                <summary>Plain notes without categories</summary>
+                <label>One note per line<textarea name="lines" rows="4" placeholder="Write plain notes here and leave the categories empty."></textarea></label>
+            </details>
         </section>
         <section id="profile" hidden>
             <h2>Addon details</h2>
@@ -184,15 +219,207 @@ footer{text-align:center;padding:32px 0}
     </div>
     <footer>Addon Gazette 1.0.0 &nbsp;·&nbsp; API v1 &nbsp;·&nbsp; Everything runs in this browser. Download your project before closing the page.</footer>
 </main>
+<dialog id="importDialog" aria-labelledby="importTitle">
+    <div class="bar"><h2 id="importTitle">Import changelog</h2><button class="close" aria-label="Close">×</button></div>
+    <p>Start a new project from a Keep a Changelog file or a simple list. Each X.Y.Z version gets a numeric ID. Drafts are skipped.</p>
+    <label class="file">Choose a Markdown file<input type="file" id="markdownFile" accept=".md,text/markdown,text/plain"></label>
+    <label>Or paste your notes<textarea id="markdown" rows="7" spellcheck="false" placeholder="## [1.1.0] - 2026-12-12&#10;### Added&#10;- Mark nearby quests on the map.&#10;&#10;## 1.0.0&#10;- First release."></textarea></label>
+    <div class="pair">
+        <label>Target version<input id="importTag" placeholder="Newest available"></label>
+        <label>Content language<input id="importLocale" list="locales" value="enUS"></label>
+    </div>
+    <p class="tip">Already published a provider? <a href="https://github.com/simonjacknine/addongazette/blob/main/docs/GENERATION.md#migrate-a-provider" target="_blank" rel="noopener">Keep your existing IDs during migration.</a></p>
+    <p class="feedback" id="importError" role="alert" hidden></p>
+    <div class="buttons"><button class="primary" id="importApply">Import into editor</button><button class="close">Cancel</button></div>
+</dialog>
+<dialog id="workflowDialog" aria-labelledby="workflowTitle">
+    <div class="bar"><h2 id="workflowTitle">GitHub workflow</h2><button class="close" aria-label="Close">×</button></div>
+    <p>Generate, validate and package a provider on every release. This workflow reads the notes in your repository. It runs independently of the editor project.</p>
+    <div class="pair">
+        <label>Addon folder<input id="workflowAddon" value="MyAddon" spellcheck="false"></label>
+        <label>Content language<input id="workflowLocale" list="locales" value="enUS"></label>
+    </div>
+    <label>Release source<select id="workflowSource">
+        <option value="changelog">Changelog on a version tag</option>
+        <option value="tag">Annotated Git tag</option>
+        <option value="github">Published GitHub release</option>
+    </select></label>
+    <label id="workflowPath">Changelog path<input id="workflowLog" value="CHANGELOG.md" spellcheck="false"></label>
+    <p id="workflowTip" class="tip"></p>
+    <details id="workflowDetails"><summary>Preview workflow</summary><pre id="yaml" tabindex="0"></pre></details>
+    <p>Save as <code>.github/workflows/provider-generate.yml</code>. The verified ZIP will appear in the run’s artifacts. <a href="https://github.com/simonjacknine/addongazette/blob/main/docs/GENERATION.md" target="_blank" rel="noopener">Setup guide</a></p>
+    <p class="feedback" id="workflowStatus" role="status" hidden></p>
+    <div class="buttons">
+        <button class="primary" id="workflowSave"><svg><use href="#down"/></svg>Download workflow</button>
+        <button id="workflowCopy"><svg><use href="#copy"/></svg>Copy YAML</button>
+    </div>
+</dialog>
 <script>
 const GAZETTE_ADAPTER = "-- Addon Gazette API v1. The host addon also works without Gazette.\nlocal addonName = ...\nlocal api = _G.AddonGazette\nif api == nil and C_AddOns and C_AddOns.DoesAddOnExist then\n    if not C_AddOns.DoesAddOnExist(\"AddonGazette\") then return end\n    if C_AddOns.GetAddOnEnableState and C_AddOns.GetAddOnEnableState(\"AddonGazette\") == 0 then return end\nend\n\nlocal installed\nlocal count, last = 0, 0\nfor index, release in pairs(releases) do\n    count = count + 1\n    if type(index) ~= \"number\" or index < 1 or index % 1 ~= 0 then\n        last = math.huge\n    elseif index > last then\n        last = index\n    end\n    if type(release) ~= \"table\" or type(release.id) ~= \"number\" then\n        installed = nil\n        break\n    end\n    if not installed or release.id > installed.id then installed = release end\nend\n\n-- Supply text for older receivers only when the author did not supply it.\nlocal function addFallback(release)\n    if release.lines ~= nil then return end\n    local items = release.changes or release.blocks\n    local lines = {}\n    if type(items) == \"table\" then\n        for i, item in ipairs(items) do\n            if type(item) == \"table\" then lines[i] = item.text end\n        end\n    elseif type(release.markdown) == \"string\" then\n        for raw in release.markdown:gmatch(\"[^\\r\\n]+\") do\n            local line = raw:gsub(\"\\t\", \" \"):gsub(\"^#+ +\", \"\"):gsub(\"%*%*([^*]+)%*%*\", \"%1\")\n            if line:find(\"%S\") then lines[#lines+1] = line end\n        end\n    end\n    release.lines = lines\nend\n\nlocal provider = {\n    profile = profile,\n    schemaVersion = 1,\n    currentReleaseId = installed and installed.id,\n    currentVersion = installed and installed.version,\n    getReleases = function(after)\n        -- Let Gazette report invalid array keys instead of truncating at a gap.\n        if count ~= last then return releases end\n        local result = {}\n        for _, release in ipairs(releases) do\n            if after == nil or release.id > after then\n                addFallback(release)\n                result[#result + 1] = release\n            end\n        end\n        return result\n    end,\n}\n\nif type(api) == \"table\" and api.apiVersion == 1 and type(api.Register) == \"function\" then\n    return api.Register(addonName, provider)\nelseif api == nil then\n    local queue = _G.AddonGazettePendingV1\n    if queue == nil then\n        queue = {}\n        _G.AddonGazettePendingV1 = queue\n    end\n    if type(queue) == \"table\" then queue[#queue + 1] = {addonName, provider} end\nend\n\n--[[\nMIT License\n\nCopyright (c) 2026 SimonJackNine\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n]]\n";
 </script>
 <script>
+// Shared by the offline editor and the command line. Read Markdown as data only.
+const GazetteChangelog = (() => {
+    const categories = new Map([
+        ["new", ["added","new","neu","hinzugefügt"]],
+        ["improved", ["changed","improved","geändert","verbessert"]],
+        ["fixed", ["fixed","behoben","fehlerbehebungen","korrigiert"]],
+        ["important", ["important","wichtig","deprecated","removed","security","veraltet","entfernt","sicherheit"]]
+    ].flatMap(([kind, names]) => names.map(name => [name,kind])));
+    const size = text => new TextEncoder().encode(text).length;
+    const canonical = version => version.trim().replace(/^v(?=\d)/,"");
+
+    function numericId(version) {
+        const parts = canonical(version).split(".");
+        const [x,y,z] = parts.map(Number);
+        if (parts.length !== 3 || parts.some(p => !/^(0|[1-9][0-9]*)$/.test(p))
+            || x>2146 || y>999 || z>999 || x+y+z===0) {
+            throw Error("Invalid numeric version " + version + ". Use X.Y.Z or the sequence strategy.");
+        }
+        return x*1000000+y*1000+z;
+    }
+
+    function inline(text) {
+        return text.replace(/!?\[([^\[\]]+)\](?:\([^)]*\)|\[[^\]]*\])/g,"$1")
+            .replace(/\*\*([^*]+)\*\*/g,"$1").replace(/`([^`]+)`/g,"$1")
+            .replace(/\s+/gu," ").trim();
+    }
+
+    // A standalone release body (GitHub or annotated tag) already has a version.
+    function parse(source, {file="CHANGELOG.md", bodyVersion="", numeric=true}={}) {
+        const releases = [], seen = new Set();
+        let row, section, pending, fence, comment=false, skipContributors=false;
+        function fail(line, reason) { throw Error(file+":"+line+" · "+reason); }
+        function flush() {
+            if (!pending) return;
+            const text = inline(pending.parts.join(" "));
+            const at = pending.line;
+            pending = null;
+            if (!text) fail(at, "empty change");
+            const change = section?.prefix ? section.prefix+" · "+text : text;
+            if (size(change)>2048) fail(at, "change exceeds 2048 UTF-8 bytes");
+            if (/[\x00-\x1f\x7f]/.test(change)) fail(at, "control character in change");
+            const key=section ? "changes" : "lines";
+            if ((row.lines && section) || (row.changes && !section))
+                fail(at, "use either a plain list or change categories in this release");
+            const list=row[key] ||= [];
+            list.push(section ? {type:section.kind,text:change} : change);
+            if (list.length>192) fail(at, "more than 192 changes in one release");
+        }
+        function finish() {
+            flush();
+            if (row && !row.changes && !row.lines) fail(row.line,"empty release "+row.version);
+            row=null;
+            section=null;
+        }
+        function begin(title, line) {
+            finish();
+            const match=title.match(/^(?:\[([^\]]+)\](?:\([^)]+\))?|([^\s\[\]]+))(?:\s+[-–—]\s+(\S+))?$/);
+            if (!match) fail(line,"expected ## [version] - YYYY-MM-DD or ## version");
+            const raw=match[1] || match[2];
+            if (/^(unreleased|unveröffentlicht|draft|entwurf)$/i.test(raw)) return;
+            const version=canonical(raw);
+            if (!version || size(version)>80 || /[\s\x00-\x1f\x7f]/.test(version))
+                fail(line,"invalid release version");
+            if (seen.has(version)) fail(line,"duplicate version "+version);
+            seen.add(version);
+            row={version,line};
+            if (numeric) {
+                try { row.id=numericId(version); } catch (e) { fail(line,e.message); }
+            }
+            const date=match[3];
+            if (date) {
+                if (!/^\d{4}-\d\d-\d\d$/.test(date) || date.startsWith("0000") ||
+                    !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0,10)!==date)
+                    fail(line,"invalid YYYY-MM-DD date");
+                row.date=date;
+            }
+            releases.push(row);
+        }
+        if (bodyVersion) begin(bodyVersion,1);
+        const lines=source.replace(/^\ufeff/,"").split(/\r\n?|\n/);
+        for (let i=0;i<lines.length;i++) {
+            const line=i+1;
+            let text=lines[i].trim();
+            if (fence) {
+                if (text.startsWith(fence) && text.split(fence[0]).join("")==="") fence=null;
+                continue;
+            }
+            if (comment) {
+                if (text.includes("-->")) comment=false;
+                continue;
+            }
+            if (text.startsWith("<!--")) { comment=!text.includes("-->"); continue; }
+            const opening=text.match(/^(`{3,}|~{3,})/);
+            if (opening) { flush(); fence=opening[1]; continue; }
+            if (!text || /^\[[^\]]+\]:\s/.test(text) || /^[-*_]{3,}$/.test(text)) { flush(); continue; }
+            const heading=text.match(/^(#{1,6})\s+(.+)$/);
+            if (heading) {
+                const level=heading[1].length;
+                const title=heading[2].replace(/\s+#+$/,"").trim();
+                if (level===2 && !bodyVersion) { begin(title,line); continue; }
+                if (!row) continue;
+                flush();
+                const kind=categories.get(title.toLowerCase());
+                skipContributors=bodyVersion && /^new contributors$/i.test(title);
+                if (skipContributors || (bodyVersion && /^(what['’]s changed|release notes|changes|changelog)$/i.test(title)))
+                    continue;
+                if (!kind) fail(line,"unknown change category "+title);
+                if (bodyVersion && row.lines?.length===1 && !section && !row.headline && size(row.lines[0])<=240) {
+                    row.headline=row.lines[0];
+                    delete row.lines;
+                }
+                section={kind,prefix:kind==="important" && !/^(important|wichtig)$/i.test(title) ? title : ""};
+                continue;
+            }
+            if (!row || skipContributors || (bodyVersion && /^\*{0,2}full changelog\*{0,2}:/i.test(text))) continue;
+            const bullet=text.match(/^(?:[-*+]|\d+\.)\s+(.+)$/);
+            if (bullet) { flush(); text=bullet[1]; }
+            if (!pending) pending={line,parts:[]};
+            pending.parts.push(text);
+        }
+        if (fence || comment) fail(lines.length,"unclosed fence or comment");
+        finish();
+        if (!releases.length) fail(1,"no published releases found");
+        return releases;
+    }
+
+    function select(rows, target) {
+        const version=target && canonical(target);
+        const selected=version && rows.find(row=>row.version===version);
+        if (version && !selected) throw Error("Release "+version+" not found");
+        return rows.filter(r=>!selected || r.id<=selected.id).sort((a,b)=>a.id-b.id);
+    }
+    return {parse,numericId,canonical,select};
+})();
+
+if (typeof module!=="undefined") {
+    module.exports=GazetteChangelog;
+    if (require.main===module) {
+        try {
+            const requests=JSON.parse(require("node:fs").readFileSync(0,"utf8"));
+            const result=requests.map(({source,...opts})=>{
+                const rows=GazetteChangelog.parse(source,opts);
+                if (opts.target && !rows.some(row=>row.version===opts.target))
+                    throw Error(opts.file+":1 · Release "+opts.target+" not found");
+                return opts.numeric ? GazetteChangelog.select(rows,opts.target) : rows;
+            });
+            process.stdout.write(JSON.stringify(result));
+        } catch (e) {
+            process.stderr.write(e.message+"\n");
+            process.exitCode=1;
+        }
+    }
+}
+
+</script>
+<script>
 // Pure data-to-Lua conversion. Never interpolate user input as Lua identifiers.
 const GazetteGenerator = (() => {
+    const markdown = typeof module === "undefined" ? GazetteChangelog : require("./changelog.js");
     const kinds = ["new", "improved", "fixed", "important"];
     const profileKeys = ["title", "author", "category", "locale", "logo", "description"];
-    const releaseKeys = ["id", "version", "headline", "date", ...kinds];
+    const releaseKeys = ["id", "version", "headline", "date", ...kinds, "lines"];
     const bytes = text => new TextEncoder().encode(text).length;
     const validId = text => /^[1-9][0-9]*$/.test(text) && Number(text) <= 2147483647;
     const quote = value => JSON.stringify(value);
@@ -202,12 +429,55 @@ const GazetteGenerator = (() => {
             && Object.entries(value).every(([key,v]) => fields.includes(key) && typeof v === "string");
         if (!row(data?.profile,profileKeys) || !Array.isArray(data.releases)
             || !data.releases.length || data.releases.length > 256
-            || !data.releases.every(r => row(r,releaseKeys))) throw Error("Invalid Gazette project");
-        return {profile:data.profile, releases:data.releases};
+            || !data.releases.every(r => row(r,[...releaseKeys,"order"]))) throw Error("Invalid Gazette project");
+        const project = {profile:data.profile, releases:data.releases};
+        if (data.idStrategy==="numeric") project.idStrategy="numeric";
+        return project;
+    }
+
+    function fromChangelog(text,target,locale) {
+        if (bytes(text)>8*1024*1024) throw Error("Choose a changelog up to 8 MiB.");
+        if (!/^[a-z]{2}[A-Z]{2}$/.test(locale)) throw Error("Choose a language such as enUS.");
+        const rows=markdown.select(markdown.parse(text),target.trim());
+        const releases=[];
+        let total=0;
+        for (const row of rows.slice().reverse()) {
+            const content=row.lines || row.changes.map(c=>c.text);
+            total+=content.reduce((n,line)=>n+bytes(line),0);
+            if (total>524288 || releases.length===256) break;
+            const release={id:String(row.id),version:row.version};
+            if (row.date) release.date=row.date;
+            if (row.lines) release.lines=row.lines.join("\n");
+            else {
+                release.order=row.changes.map(c=>c.type).join(" ");
+                for (const kind of kinds) {
+                    const group=row.changes.filter(c=>c.type===kind);
+                    if (group.length) release[kind]=group.map(c=>c.text).join("\n");
+                }
+            }
+            releases.push(release);
+        }
+        const project={profile:{locale},releases:releases.reverse(),idStrategy:"numeric"};
+        return {project,trimmed:rows.length-releases.length};
+    }
+
+    function autoId(version) {
+        try { return String(markdown.numericId(version || "")); } catch { return ""; }
     }
 
     function lines(text) {
         return (text || "").split(/\r\n?|\n/).map(x => x.trim()).filter(Boolean);
+    }
+
+    // Keep repeated categories in their source order. Regroup if the author
+    // adds or removes items after importing the file.
+    function items(row) {
+        const grouped=new Map([...kinds,"lines"].map(k=>[k,lines(row[k])]));
+        const all=[...grouped].flatMap(([kind,texts])=>texts.map(text=>({kind,text})));
+        const order=row.order?.split(" ");
+        if (order?.length!==all.length || all.length>192) return all;
+        const sorted=order.map(kind=>({kind,text:grouped.get(kind)?.shift()}));
+        return sorted.every(item=>item.text) ? sorted : all;
     }
 
     function build(data, adapter) {
@@ -238,6 +508,8 @@ const GazetteGenerator = (() => {
         const entries = data.releases.map((r,index) => {
             const id = (r.id || "").trim();
             const label = "Release " + (index+1) + " · ";
+            if (data.idStrategy==="numeric" && (!id || id!==autoId(r.version)))
+                errors.push(label+"use an X.Y.Z version for automatic IDs.");
             if (!validId(id)) errors.push(label+"ID must be an integer from 1 to 2147483647.");
             if (ids.has(id)) errors.push(label+"ID "+id+" is already used.");
             ids.add(id);
@@ -251,24 +523,109 @@ const GazetteGenerator = (() => {
                 fields.push("        " + key + " = " + quote(value) + ",");
             }
             const changes = [];
-            for (const kind of kinds) {
-                lines(r[kind]).forEach((text,i) => {
-                    field(label+kind+" line "+(i+1),text,2048);
-                    size += bytes(text);
-                    changes.push("            { type = " + quote(kind) + ", text = " + quote(text) + " },");
-                });
-            }
+            const plain=lines(r.lines).length>0;
+            if (plain && kinds.some(k=>lines(r[k]).length))
+                errors.push(label+"use either plain notes or categories for this release.");
+            items(r).forEach(({kind,text},i)=>{
+                field(label+kind+" line "+(i+1),text,2048);
+                size += bytes(text);
+                const item=plain ? quote(text) : "{ type = " + quote(kind) + ", text = " + quote(text) + " }";
+                changes.push("            "+item+",");
+            });
             if (!changes.length || changes.length>192) errors.push(label+"include 1–192 changes, one per line.");
-            return "    {\n"+fields.join("\n")+"\n        changes = {\n"+changes.join("\n")+"\n        },\n    },";
+            return "    {\n"+fields.join("\n")+"\n        "+(plain ? "lines" : "changes")+" = {\n"+changes.join("\n")+"\n        },\n    },";
         });
         if (size>524288) errors.push("Change text exceeds 512 KiB across all releases.");
         const lua = errors.length ? "" : "-- Generated by Addon Gazette · API v1\nlocal profile = {\n"+profile.join("\n")+
             "\n}\nlocal releases = {\n"+entries.join("\n")+"\n}\n\n"+adapter;
         return {errors,lua};
     }
-    return {build,openProject,lines,kinds,profileKeys,releaseKeys};
+    return {build,openProject,fromChangelog,autoId,items,lines,kinds,profileKeys,releaseKeys};
 })();
 if (typeof module !== "undefined") module.exports = GazetteGenerator;
+
+</script>
+<script>
+// Download a read-only GitHub workflow. Only validated path components enter YAML.
+const GazetteWorkflow = (() => {
+    const action = "simonjacknine/addongazette@f592def4ff6ef4ae81dc661616c2d2fd21907d62";
+    function build({addon,source,changelog,locale}) {
+        if (!/^!*[A-Za-z0-9_][A-Za-z0-9_-]*$/.test(addon) || addon.length>128)
+            throw Error("Enter a folder name such as QuestAtlas.");
+        if (!/^[a-z]{2}[A-Z]{2}$/.test(locale))
+            throw Error("Use a content language such as enUS.");
+        if (!["changelog","github","tag"].includes(source)) throw Error("Unknown release source.");
+        if (source==="changelog" && !/^(?:[\w-]+\/)*[\w-][\w.-]*\.md$/i.test(changelog))
+            throw Error("Use a relative Markdown path such as docs/CHANGELOG.md.");
+        const trigger=source==="github" ? "  release:\n    types: [published]" : "  push:\n    tags: ['v*']";
+        const input={
+            changelog:"\n          changelog: '"+changelog+"'",
+            github:"\n          tag: ${{ github.event.release.tag_name }}\n          release-file: ${{ github.event_path }}",
+            tag:""
+        }[source];
+        const stage="${{ runner.temp }}/gazette-build/";
+        const toc=stage+addon+"/"+addon+".toc";
+        return `name: Build ${addon} with Addon Gazette
+on:
+${trigger}
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      ADDON: '${addon}'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false${source==="tag" ? "\n          fetch-depth: 0" : ""}
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+      - name: Stage the addon and expand the optional TOC version token
+        run: |
+          mkdir "$RUNNER_TEMP/gazette-build"
+          cp -R "./$ADDON" "$RUNNER_TEMP/gazette-build/"
+          cd "$RUNNER_TEMP/gazette-build/$ADDON"
+          python3 - <<'PY'
+          import os, pathlib, re
+          tag = os.environ["GITHUB_REF_NAME"]
+          if not re.fullmatch(r"v?[0-9]+[.][0-9]+[.][0-9]+", tag):
+              raise SystemExit("Expected an X.Y.Z release tag")
+          toc = pathlib.Path(os.environ["ADDON"] + ".toc")
+          toc.write_bytes(toc.read_bytes().replace(b"@project-version@", tag.removeprefix("v").encode()))
+          PY
+      - name: Generate and validate patch notes
+        uses: ${action}
+        with:
+          mode: generate
+          source: ${source}${input}
+          toc: '${toc}'
+          content-locale: ${locale}
+      - name: Package the staged folder
+        working-directory: '${stage}'
+        run: zip -qr "$ADDON.zip" "$ADDON"
+      - name: Verify the provider and TOC in the ZIP
+        uses: ${action}
+        with:
+          mode: verify-zip
+          toc: '${toc}'
+          archive: '${stage}${addon}.zip'
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: '${addon}-package'
+          path: '${stage}${addon}.zip'
+          if-no-files-found: error
+          compression-level: 0
+`;
+    }
+    return {build};
+})();
+if (typeof module!=="undefined") module.exports=GazetteWorkflow;
 
 </script>
 <script>
@@ -302,15 +659,13 @@ if (typeof module !== "undefined") module.exports = GazetteGenerator;
         el("byline").textContent = [profile.author,profile.locale].filter(Boolean).join("  ·  ");
         el("previewHeadline").textContent = r.headline || "";
         el("changes").replaceChildren();
-        for (const kind of g.kinds) {
-            for (const text of g.lines(r[kind]).slice(0,192)) {
-                const p = document.createElement("p");
-                const b = document.createElement("b");
-                p.className = kind;
-                b.textContent = kind[0].toUpperCase()+kind.slice(1);
-                p.append(b, text);
-                el("changes").append(p);
-            }
+        for (const {kind,text} of g.items(r).slice(0,192)) {
+            const p = document.createElement("p");
+            const b = document.createElement("b");
+            p.className = kind;
+            b.textContent = kind==="lines" ? "Note" : kind[0].toUpperCase()+kind.slice(1);
+            p.append(b, text);
+            el("changes").append(p);
         }
         const {errors,lua} = g.build(project,GAZETTE_ADAPTER);
         const invalid = errors.length > 0;
@@ -325,6 +680,11 @@ if (typeof module !== "undefined") module.exports = GazetteGenerator;
         active = index;
         for (const key of g.profileKeys) input(key).value = project.profile[key] || (key==="category" ? "other" : "");
         for (const key of g.releaseKeys) input(key).value = project.releases[active][key] || "";
+        input("id").readOnly = project.idStrategy==="numeric";
+        el("idHint").textContent = input("id").readOnly
+            ? "Automatic ID from X.Y.Z. Use a higher version for each new release."
+            : "The highest ID is installed. Always give new updates a higher ID.";
+        el("plain").open = Boolean(project.releases[active].lines);
         render();
     }
     function selectPanel(panel) {
@@ -347,6 +707,9 @@ if (typeof module !== "undefined") module.exports = GazetteGenerator;
         input(key).oninput = event => {
             const row = g.profileKeys.includes(key) ? project.profile : project.releases[active];
             row[key] = event.target.value;
+            if (key==="version" && project.idStrategy==="numeric") {
+                row.id = input("id").value = g.autoId(row.version);
+            }
             notice("");
             dirty = true;
             render();
@@ -358,7 +721,7 @@ if (typeof module !== "undefined") module.exports = GazetteGenerator;
     el("history").onchange = e => edit(Number(e.target.value));
     el("add").onclick = () => {
         const highest = Math.max(0,...project.releases.map(r => Number(r.id)||0));
-        project.releases.push({id:String(highest+1)});
+        project.releases.push({id:project.idStrategy==="numeric" ? "" : String(highest+1)});
         dirty = true;
         edit(project.releases.length-1);
         input("version").focus();
@@ -378,6 +741,7 @@ if (typeof module !== "undefined") module.exports = GazetteGenerator;
         selectPanel("notes");
         showLua(false);
         edit(project.releases.length-1);
+        return true;
     }
     el("fresh").onclick = () => replace({profile:{},releases:[{id:"1"}]});
     el("open").onclick = () => el("upload").click();
@@ -406,18 +770,87 @@ if (typeof module !== "undefined") module.exports = GazetteGenerator;
         dirty = false;
     };
     el("download").onclick = () => download("GazetteProvider.lua",el("code").textContent);
-    async function copy(node) {
+    async function copy(node,report=notice) {
         try {
             await navigator.clipboard.writeText(node.textContent);
-            notice("Copied to clipboard.");
+            report("Copied to clipboard.");
         } catch {
             if (node === el("code")) showLua(true);
+            if (node === el("yaml")) el("workflowDetails").open=true;
             window.getSelection().selectAllChildren(node);
-            notice("Text selected. Use your device’s Copy command.");
+            report("Text selected. Use your device’s Copy command.");
         }
     }
     el("copy").onclick = () => copy(el("code"));
     el("toc").onclick = () => copy(document.querySelector(".line code"));
+    function feedback(id,message) {
+        el(id).textContent=message;
+        el(id).hidden=!message;
+    }
+    for (const button of document.querySelectorAll("dialog .close")) {
+        button.onclick=()=>button.closest("dialog").close();
+    }
+    el("importOpen").onclick=()=>{
+        feedback("importError","");
+        el("importLocale").value=project.profile.locale || "enUS";
+        el("importDialog").showModal();
+    };
+    el("markdownFile").onchange=async event=>{
+        const file=event.target.files[0];
+        if (!file) return;
+        el("importApply").disabled=true;
+        el("markdown").value="";
+        try {
+            if (file.size>8*1024*1024) throw Error();
+            el("markdown").value=new TextDecoder("utf-8",{fatal:true}).decode(await file.arrayBuffer());
+            feedback("importError","");
+        } catch {
+            feedback("importError","Choose a UTF-8 changelog up to 8 MiB.");
+        } finally {
+            el("importApply").disabled=false;
+        }
+    };
+    el("importApply").onclick=()=>{
+        try {
+            const result=g.fromChangelog(el("markdown").value,el("importTag").value,el("importLocale").value.trim());
+            if (result.trimmed && !confirm("Skip the "+result.trimmed+" oldest releases to fit the API limits?")) return;
+            if (!replace(result.project)) return;
+            dirty=true;
+            el("importDialog").close();
+            const count=project.releases.length;
+            notice("Imported "+count+(count===1 ? " release" : " releases")+". Check your addon profile before exporting.");
+        } catch (error) {
+            feedback("importError",error.message);
+        }
+    };
+    function workflow() {
+        const addon=el("workflowAddon").value.trim();
+        const source=el("workflowSource").value;
+        const locale=el("workflowLocale").value.trim();
+        const changelog=el("workflowLog").value.trim();
+        el("workflowPath").hidden=source!=="changelog";
+        let yaml="";
+        try {
+            yaml=GazetteWorkflow.build({addon,source,locale,changelog});
+            const trigger=source==="github" ? "Publish a GitHub release for vX.Y.Z."
+                : source==="tag" ? "Push an annotated vX.Y.Z tag with your notes." : "Push a vX.Y.Z tag.";
+            el("workflowTip").textContent="List GazetteProvider.lua once in "+addon+"/"+addon+".toc. Set its version to @project-version@ or the final version. "+trigger;
+            feedback("workflowStatus","");
+        } catch (error) {
+            el("workflowTip").textContent="";
+            feedback("workflowStatus",error.message);
+        }
+        el("yaml").textContent=yaml;
+        el("workflowSave").disabled=el("workflowCopy").disabled=!yaml;
+    }
+    el("workflowOpen").onclick=()=>{
+        el("workflowLocale").value=project.profile.locale || "enUS";
+        workflow();
+        el("workflowDialog").showModal();
+    };
+    el("workflowDialog").oninput=workflow;
+    el("workflowSave").onclick=()=>download("provider-generate.yml",el("yaml").textContent);
+    el("workflowCopy").onclick=()=>copy(el("yaml"),msg=>feedback("workflowStatus",msg));
     edit(0);
 })();
 

@@ -1,12 +1,14 @@
-# Addon Gazette 1.0.0
+# Addon Gazette 1.0.0&ensp;[![Verified addons in the directory](https://simonjacknine.github.io/addongazette/addons/count.svg)](https://simonjacknine.github.io/addongazette/addons/)
 
 **In-game patch notes for WoW Forever.** Players can follow your addon and search past updates locally.
 Publish with **one Lua file and one TOC entry**. Gazette stays optional for your players.
 
 [![Open Provider Studio](docs/images/open-studio.svg)](https://simonjacknine.github.io/addongazette/)
-
-[![Verified addons in the directory](https://simonjacknine.github.io/addongazette/addons/count.svg)](https://simonjacknine.github.io/addongazette/addons/)
-[Browse the directory](https://simonjacknine.github.io/addongazette/addons/) · [List your addon](docs/DIRECTORY.md#list-your-addon) · [Automate releases](docs/GENERATION.md) · [API v1](docs/API.md) · [Install](#install)
+[![Browse the directory](docs/images/browse-directory.svg)](https://simonjacknine.github.io/addongazette/addons/)
+[![List your addon](docs/images/list-addon.svg)](docs/DIRECTORY.md#list-your-addon)
+[![Automate releases](docs/images/automate-releases.svg)](docs/GENERATION.md)
+[![API v1](docs/images/api.svg)](docs/API.md)
+[![Install](docs/images/install.svg)](#install)
 
 <a name="for-addon-developers"></a>
 

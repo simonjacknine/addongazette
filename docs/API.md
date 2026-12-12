@@ -13,84 +13,34 @@ These are opt-in. The addon release number and the API version are independent.
 
 ## Quickstart
 
-For a reusable example with release history and a catalog profile, start
-with the [provider template](PROVIDER_TEMPLATE.md).
+1. [Download GazetteProvider.lua](https://raw.githubusercontent.com/simonjacknine/addongazette/main/examples/Basic/GazetteProvider.lua) and copy it into your addon folder.
+2. Add `GazetteProvider.lua` to the file list of your TOC. Replace the sample
+   release at the top of the file. No dependency or account setup is required.
+3. Enable both addons and reload. Run `/gazette check MyAddon` using your folder
+   name. Check a phrase in Search, then select the star to see unread news.
 
-1. Create `GazetteProvider.lua` in your addon folder and copy the example below.
-2. Add `GazetteProvider.lua` to your TOC after any files it uses. Optionally add
-   `## X-AddonGazette: 1` to show your addon in the catalog before it loads.
-3. Reload WoW Forever, open `/gazette`, and select your addon under **All**.
-   Select the star on its card or subscribe in the detail view. Open **Daily News** to see its latest update.
+For the next update, add just the second record. This replaces only the
+`releases` table in the [starter](../examples/Basic/GazetteProvider.lua).
 
 ```lua
-local addonName = ...
-
-local release = {
-    id = 1,
-    version = "1.0.0",
-    headline = "Quest filters",
-    date = "2026-12-12",
-    changes = {
-        { type = "new", text = "Quest filters can now be saved." },
-        { type = "improved", text = "The search includes quest givers." },
-    },
-    markdown = [[
-### Added
-- **Quest filters** can now be saved.
-- The search includes quest givers.
-    ]],
-    lines = {
-        "Added",
-        "Quest filters can now be saved.",
-        "The search includes quest givers.",
-    },
+local releases = {
+    { id = 1, version = "1.0.0", lines = { "Added saved quest filters." } },
+    { id = 2, version = "1.1.0", lines = { "Added a zone filter." } },
 }
-
-local provider = {
-    schemaVersion = 1,
-    currentReleaseId = release.id,
-    currentVersion = release.version,
-    profile = {
-        title = "Quest Tools",
-        category = "quests",
-        author = "Quest Tools Team",
-        locale = "enUS",
-    },
-    getReleases = function(afterReleaseId)
-        if afterReleaseId == nil or release.id > afterReleaseId then
-            return { release }
-        end
-        return {}
-    end,
-}
-
-local receiver = _G.AddonGazette
-if type(receiver) == "table" and receiver.apiVersion == 1
-    and type(receiver.Register) == "function" then
-    receiver.Register(addonName, provider)
-else
-    local pending = _G.AddonGazettePendingV1
-    if type(pending) ~= "table" then
-        pending = {}
-        _G.AddonGazettePendingV1 = pending
-    end
-    pending[#pending + 1] = { addonName, provider }
-end
 ```
 
-The quickstart supplies three representations of the same notes. Gazette
-1.0.0 uses `changes`. Older receivers can use `markdown` or `lines`. This
-also covers loading your addon before Gazette, when feature flags are
-unavailable. The provider does not need to be listed as a dependency.
-When you ship a second release, keep the first record and give the new one
-a higher ID. See [the two-release example](#the-fetch-callback).
+The starter selects the highest published ID in either order. Exclude drafts.
+Keep old records unchanged. Use one content format per release unless you
+need fallbacks. See the [provider guide](PROVIDER_TEMPLATE.md) for options.
+Optional TOC metadata `## X-AddonGazette: 1` advertises your addon before
+it loads. Only registration imports its notes.
 
 ## Registration
 
 Use the technical addon folder name that WoW passes as the first file argument
 (`local addonName = ...`). Use the same spelling and case on every load. The
 receiver accepts names up to 128 bytes using letters, digits, underscore, and
-hyphen.
+hyphen, with optional leading exclamation marks.
 
 ```lua
 local ok, code = AddonGazette.Register(addonName, provider)
@@ -127,6 +77,7 @@ check on `features` when checking support in an older receiver.
 | `features.structuredChanges` | 1.0.0 | Typed, searchable change entries with localized labels |
 | `features.providerMetadata` | 1.0.0 | Optional `profile.author` and `profile.locale` |
 | `features.diagnostics` | 1.0.0 | `AddonGazette.GetStatus(addonName)` |
+| `features.detailedIssues` | 1.0.0 | Structured diagnostics with field paths |
 
 You can ship Markdown or blocks together with `lines` to cover older receivers
 in both load orders. This also works when the receiver is unavailable at the
@@ -142,23 +93,19 @@ already imported a preview or release to receive revised notes.
 
 ### The fetch callback
 
-For an update to version 1.1.0, replace the quickstart's release and provider
-tables with these. Keep the same registration code.
+The starter supplies this logic. Custom providers with future drafts must
+set `installed` explicitly. Here `releases` is the same list as in the
+[quickstart](#quickstart) and the installed version is the second record.
 
 ```lua
-local bundledReleases = {
-    { id = 1, version = "1.0.0", lines = { "Added quest filters." } },
-    { id = 2, version = "1.1.0", lines = { "Added a zone filter." } },
-}
-local installed = bundledReleases[2]
-
+local installed = releases[2]
 local provider = {
     schemaVersion = 1,
     currentReleaseId = installed.id,
     currentVersion = installed.version,
     getReleases = function(afterReleaseId)
         local result = {}
-        for _, release in ipairs(bundledReleases) do
+        for _, release in ipairs(releases) do
             if release.id <= installed.id
                 and (afterReleaseId == nil or release.id > afterReleaseId) then
                 result[#result + 1] = release
@@ -409,6 +356,10 @@ Omit `profile` to retain the stored profile.
 
 ## Diagnostics
 
+In game, run `/gazette check MyAddon` with the exact addon folder name.
+It reads the live account even in the demo, without importing or opening a
+window. A TOC marker alone can produce a catalog card and an unknown status.
+
 Call `GetStatus` after Gazette has loaded. It returns a fresh table and
 does not run the fetch callback. It is also useful after a queued
 registration. Here is a Lua snippet to put in the provider addon when
@@ -429,6 +380,7 @@ end
 | `current` | Installed release ID for this session, when known |
 | `highest` | Highest archived ID, when present. May exceed `current` on a downgrade. |
 | `error` | Registration error code when the provider is in the error state |
+| `issue` | Optional detached table with `code`, `path` and, where available, `releaseId`, `allowed`, `limit`, `actual` (bytes or first out-of-range index). For example `unknown_change_type` at `releases[2].changes[1].type`. |
 | `detail` | Optional hint for `invalid_batch`. Examples include `batch`, `release[2]`, `changes[1]`, `blocks[3]`, `lines[4]`, `markdown`, `size` and `currentVersion`. Indices are one-based positions in the corresponding array. |
 
 A failed attempt to replace an already ready provider leaves that provider

@@ -68,7 +68,10 @@ frame:SetScript("OnEvent", function(self, event, loaded)
         end
         SLASH_ADDONGAZETTE1 = "/gazette"
         SlashCmdList.ADDONGAZETTE = function(message)
-            if message:match("^%s*(.-)%s*$"):lower() == "demo" then
+            local cmd, arg = message:match("^%s*(%S*)%s*(.-)%s*$")
+            if cmd:lower() == "check" then
+                NS.CheckProvider(arg)
+            elseif cmd:lower() == "demo" and arg == "" then
                 NS.ShowDemo(true)
                 NS.Open("catalog")
             else

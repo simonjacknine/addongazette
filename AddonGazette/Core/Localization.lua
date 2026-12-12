@@ -105,6 +105,21 @@ local de = {
     ["Cancel"]="Abbrechen",
     ["Demo"]="Demo",
 
+    ["Usage: /gazette check MyAddon"]="Aufruf: /gazette check MeinAddon",
+    ["Use the exact addon folder name."]="Verwende den genauen Addon-Ordnernamen.",
+    ["TOC marker only. Load the addon to import notes."]="Nur TOC-Eintrag. Lade das Addon, um Meldungen zu importieren.",
+    ["No registration this session. Check the folder name and TOC."]="Keine Registrierung in dieser Sitzung. Prüfe Ordnername und TOC.",
+    ["Installed ID %s  ·  Highest ID %s"]="Installierte ID %s  ·  Höchste ID %s",
+    ["Expected %s"]="Erwartet wird %s",
+    ["Limit %d"]="Grenzwert %d",
+    ["Supply a relative BLP or TGA path or a numeric file ID."]="Gib einen relativen BLP-/TGA-Pfad oder eine numerische Datei-ID an.",
+    ["Include the installed release exactly once."]="Die installierte Version muss genau einmal enthalten sein.",
+    ["Match currentVersion exactly."]="Die Version muss exakt mit currentVersion übereinstimmen.",
+    ["Use a nonempty string without control characters."]="Verwende nicht leeren Text ohne Steuerzeichen.",
+    ["Use a dense list starting at 1."]="Verwende eine lückenlose Liste ab Index 1.",
+    ["Use unique positive integer IDs."]="Verwende eindeutige positive ganzzahlige IDs.",
+    ["Use a locale like deDE or enUS."]="Verwende einen Sprachcode wie deDE oder enUS.",
+
     -- Sample providers
     ["Shows unfinished quests by zone."]="Zeigt offene Quests nach Zone.",
     ["Filter by current zone"]="Filter für die aktuelle Zone",

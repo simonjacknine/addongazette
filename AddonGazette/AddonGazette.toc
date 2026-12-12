@@ -21,4 +21,5 @@ UI/Search.lua
 UI/Window.lua
 UI/Settings.lua
 UI/Launcher.lua
+Core/Diagnostics.lua
 Core/Startup.lua

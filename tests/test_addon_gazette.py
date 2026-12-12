@@ -449,6 +449,110 @@ class GazetteTests(unittest.TestCase):
             assert(not panel.cleanupMessage:GetText():find("One",1,true))
         """)
 
+    def test_starter_load_order_absence_and_highest_id(self):
+        starter = (ROOT / "examples/Basic/GazetteProvider.lua").read_text()
+        self.lua.execute("""
+            local code=...
+            C_AddOns={DoesAddOnExist=function() return false end}
+            assert(loadstring(code))("Sample")
+            assert(not AddonGazettePendingV1)
+            C_AddOns=nil
+            assert(loadstring(code))("Sample")
+            local db={}
+            start(db,AddonGazettePendingV1)
+            assert(AddonGazette.GetStatus("Sample").current==1)
+            local newer=code:gsub("local releases = {",'local releases = { {id=2,version="1.1.0",lines={"Next"}},',1)
+            start(db)
+            assert(loadstring(newer))("Sample")
+            assert(AddonGazette.GetStatus("Sample").current==2 and #NS.Releases("Sample")==2)
+            assert(NS.Search("Next")[1].release.id==2)
+        """,starter)
+
+    def test_quickstart_update_matches_fresh_install(self):
+        starter=(ROOT/"examples/Basic/GazetteProvider.lua").read_text()
+        doc=(ROOT/"docs/API.md").read_text()
+        sample=re.search(r"## Quickstart.*?```lua\n(.*?)\n```", doc, re.S)[1]
+        upgraded=re.sub(r"local releases = \{.*?\n\}",sample,starter,1,flags=re.S)
+        self.lua.execute("""
+            local first,second=...
+            local function run(upgrade)
+                local db={}
+                start(db)
+                if upgrade then assert(loadstring(first))("Sample"); start(db) end
+                assert(loadstring(second))("Sample")
+                assert(#NS.Releases("Sample")==2 and #NS.Search("zone filter")==1)
+                return db
+            end
+            local fresh,up=run(false),run(true)
+            for i=1,2 do
+                local a,b=fresh.addons.Sample.releases[i],up.addons.Sample.releases[i]
+                assert(a.version==b.version and a.lines[1]==b.lines[1] and a.kinds==b.kinds)
+            end
+            assert(fresh.profiles.Sample==up.profiles.Sample)
+        """,starter,upgraded)
+
+    def test_issue_paths_keep_legacy_errors_and_return_detached_snapshots(self):
+        self.lua.execute("""
+            start({})
+            local function broken(value)
+                return source(2,function() return {
+                    {id=1,version="1",lines={"ok"}},
+                    {id=2,version="2",changes={value},lines={"ok"}}
+                } end)
+            end
+            local ok,err=AddonGazette.Register("Demo",broken({type="fix",text="oops"}))
+            assert(not ok and err=="invalid_batch")
+            local s=AddonGazette.GetStatus("Demo")
+            assert(s.detail=="changes[1]" and s.issue, "missing structured issue")
+            assert(s.issue.path=="releases[2].changes[1].type" and s.issue.releaseId==2)
+            assert(s.issue.code=="unknown_change_type" and s.issue.allowed[3]=="fixed")
+            s.issue.allowed[3]="mutated"
+            assert(AddonGazette.GetStatus("Demo").issue.allowed[3]=="fixed")
+            assert(not AddonGazette.Register("Demo",broken({type="fixed",text=""})))
+            assert(AddonGazette.GetStatus("Demo").issue.path=="releases[2].changes[1].text")
+            local p=source(1,{1})
+            for _,key in ipairs({"logo","category","locale"}) do
+                p.profile={[key]="?"}
+                assert(not AddonGazette.Register("Demo",p))
+                assert(AddonGazette.GetStatus("Demo").issue.path=="profile."..key)
+            end
+            assert(AddonGazette.Register("!Example",source(1,{1})))
+            assert(not AddonGazette.Register("../Name",source(1,{1})))
+            assert(not AddonGazette.Register("Wrong",source(2,{1})))
+            assert(AddonGazette.GetStatus("Wrong").issue.code=="missing_current")
+            local wrong=source(1,{1})
+            wrong.currentVersion="different"
+            assert(not AddonGazette.Register("Wrong",wrong))
+            assert(AddonGazette.GetStatus("Wrong").issue.code=="version_mismatch")
+            local ids={}
+            for n=1,257 do ids[n]=n end
+            assert(not AddonGazette.Register("Large",source(257,ids)))
+            local issue=AddonGazette.GetStatus("Large").issue
+            assert(issue.limit==256 and issue.actual==257)
+        """)
+
+    def test_check_command_stays_in_current_view_and_uses_live_data(self):
+        self.open_account()
+        self.lua.execute("""
+            local messages={}
+            function print(line) messages[#messages+1]=line end
+            SlashCmdList.ADDONGAZETTE("demo")
+            local before=NS.UI.state.view
+            SlashCmdList.ADDONGAZETTE(" CHECK One ")
+            assert(NS.IsDemo() and NS.UI.state.view==before and NS.IsOpen(), "check navigated away")
+            assert(table.concat(messages):find("ready") and table.concat(messages):find("24"))
+            assert(not AddonGazette.Register("Bad",source(2,{1})))
+            SlashCmdList.ADDONGAZETTE("check Bad")
+            assert(table.concat(messages):find("missing_current"))
+            SlashCmdList.ADDONGAZETTE("check")
+            assert(table.concat(messages):find("/gazette check"))
+            C_AddOns={GetNumAddOns=function() return 1 end,
+                GetAddOnInfo=function() return "OnlyTOC" end,
+                GetAddOnMetadata=function() return "1" end}
+            SlashCmdList.ADDONGAZETTE("check OnlyTOC")
+            assert(table.concat(messages):find("X%-AddonGazette"))
+        """)
+
     def test_only_confirm_rendered_news(self):
         self.open_ui()
         self.lua.execute("""
@@ -636,39 +740,38 @@ class GazetteTests(unittest.TestCase):
         """)
 
     def test_examples_from_github_docs(self):
-        def snippets(path):
-            return re.findall(r"```lua\n(.*?)\n```", (ROOT / "docs" / path).read_text(), re.S)
+        def snippet(section, file="API.md"):
+            doc = (ROOT / "docs" / file).read_text()
+            start = doc.index(section + "\n")
+            return re.search(r"```lua\n(.*?)\n```", doc[start:], re.S)[1]
 
-        api = snippets("API.md")
-        template = snippets("PROVIDER_TEMPLATE.md")[0]
-        for example in (*api, template):
-            self.lua.execute("assert(loadstring(...))", example)
-        for example, expected in ((api[0], 1), (template, 2)):
-            for queued in (False, True):
-                with self.subTest(releases=expected, queued=queued):
-                    self.lua.execute("AddonGazette=nil; AddonGazettePendingV1=nil")
-                    if not queued:
-                        self.lua.execute("start({})")
-                    self.lua.execute(example, "Sample")
-                    if queued:
-                        self.lua.execute("start({},AddonGazettePendingV1)")
-                    self.lua.execute("""
-                        assert(AddonGazette.GetStatus("Sample").state=="ready")
-                        local list=NS.Releases("Sample")
-                        assert(#list==... and list[1].kinds[1]=="new")
-                        assert(NS.Profile("Sample").locale=="enUS")
-                    """, expected)
+        template = snippet("## 2. Copy and customize the provider", "PROVIDER_TEMPLATE.md")
+        for queued in (False, True):
+            with self.subTest(queued=queued):
+                self.lua.execute("AddonGazette=nil; AddonGazettePendingV1=nil")
+                if not queued:
+                    self.lua.execute("start({})")
+                self.lua.execute(template, "Sample")
+                if queued:
+                    self.lua.execute("start({},AddonGazettePendingV1)")
+                self.lua.execute("""
+                    assert(AddonGazette.GetStatus("Sample").state=="ready")
+                    local list=NS.Releases("Sample")
+                    assert(#list==2 and list[1].kinds[1]=="new")
+                    assert(NS.Profile("Sample").locale=="enUS")
+                """)
         self.lua.execute("print=function(name,state) assert(name=='Sample' and state=='ready') end")
-        self.lua.execute(api[-1], "Sample")
-        self.lua.execute("local addonName='FromDocs'\n" + api[2] + api[1] + "assert(ok and not code)")
-        self.lua.execute(api[3] + """
+        self.lua.execute(snippet("## Diagnostics"), "Sample")
+        self.lua.execute("\n".join(("local addonName='FromDocs'", snippet("## Quickstart"),
+                         snippet("### The fetch callback"), snippet("## Registration"), "assert(ok and not code)")))
+        self.lua.execute(snippet("### Structured changes") + """
             assert(#release.lines==4 and release.lines[3]==release.changes[3].text)
             assert(AddonGazette.Register("Typed",{
                 schemaVersion=1,currentVersion=release.version,currentReleaseId=release.id,
                 getReleases=function() return {release} end,
             }))
         """)
-        self.lua.execute(api[4] + api[5] + """
+        self.lua.execute(snippet("### Formatted blocks") + "\n" + snippet("## Addon profile") + """
             local p=source(1,function() return {{id=1,version="1",blocks=blocks}} end)
             p.profile=profile
             assert(AddonGazette.Register("Styled",p))

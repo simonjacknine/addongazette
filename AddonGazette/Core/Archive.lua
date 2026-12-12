@@ -72,24 +72,25 @@ end
 local function register(db, participants, name, provider)
     if importing then return false, "busy" end
     if not P.validName(name) then return false, "invalid_provider" end
-    local function reject(code)
+    local function reject(code, issue)
         if not participants[name] or not participants[name].ready then
-            participants[name] = {error=code}
+            participants[name] = {error=code, issue=issue}
             if db == liveDB then notify() end
         end
         return false, code
     end
-    if not P.plain(provider) then return reject("invalid_provider") end
-    if provider.schemaVersion ~= SCHEMA then return reject("unsupported_schema") end
-
-    local current, version, fetch = provider.currentReleaseId, provider.currentVersion, provider.getReleases
-    if not P.id(current) or not P.text(version, 80) or type(fetch) ~= "function" then
-        return reject("invalid_provider")
+    if not P.plain(provider) then return reject("invalid_provider", {code="expected_table",path="provider"}) end
+    if provider.schemaVersion ~= SCHEMA then
+        return reject("unsupported_schema", {code="unsupported_schema",path="schemaVersion"})
     end
-    local profile
+    local current, version, fetch = provider.currentReleaseId, provider.currentVersion, provider.getReleases
+    if not P.id(current) then return reject("invalid_provider", {code="invalid_id",path="currentReleaseId"}) end
+    if not P.text(version, 80) then return reject("invalid_provider", {code="invalid_text",path="currentVersion",limit=80}) end
+    if type(fetch) ~= "function" then return reject("invalid_provider", {code="expected_function",path="getReleases"}) end
+    local profile, issue
     if provider.profile ~= nil then
-        profile = P.copyProfile(provider.profile)
-        if not profile then return reject("invalid_profile") end
+        profile, issue = P.copyProfile(provider.profile)
+        if not profile then return reject("invalid_profile", issue) end
     end
     if participants[name] and participants[name].ready then
         if participants[name].current ~= current then return false, "already_registered" end
@@ -116,7 +117,11 @@ local function register(db, participants, name, provider)
         importing = true
         local ok, response = pcall(fetch, after)
         local releases
-        if ok then releases, participant.detail = P.copyBatch(name, response, after, current, version) end
+        if ok then
+            releases, participant.detail, participant.issue = P.copyBatch(name, response, after, current, version)
+        else
+            participant.issue = {code="callback_failed",path="getReleases"}
+        end
         importing = false
         if not releases then
             participant.error = ok and "invalid_batch" or "provider_error"
@@ -152,6 +157,20 @@ local function register(db, participants, name, provider)
 end
 
 -- Diagnostic snapshots expose neither provider callbacks nor mutable archive tables.
+local function copyIssue(issue)
+    if not issue then return end
+    local result = {}
+    for key, value in pairs(issue) do
+        if key == "allowed" then
+            result.allowed = {}
+            for i, option in ipairs(value) do result.allowed[i] = option end
+        else
+            result[key] = value
+        end
+    end
+    return result
+end
+
 local function getStatus(name)
     if not P.validName(name) then return {state="unknown"} end
     local p, archive = liveParticipants[name], liveDB.addons[name]
@@ -159,7 +178,7 @@ local function getStatus(name)
         state = p and (p.ready and "ready" or p.error and "error" or "loading")
             or archive and "archived" or "unknown",
         current = p and p.current, highest = archive and archive.highest,
-        error = p and p.error, detail = p and p.detail,
+        error = p and p.error, detail = p and p.detail, issue = p and copyIssue(p.issue),
     }
 end
 
@@ -177,7 +196,7 @@ function NS.StartArchive(saved)
         GetStatus = getStatus,
         features = {
             styledBlocks=true, markdown=true, addonProfiles=true,
-            structuredChanges=true, providerMetadata=true, diagnostics=true,
+            structuredChanges=true, providerMetadata=true, diagnostics=true, detailedIssues=true,
         },
     }
 

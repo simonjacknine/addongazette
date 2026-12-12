@@ -18,8 +18,7 @@ GazetteProvider.lua
 ## 2. Copy and customize the provider
 
 Replace the example name, category, description, and release texts. Start with
-one release if you have no history. Keep the installed release last in the
-array. Gazette uses the technical addon name passed by WoW.
+one release if you have no history. The highest ID is the installed release. Exclude future drafts. Gazette uses the technical addon name passed by WoW.
 
 ```lua
 local addonName = ...
@@ -60,7 +59,10 @@ local releases = {
     },
 }
 
-local installed = releases[#releases]
+local installed = releases[1]
+for _, release in ipairs(releases) do
+    if release.id > installed.id then installed = release end
+end
 local provider = {
     schemaVersion = 1,
     currentReleaseId = installed.id,

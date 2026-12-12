@@ -21,7 +21,8 @@ local function countArray(value, limit)
     if not plain(value) then return end
     local count, max = 0, 0
     for key in pairs(value) do
-        if not id(key) or key > limit then return end
+        if not id(key) then return end
+        if key > limit then return nil, key end
         count = count + 1
         if key > max then max = key end
     end
@@ -32,20 +33,20 @@ NS.BlockFonts = { game = "GameFontHighlight", quest = "QuestFont", chat = "ChatF
 NS.BlockAlignment = { left = "LEFT", center = "CENTER", right = "RIGHT" }
 
 local function copyBlock(name, value)
-    if not plain(value) or not text(value.text, 2048) then return end
+    if not plain(value) or not text(value.text, 2048) then return nil, "text" end
     local align, color, size, font = value.align, value.color, value.size, value.font
     local underline, italic, italicFont = value.underline, value.italic, value.italicFont
-    if (align ~= nil and (type(align) ~= "string" or not NS.BlockAlignment[align]))
-        or (color ~= nil and (not text(color, 7) or not color:match("^#%x%x%x%x%x%x$")))
-        or (size ~= nil and (not id(size) or size < 10 or size > 28))
-        or (font ~= nil and (type(font) ~= "string" or not NS.BlockFonts[font]))
-        or (underline ~= nil and type(underline) ~= "boolean")
-        or (italic ~= nil and type(italic) ~= "boolean") then return end
+    if align ~= nil and (type(align) ~= "string" or not NS.BlockAlignment[align]) then return nil, "align" end
+    if color ~= nil and (not text(color, 7) or not color:match("^#%x%x%x%x%x%x$")) then return nil, "color" end
+    if size ~= nil and (not id(size) or size < 10 or size > 28) then return nil, "size" end
+    if font ~= nil and (type(font) ~= "string" or not NS.BlockFonts[font]) then return nil, "font" end
+    if underline ~= nil and type(underline) ~= "boolean" then return nil, "underline" end
+    if italic ~= nil and type(italic) ~= "boolean" then return nil, "italic" end
 
     if italic or italicFont ~= nil then
         if not italic or not text(italicFont, 160)
             or not italicFont:lower():match("^[%w_%-][%w_ ./%-]*%.ttf$")
-            or italicFont:find("..", 1, true) or italicFont:find("//", 1, true) then return end
+            or italicFont:find("..", 1, true) or italicFont:find("//", 1, true) then return nil, "italicFont" end
         italicFont = "Interface/AddOns/" .. name .. "/" .. italicFont
     end
 
@@ -100,73 +101,112 @@ NS.Changes = {
     important = {label="Important", symbol="!", color="#FF8080"},
 }
 
+-- Keep the original v1 detail strings. Issues contain only bounded metadata,
+-- never a provider table, callback, exception or arbitrary player text.
+local function problem(detail, code, path, releaseId, limit, actual, allowed)
+    return nil, detail, {code=code, path=path, releaseId=releaseId,
+        limit=limit, actual=actual, allowed=allowed}
+end
+
+local function arrayProblem(detail, path, releaseId, limit, excess)
+    if excess then return problem(detail, "too_many_entries", path, releaseId, limit, excess) end
+    return problem(detail, "expected_dense_array", path, releaseId)
+end
+
 local function copyBatch(name, result, after, current, version)
-    local count = countArray(result, MAX_RELEASES)
-    if not count or count == 0 then return nil, "batch" end
-    local releases, bytes = {}, 0
+    local count, excess = countArray(result, MAX_RELEASES)
+    if not count or count == 0 then return arrayProblem("batch", "releases", nil, MAX_RELEASES, excess) end
+    local releases, bytes, installedIndex = {}, 0
     for index = 1, count do
         local source = result[index]
-        if not plain(source) or not id(source.id) or source.id <= (after or 0)
-            or source.id > current or releases[source.id] or not text(source.version, 80)
-            or (source.date ~= nil and not text(source.date, 48))
-            or (source.headline ~= nil and not text(source.headline, 240)) then
-            return nil, "release[" .. index .. "]"
+        local detail, path = "release[" .. index .. "]", "releases[" .. index .. "]"
+        if not plain(source) then return problem(detail, "expected_table", path) end
+        local key = source.id
+        if not id(key) then return problem(detail, "invalid_id", path .. ".id") end
+        if key <= (after or 0) or key > current then return problem(detail, "id_out_of_range", path .. ".id", key) end
+        if releases[key] then return problem(detail, "duplicate_id", path .. ".id", key) end
+        if key == current then installedIndex = index end
+        for field, limit in pairs({version=80, date=48, headline=240}) do
+            local value = source[field]
+            if (field == "version" or value ~= nil) and not text(value, limit) then
+                return problem(detail, "invalid_text", path .. "." .. field, key, limit,
+                    type(value) == "string" and #value or nil)
+            end
         end
         local release = {
-            id = source.id, version = source.version, date = source.date,
+            id = key, version = source.version, date = source.date,
             headline = source.headline, lines = {},
         }
         local format = source.changes ~= nil and "changes" or source.blocks ~= nil and "blocks"
             or source.markdown ~= nil and "markdown" or "lines"
         local content = source[format]
+        path = path .. "." .. format
         if format == "markdown" then
-            if type(content) ~= "string" then return nil, "markdown" end
+            if type(content) ~= "string" then return problem(format, "invalid_markdown", path, key) end
             bytes = bytes + #content
-            if bytes > MAX_BYTES then return nil, "size" end
-            if not parseMarkdown(content, release) then return nil, "markdown" end
+            if bytes > MAX_BYTES then return problem("size", "batch_too_large", path, key, MAX_BYTES, bytes) end
+            if not parseMarkdown(content, release) then return problem(format, "invalid_markdown", path, key) end
         else
             if format == "blocks" then release.blocks = {} end
             if format == "changes" then release.kinds = {} end
-            local lines = countArray(content, MAX_LINES)
-            if not lines or lines == 0 then return nil, format end
+            local lines, overflow = countArray(content, MAX_LINES)
+            if not lines or lines == 0 then return arrayProblem(format, path, key, MAX_LINES, overflow) end
             for line = 1, lines do
                 local value = content[line]
+                local suffix = "[" .. line .. "]"
                 if format == "blocks" then
-                    local style = copyBlock(name, value)
-                    if not style then return nil, "blocks[" .. line .. "]" end
+                    local style, field = copyBlock(name, value)
+                    if not style then return problem("blocks" .. suffix, "invalid_block", path .. suffix .. "." .. field, key) end
                     release.blocks[line], value = style, value.text
                 elseif format == "changes" then
                     if not plain(value) or type(value.type) ~= "string" or not NS.Changes[value.type] then
-                        return nil, "changes[" .. line .. "]"
+                        return problem("changes" .. suffix, "unknown_change_type", path .. suffix .. ".type",
+                            key, nil, nil, {"new","improved","fixed","important"})
                     end
                     release.kinds[line], value = value.type, value.text
                 end
-                if not text(value, 2048) then return nil, format .. "[" .. line .. "]" end
+                if not text(value, 2048) then
+                    return problem(format .. suffix, "invalid_text", path .. suffix .. (format == "lines" and "" or ".text"),
+                        key, 2048, type(value) == "string" and #value or nil)
+                end
                 bytes = bytes + #value
-                if bytes > MAX_BYTES then return nil, "size" end
+                if bytes > MAX_BYTES then return problem("size", "batch_too_large", path .. suffix, key, MAX_BYTES, bytes) end
                 release.lines[line] = value
             end
         end
-        releases[release.id] = release
+        releases[key] = release
     end
-    if not releases[current] or releases[current].version ~= version then return nil, "currentVersion" end
+    if not installedIndex then return problem("currentVersion", "missing_current", "releases", current) end
+    if releases[current].version ~= version then
+        return problem("currentVersion", "version_mismatch", "releases[" .. installedIndex .. "].version", current)
+    end
     return releases
 end
 
 local categories = { quests = true, combat = true, interface = true, utility = true, other = true }
 
 local function copyProfile(profile)
-    if not plain(profile)
-        or (profile.title ~= nil and not text(profile.title, 96))
-        or (profile.author ~= nil and not text(profile.author, 96))
-        or (profile.locale ~= nil and (not text(profile.locale, 4) or not profile.locale:match("^%l%l%u%u$")))
-        or (profile.description ~= nil and not text(profile.description, 240))
-        or (profile.category ~= nil and (type(profile.category) ~= "string" or not categories[profile.category])) then return end
+    if not plain(profile) then return nil, {code="expected_table",path="profile"} end
+    for field, limit in pairs({title=96, author=96, description=240}) do
+        if profile[field] ~= nil and not text(profile[field], limit) then
+            return nil, {code="invalid_text", path="profile." .. field, limit=limit}
+        end
+    end
+    if profile.locale ~= nil and (not text(profile.locale, 4) or not profile.locale:match("^%l%l%u%u$")) then
+        return nil, {code="invalid_locale",path="profile.locale"}
+    end
+    if profile.category ~= nil and (type(profile.category) ~= "string" or not categories[profile.category]) then
+        return nil, {code="unknown_category",path="profile.category",allowed={"quests","combat","interface","utility","other"}}
+    end
     local logo = profile.logo
     if logo ~= nil and not id(logo) then
-        if not text(logo, 160) or logo:find("..", 1, true) or logo:find("//", 1, true) then return end
+        if not text(logo, 160) or logo:find("..", 1, true) or logo:find("//", 1, true) then
+            return nil, {code="invalid_logo",path="profile.logo"}
+        end
         local path, ext = logo:lower():match("^([%w_%-][%w_ ./%-]*)%.(%w+)$")
-        if not path or (ext ~= "blp" and ext ~= "tga") then return end
+        if not path or (ext ~= "blp" and ext ~= "tga") then
+            return nil, {code="invalid_logo",path="profile.logo"}
+        end
     end
     return {
         title = profile.title, description = profile.description, category = profile.category, logo = logo,
@@ -185,7 +225,7 @@ local function saveProfile(db, name, profile)
 end
 
 local function validName(name)
-    return text(name, 128) and name:match("^[%w_%-]+$")
+    return text(name, 128) and name:match("^!*[%w_%-]+$")
 end
 
 local function relativePath(name, path)

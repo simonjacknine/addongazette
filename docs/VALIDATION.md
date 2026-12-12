@@ -49,3 +49,34 @@ A provider receives its addon name, an empty namespace, a small standard
 library, `GetLocale` and enabled-addon checks. A file that depends on other
 modules or the WoW UI needs a self-contained fixture or the
 [game checks](API.md#testing). Keep the validator outside your game ZIP.
+
+## GitHub Action
+
+Copy [provider-check.yml](provider-check.yml) to
+`.github/workflows/provider-check.yml` in your addon repository. Change
+`MyAddon.toc` and the provider path to match your checkout. The sample
+runs on pushes to main, version tags and manual triggers. It pins the
+validator to a tested commit. It uses a Linux runner with Python 3.12,
+read-only repository access and no secrets.
+
+Already have a release workflow? Add this step after checkout and Python
+setup, before building or uploading the addon. A failed check stops the job.
+
+```yaml
+- uses: simonjacknine/addongazette@24edce16dd03ff03870eecf924d714fceadeb584
+  with:
+    provider: GazetteProvider.lua
+    toc: MyAddon.toc
+    locale: enUS
+```
+
+All inputs are optional. The provider defaults to `GazetteProvider.lua`,
+the locale to `enUS`. Omit `toc` to skip manifest checks. Supply
+`addon-name` for a folder name that differs from the manifest stem.
+Set `previous` to a trusted prior Lua file available in the checkout to
+check published IDs. To check several translations, run the step for each
+locale. See the [action definition](../action.yml) and
+[Gazette's own workflow](../.github/workflows/providers.yml).
+
+Use a separate read-only verification job for contributors. Avoid running
+untrusted provider files in a privileged workflow or with release secrets.

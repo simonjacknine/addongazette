@@ -1,5 +1,6 @@
 """Integration checks for the same provider files that authors download."""
 import unittest
+from zipfile import ZipFile
 import test_addon_gazette as core
 
 EXAMPLES = core.ROOT / "examples"
@@ -81,6 +82,17 @@ class ProviderExamples(unittest.TestCase):
             start(db,AddonGazettePendingV1)
             assert(#NS.Search("",{kind="fixed"})==1)
         """,(EXAMPLES/"Structured/GazetteProvider.lua").read_text())
+
+    def test_download_zip_matches_each_installable_project(self):
+        expected = {}
+        for variant in VARIANTS:
+            folder = "GazetteExample" + variant
+            expected[f"{folder}/{folder}.toc"] = (EXAMPLES/variant/(variant+".toc")).read_text()
+            expected[f"{folder}/GazetteProvider.lua"] = (EXAMPLES/variant/"GazetteProvider.lua").read_text()
+        with ZipFile(EXAMPLES/"GazetteExamples.zip") as archive:
+            self.assertCountEqual(archive.namelist(),expected.keys())
+            for name, text in expected.items():
+                self.assertEqual(archive.read(name).decode().replace("\r\n", "\n"), text)
 
     def test_examples_are_installable_and_share_the_adapter(self):
         adapters = set()

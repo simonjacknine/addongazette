@@ -29,6 +29,11 @@ The editor creates structured changes with automatic text fallbacks.
    Use your exact folder name. Check the version and find a distinctive phrase
    in **Search**. Select the star on your card to see unread updates.
 
+For reproducible builds, these links point to the 1.0.0 snapshots of the
+[starter](https://raw.githubusercontent.com/simonjacknine/addongazette/24edce16dd03ff03870eecf924d714fceadeb584/examples/Basic/GazetteProvider.lua)
+and the [five example addons](https://raw.githubusercontent.com/simonjacknine/addongazette/24edce16dd03ff03870eecf924d714fceadeb584/examples/GazetteExamples.zip).
+The links on the project home page follow the latest source.
+
 ## Next release
 
 Keep the first record and [add a second](API.md#quickstart). Give each

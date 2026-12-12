@@ -144,6 +144,12 @@
         <option value="github">Published GitHub release</option>
     </select></label>
     <label id="workflowPath">Changelog path<input id="workflowLog" value="CHANGELOG.md" spellcheck="false"></label>
+    <details>
+        <summary>Translations, regional aliases and hotfix tags</summary>
+        <label>Translations <span>One locale and file per line</span><textarea rows="2" id="workflowTranslations" placeholder="esES=CHANGELOG.es.md" spellcheck="false"></textarea></label>
+        <label>Regional aliases <span>One client and content locale per line</span><textarea rows="2" id="workflowAliases" placeholder="esMX=esES" spellcheck="false"></textarea></label>
+        <label>Tag suffix to remove <span>Optional</span><input id="workflowSuffix" placeholder="-hotfix" spellcheck="false"></label>
+    </details>
     <p id="workflowTip" class="tip"></p>
     <details id="workflowDetails"><summary>Preview workflow</summary><pre id="yaml" tabindex="0"></pre></details>
     <p>Save as <code>.github/workflows/provider-generate.yml</code>. The verified ZIP will appear in the run’s artifacts. <a href="https://github.com/simonjacknine/addongazette/blob/main/docs/GENERATION.md" target="_blank" rel="noopener">Setup guide</a></p>

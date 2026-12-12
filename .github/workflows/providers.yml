@@ -27,6 +27,13 @@ jobs:
           provider: examples/Localized/GazetteProvider.lua
           toc: examples/Localized/Localized.toc
           locale: deDE
+      - name: Migrate a trusted multilingual provider without modifying its source
+        uses: ./
+        with:
+          mode: migrate
+          confirm-migration: 'true'
+          toc: examples/Localized/Localized.toc
+          migration-dir: dist/migration
       - name: Stage a test addon for the release workflow
         run: |
           mkdir -p dist/Atlas
@@ -36,7 +43,10 @@ jobs:
         uses: ./
         with:
           mode: generate
-          tag: v1.0.0
+          tag: v1.0.0-hotfix
+          tag-suffix: '-hotfix'
+          locale-aliases: |
+            enGB=enUS
           toc: dist/Atlas/Atlas.toc
       - name: Check generated ID and package the example
         working-directory: dist

@@ -74,10 +74,12 @@ def validate(args):
 def main():
     sys.path.insert(0, str(TOOLS))
     import generate
+    import migrate
 
     parser = argparse.ArgumentParser(prog="gazette", description=__doc__)
     sub = parser.add_subparsers(required=True, dest="command")
     generate.arguments(sub)
+    migrate.arguments(sub)
     check = sub.add_parser("validate", help="test a trusted, standalone Lua provider")
     check.add_argument("provider", type=Path)
     check.add_argument(
@@ -98,6 +100,8 @@ def main():
     check.add_argument("--snapshot", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
     try:
+        if args.command == "migrate":
+            return migrate.migrate(args, check_toc)
         if args.command == "verify-zip":
             return generate.verify_zip(args, check_toc)
         if args.command != "validate":

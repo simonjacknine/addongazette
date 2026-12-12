@@ -6,7 +6,21 @@ args=("$GAZETTE_MODE")
 if [[ -n "$GAZETTE_TOC" ]]; then args+=("--toc=$GAZETTE_TOC"); fi
 if [[ -n "$GAZETTE_NAME" ]]; then args+=("--name=$GAZETTE_NAME"); fi
 if [[ -n "$GAZETTE_PREVIOUS" ]]; then args+=("--previous=$GAZETTE_PREVIOUS"); fi
+if [[ "$GAZETTE_MODE" == generate || "$GAZETTE_MODE" == preview || "$GAZETTE_MODE" == migrate ]]; then
+  while IFS= read -r entry; do
+    if [[ -n "$entry" ]]; then args+=("--locale-alias=$entry"); fi
+  done <<< "${GAZETTE_ALIASES:-}"
+  args+=("--content-locale=$GAZETTE_CONTENT_LOCALE" "--github-output=$GITHUB_OUTPUT")
+fi
 case "$GAZETTE_MODE" in
+  migrate)
+    if [[ "$GAZETTE_CONFIRM_MIGRATION" == true ]]; then args+=(--confirm-migration); fi
+    if [[ -n "$GAZETTE_PROVIDER" ]]; then args+=("--provider=$GAZETTE_PROVIDER"); fi
+    args+=("--migration-dir=$GAZETTE_MIGRATION_DIR")
+    while IFS= read -r entry; do
+      if [[ -n "$entry" ]]; then args+=("--migration-locale=$entry"); fi
+    done <<< "$GAZETTE_MIGRATION_LOCALES"
+    ;;
   validate)
     if [[ "$GAZETTE_ALLOW_TRIM" == true ]]; then args+=(--allow-trim); fi
     args+=("--locale=$GAZETTE_LOCALE" -- "${GAZETTE_PROVIDER:-GazetteProvider.lua}")
@@ -27,12 +41,8 @@ case "$GAZETTE_MODE" in
     while IFS= read -r entry; do
       if [[ -n "$entry" ]]; then args+=("--translation=$entry"); fi
     done <<< "$GAZETTE_TRANSLATIONS"
-    while IFS= read -r entry; do
-      if [[ -n "$entry" ]]; then args+=("--locale-alias=$entry"); fi
-    done <<< "${GAZETTE_ALIASES:-}"
     args+=("--history-limit=$GAZETTE_HISTORY_LIMIT")
-    args+=("--changelog=$GAZETTE_CHANGELOG" "--content-locale=$GAZETTE_CONTENT_LOCALE"
-           "--id-strategy=$GAZETTE_ID_STRATEGY" "--github-output=$GITHUB_OUTPUT")
+    args+=("--changelog=$GAZETTE_CHANGELOG" "--id-strategy=$GAZETTE_ID_STRATEGY")
     ;;
   verify-zip)
     if [[ -n "$GAZETTE_PROVIDER" ]]; then args+=("--provider=$GAZETTE_PROVIDER"); fi

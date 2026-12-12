@@ -163,7 +163,10 @@ def original(path):
     data = path.read_bytes()
     marker, _, body = data.partition(b"\n")
     if marker != MARKER + hashlib.sha256(body).hexdigest().encode():
-        raise ValueError(f"Refusing to overwrite a handwritten or edited provider: {path}")
+        raise ValueError(
+            f"Refusing to overwrite a handwritten or edited provider: {path}. "
+            "Check your source, then use gazette migrate for a trusted legacy file."
+        )
     return data
 
 
@@ -210,6 +213,22 @@ def verify_zip(args, check_toc):
             ):
                 raise ValueError(f"ZIP differs from the checked file {entry}")
     print("OK · ZIP matches the staged TOC and provider")
+
+
+def export_fields(path, provider, current, count, migration=None):
+    fields = {
+        "release-id": current["id"],
+        "version": current["version"],
+        "release-count": count,
+        "provider-path": str(provider),
+    }
+    if migration:
+        fields["migration-dir"] = str(migration)
+    if any(re.search(r"[\r\n]", str(v)) for v in fields.values()):
+        raise ValueError("Cannot export multiline action outputs")
+    with path.open("a", encoding="utf-8") as handle:
+        for field, value in fields.items():
+            print(f"{field}={value}", file=handle)
 
 
 def generate(args, read_source, check_toc):
@@ -295,17 +314,7 @@ def generate(args, read_source, check_toc):
         file=sys.stderr,
     )
     if args.github_output:
-        fields = {
-            "release-id": current["id"],
-            "version": current["version"],
-            "release-count": len(rows),
-            "provider-path": "" if args.dry_run else str(output),
-        }
-        if any(re.search(r"[\r\n]", str(v)) for v in fields.values()):
-            raise ValueError("Cannot export multiline action outputs")
-        with args.github_output.open("a", encoding="utf-8") as handle:
-            for field, value in fields.items():
-                print(f"{field}={value}", file=handle)
+        export_fields(args.github_output, "" if args.dry_run else output, current, len(rows))
         if os.environ.get("GITHUB_STEP_SUMMARY"):
             with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
                 print(

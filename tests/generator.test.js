@@ -108,6 +108,15 @@ test("workflow downloads are pinned, read-only and use checked paths", () => {
     assert.ok(yaml.indexOf("mode: generate")<yaml.indexOf("mode: verify-zip"));
     assert.match(workflow.build({...options,source:"github"}),/types: \[published\]/);
     assert.match(workflow.build({...options,source:"tag"}),/fetch-depth: 0/);
+    const extended=workflow.build({...options,translations:{esES:"CHANGELOG.es.md"},
+        aliases:{esMX:"esES",enGB:"enUS"},tagSuffix:"-hotfix"});
+    assert.match(extended,/esES=CHANGELOG.es.md/);
+    assert.match(extended,/esMX=esES/);
+    assert.match(extended,/removesuffix\("-hotfix"\)/);
+    assert.match(extended,/tag-suffix: '-hotfix'/);
+    for (const bad of [{aliases:{esMX:"esES"}},{aliases:{enUS:"enUS"}},{tagSuffix:"-fix'\nrun: bad"},
+        {translations:{esES:"../x.md"}},{translations:{esES:"x.md\nrun: x"}}])
+        assert.throws(()=>workflow.build({...options,...bad}));
     for (const edit of [{addon:"../test"},{addon:"abc\nrun: x"},{changelog:"../bad.md"},
         {changelog:"x$"+"{{ content }}.md"},{source:"other"},{locale:"bad"}])
         assert.throws(()=>workflow.build({...options,...edit}));

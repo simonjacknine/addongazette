@@ -193,6 +193,16 @@
         }
     };
     function workflow() {
+        function mappings(id) {
+            const result=Object.create(null);
+            for (const line of el(id).value.split("\n")) {
+                if (!line.trim()) continue;
+                const match=line.trim().match(/^([a-z]{2}[A-Z]{2})=(.+)$/);
+                if (!match || Object.hasOwn(result,match[1])) throw Error("Use one unique locale=value per line.");
+                result[match[1]]=match[2];
+            }
+            return result;
+        }
         const addon=el("workflowAddon").value.trim();
         const source=el("workflowSource").value;
         const locale=el("workflowLocale").value.trim();
@@ -200,7 +210,8 @@
         el("workflowPath").hidden=source!=="changelog";
         let yaml="";
         try {
-            yaml=GazetteWorkflow.build({addon,source,locale,changelog});
+            yaml=GazetteWorkflow.build({addon,source,locale,changelog,tagSuffix:el("workflowSuffix").value.trim(),
+                translations:mappings("workflowTranslations"),aliases:mappings("workflowAliases")});
             const trigger=source==="github" ? "Publish a GitHub release for vX.Y.Z."
                 : source==="tag" ? "Push an annotated vX.Y.Z tag with your notes." : "Push a vX.Y.Z tag.";
             el("workflowTip").textContent="List GazetteProvider.lua once in "+addon+"/"+addon+".toc. Set its version to @project-version@ or the final version. "+trigger;

@@ -19,7 +19,7 @@ def snapshot(name, releases, profile, markdown):
     profile = dict(profile.items()) if profile is not None else {}
     if isinstance(profile.get("logo"), str):
         profile["logo"] = profile["logo"].removeprefix(prefix)
-    rows = []
+    rows, rendered = [], {}
     for key in sorted(releases.keys()):
         old = releases[key]
         row = {
@@ -28,6 +28,7 @@ def snapshot(name, releases, profile, markdown):
         lines = [old.lines[i] for i in range(1, len(old.lines) + 1)]
         if markdown[key] is not None:
             row["markdown"] = markdown[key]
+            rendered[str(key)] = lines
         elif old.kinds is not None:
             row["changes"] = [
                 {"type": old.kinds[i], "text": text} for i, text in enumerate(lines, 1)
@@ -44,7 +45,7 @@ def snapshot(name, releases, profile, markdown):
         else:
             row["lines"] = lines
         rows.append(row)
-    return {"profile": profile, "rows": rows}
+    return {"profile": profile, "rows": rows, "rendered": rendered}
 
 
 def encode(data):

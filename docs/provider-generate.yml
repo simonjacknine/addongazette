@@ -29,12 +29,12 @@ jobs:
           import os, pathlib, re
           tag = os.environ["GITHUB_REF_NAME"]
           if not re.fullmatch(r"v?[0-9]+[.][0-9]+[.][0-9]+", tag):
-              raise SystemExit("Expected an X.Y.Z release tag")
+              raise SystemExit("Invalid release tag")
           toc = pathlib.Path(os.environ["ADDON"] + ".toc")
           toc.write_bytes(toc.read_bytes().replace(b"@project-version@", tag.removeprefix("v").encode()))
           PY
       - name: Generate and validate patch notes
-        uses: simonjacknine/addongazette@f592def4ff6ef4ae81dc661616c2d2fd21907d62
+        uses: simonjacknine/addongazette@40eed7fc236c94f3c5ecc4fce3d89b6f87f14db8
         with:
           mode: generate
           source: changelog
@@ -45,7 +45,7 @@ jobs:
         working-directory: '${{ runner.temp }}/gazette-build/'
         run: zip -qr "$ADDON.zip" "$ADDON"
       - name: Verify the provider and TOC in the ZIP
-        uses: simonjacknine/addongazette@f592def4ff6ef4ae81dc661616c2d2fd21907d62
+        uses: simonjacknine/addongazette@40eed7fc236c94f3c5ecc4fce3d89b6f87f14db8
         with:
           mode: verify-zip
           toc: '${{ runner.temp }}/gazette-build/MyAddon/MyAddon.toc'

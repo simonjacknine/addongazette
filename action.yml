@@ -1,8 +1,8 @@
 name: Addon Gazette providers
-description: Validate, preview or generate a WoW Gazette provider with the Lua 5.1 API v1 receiver
+description: Validate, preview, migrate or generate a WoW Gazette provider with the Lua 5.1 API v1 receiver
 inputs:
   mode:
-    description: validate, generate, preview or verify-zip
+    description: validate, generate, preview, migrate or verify-zip
     required: false
     default: validate
   provider:
@@ -72,6 +72,17 @@ inputs:
   locale-aliases:
     description: Client locale to content language, one mapping such as esMX=esES per line
     required: false
+  confirm-migration:
+    description: Allow migrate to execute a detected trusted provider and export its data
+    required: false
+    default: 'false'
+  migration-dir:
+    description: New output folder for a migration, must not already exist
+    required: false
+    default: gazette-migration
+  migration-locales:
+    description: Additional client locales to probe during migration, one per line
+    required: false
   history-limit:
     description: auto, all or a number from 1 to 256
     required: false
@@ -84,6 +95,9 @@ inputs:
     description: Final game ZIP for verify-zip
     required: false
 outputs:
+  migration-dir:
+    description: Reviewable project files produced by migrate
+    value: ${{ steps.gazette.outputs.migration-dir }}
   provider-path:
     description: Path of the generated Lua file
     value: ${{ steps.gazette.outputs.provider-path }}
@@ -124,6 +138,9 @@ runs:
         GAZETTE_INIT: ${{ inputs.init-state }}
         GAZETTE_TRANSLATIONS: ${{ inputs.translations }}
         GAZETTE_ALIASES: ${{ inputs.locale-aliases }}
+        GAZETTE_CONFIRM_MIGRATION: ${{ inputs.confirm-migration }}
+        GAZETTE_MIGRATION_DIR: ${{ inputs.migration-dir }}
+        GAZETTE_MIGRATION_LOCALES: ${{ inputs.migration-locales }}
         GAZETTE_HISTORY_LIMIT: ${{ inputs.history-limit }}
         GAZETTE_ALLOW_TRIM: ${{ inputs.allow-trim }}
         GAZETTE_ARCHIVE: ${{ inputs.archive }}

@@ -461,6 +461,109 @@ class Generation(unittest.TestCase):
         )
         self.assertFalse((self.root / "state.json").exists())
 
+    def test_auto_migration_requires_consent_and_an_unambiguous_input(self):
+        project = self.root / "Atlas"
+        project.mkdir()
+        source = project / "GazetteProvider.lua"
+        source.write_text('error("do not run")')
+        self.cli("migrate", error="--confirm-migration")
+        self.assertFalse((self.root / "gazette-migration").exists())
+        self.output.write_text("-- more than one candidate")
+        self.cli("migrate", "--confirm-migration", error="Expected one")
+        self.cli(
+            "migrate",
+            "--provider",
+            source,
+            "--name",
+            "Atlas",
+            "--confirm-migration",
+            error="do not run",
+        )
+        self.assertFalse((self.root / "gazette-migration").exists())
+
+    def test_migrate_detects_translations_and_regions_and_rebuilds(self):
+        folder = self.root / "Atlas"
+        folder.mkdir()
+        toc = folder / "Atlas.toc"
+        toc.write_text("## Version: 1.0.0\nGazetteProvider.lua\n")
+        example = (ROOT / "examples/Localized/GazetteProvider.lua").read_text()
+        source = folder / "GazetteProvider.lua"
+        source.write_text(
+            example.replace("deDE", "esES").replace(
+                "local locale = GetLocale()",
+                'local locale = GetLocale()\nif locale == "esMX" then locale = "esES" end',
+            )
+        )
+        original = source.read_bytes()
+        summary = self.root / "summary.txt"
+        self.cli("migrate", "--confirm-migration", "--github-output", summary)
+        self.assertIn("release-id=1", summary.read_text())
+        self.assertEqual(source.read_bytes(), original)
+        project = self.root / "gazette-migration"
+        self.cli("migrate", "--toc", toc, "--confirm-migration", error="already exists")
+        workflow = (project / ".github/workflows/provider-generate.yml").read_text()
+        self.assertIn("esMX=esES", workflow)
+        self.assertIn("esES=CHANGELOG.esES.md", workflow)
+        self.assertIn("state: '.gazette/Atlas.json'", workflow)
+        self.assertNotIn("init-state", workflow)
+        base = project / "CHANGELOG.md"
+        es = project / "CHANGELOG.esES.md"
+        ledger = project / ".gazette/Atlas.json"
+        provider = project / "Atlas/GazetteProvider.lua"
+        args = [
+            "--name",
+            "Atlas",
+            "--output",
+            provider,
+            "--state",
+            ledger,
+            "--id-strategy",
+            "sequence",
+            "--changelog",
+            base,
+            "--translation",
+            f"esES={es}",
+            "--locale-alias",
+            "esMX=esES",
+        ]
+        before = (ledger.read_bytes(), provider.read_bytes())
+        self.assertNotIn("WARNING", self.cli("generate", *args).stderr)
+        self.assertEqual(before, (ledger.read_bytes(), provider.read_bytes()))
+        self.cli("validate", provider, "--locale", "esMX", "--previous", source, "--name", "Atlas")
+        for path in [base, es]:
+            path.write_text(
+                "## 1.1.0\nheadline: Next release\n### Added\n- New notes\n"
+                + path.read_text().removeprefix("# Changelog")
+            )
+        self.cli("generate", *args)
+        self.assertEqual([e["id"] for e in json.loads(ledger.read_text())["entries"]], [1, 2])
+
+    def test_migration_of_older_formats_keeps_every_record(self):
+        for name in ("Basic", "Structured", "Markdown", "ExistingChangelog"):
+            with self.subTest(name=name):
+                folder = ROOT / "examples" / name
+                dest = self.root / name
+                self.cli(
+                    "migrate",
+                    "--toc",
+                    folder / f"{name}.toc",
+                    "--confirm-migration",
+                    "--migration-dir",
+                    dest,
+                )
+                self.cli(
+                    "validate",
+                    dest / name / "GazetteProvider.lua",
+                    "--name",
+                    name,
+                    "--previous",
+                    folder / "GazetteProvider.lua",
+                )
+                if name == "Structured":
+                    self.assertIn("headline: Quest filters", (dest / "CHANGELOG.md").read_text())
+                if name == "Markdown":
+                    self.assertNotIn("- - ", (dest / "CHANGELOG.md").read_text())
+
     def test_history_byte_budget_and_translations(self):
         small = "## 1.0.1\n- small\n## 1.0.0\n- tiny"
         big = "".join(f"## 1.0.{i}\n" + ("- " + "ö" * 1024 + "\n") * 129 for i in [1, 0])

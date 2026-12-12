@@ -20,7 +20,7 @@ const GazetteChangelog = (() => {
     }
 
     function inline(text) {
-        return text.replace(/!?\[([^\]]+)\](?:\([^)]*\)|\[[^\]]*\])/g,"$1")
+        return text.replace(/!?\[([^\[\]]+)\](?:\([^)]*\)|\[[^\]]*\])/g,"$1")
             .replace(/\*\*([^*]+)\*\*/g,"$1").replace(/`([^`]+)`/g,"$1")
             .replace(/\s+/gu," ").trim();
     }
@@ -28,7 +28,7 @@ const GazetteChangelog = (() => {
     // A standalone release body (GitHub or annotated tag) already has a version.
     function parse(source, {file="CHANGELOG.md", bodyVersion="", numeric=true}={}) {
         const releases = [], seen = new Set();
-        let row, section, pending, fence, comment=false;
+        let row, section, pending, fence, comment=false, skipContributors=false;
         function fail(line, reason) { throw Error(file+":"+line+" · "+reason); }
         function flush() {
             if (!pending) return;
@@ -57,7 +57,7 @@ const GazetteChangelog = (() => {
             const match=title.match(/^(?:\[([^\]]+)\](?:\([^)]+\))?|([^\s\[\]]+))(?:\s+[-–—]\s+(\S+))?$/);
             if (!match) fail(line,"expected ## [version] - YYYY-MM-DD or ## version");
             const raw=match[1] || match[2];
-            if (/^(unreleased|unveröffentlicht)$/i.test(raw)) return;
+            if (/^(unreleased|unveröffentlicht|draft|entwurf)$/i.test(raw)) return;
             const version=canonical(raw);
             if (!version || size(version)>80 || /[\s\x00-\x1f\x7f]/.test(version))
                 fail(line,"invalid release version");
@@ -101,13 +101,18 @@ const GazetteChangelog = (() => {
                 if (!row) continue;
                 flush();
                 const kind=categories.get(title.toLowerCase());
-                if (bodyVersion && /^(what['’]s changed|release notes|changes|changelog|new contributors)$/i.test(title))
+                skipContributors=bodyVersion && /^new contributors$/i.test(title);
+                if (skipContributors || (bodyVersion && /^(what['’]s changed|release notes|changes|changelog)$/i.test(title)))
                     continue;
                 if (!kind) fail(line,"unknown change category "+title);
+                if (bodyVersion && row.lines?.length===1 && !section && !row.headline && size(row.lines[0])<=240) {
+                    row.headline=row.lines[0];
+                    delete row.lines;
+                }
                 section={kind,prefix:kind==="important" && !/^(important|wichtig)$/i.test(title) ? title : ""};
                 continue;
             }
-            if (!row || (bodyVersion && /^\*{0,2}full changelog\*{0,2}:/i.test(text))) continue;
+            if (!row || skipContributors || (bodyVersion && /^\*{0,2}full changelog\*{0,2}:/i.test(text))) continue;
             const bullet=text.match(/^(?:[-*+]|\d+\.)\s+(.+)$/);
             if (bullet) { flush(); text=bullet[1]; }
             if (!pending) pending={line,parts:[]};
@@ -135,6 +140,8 @@ if (typeof module!=="undefined") {
             const requests=JSON.parse(require("node:fs").readFileSync(0,"utf8"));
             const result=requests.map(({source,...opts})=>{
                 const rows=GazetteChangelog.parse(source,opts);
+                if (opts.target && !rows.some(row=>row.version===opts.target))
+                    throw Error(opts.file+":1 · Release "+opts.target+" not found");
                 return opts.numeric ? GazetteChangelog.select(rows,opts.target) : rows;
             });
             process.stdout.write(JSON.stringify(result));

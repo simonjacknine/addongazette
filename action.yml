@@ -21,6 +21,19 @@ inputs:
   addon-name:
     description: Technical folder name, overriding the TOC stem
     required: false
+  source:
+    description: changelog, notes, github, tag or commits
+    required: false
+    default: changelog
+  release-file:
+    description: GitHub release or event JSON. Omit to use gh api.
+    required: false
+  repository:
+    description: Owner/repo for gh api, defaults to GITHUB_REPOSITORY
+    required: false
+  from-tag:
+    description: Exclusive start tag for the commits source
+    required: false
   changelog:
     description: Markdown input
     required: false
@@ -87,6 +100,10 @@ runs:
         GAZETTE_PREVIOUS: ${{ inputs.previous }}
         GAZETTE_NAME: ${{ inputs.addon-name }}
         GAZETTE_CHANGELOG: ${{ inputs.changelog }}
+        GAZETTE_SOURCE: ${{ inputs.source }}
+        GAZETTE_RELEASE: ${{ inputs.release-file }}
+        GAZETTE_REPO: ${{ inputs.repository }}
+        GAZETTE_FROM: ${{ inputs.from-tag }}
         GAZETTE_TAG: ${{ inputs.tag }}
         GAZETTE_CONTENT_LOCALE: ${{ inputs.content-locale }}
         GAZETTE_ID_STRATEGY: ${{ inputs.id-strategy }}

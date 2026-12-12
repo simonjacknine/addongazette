@@ -11,6 +11,7 @@ import tempfile
 import zipfile
 from pathlib import Path
 
+import sources
 from build import ROOT, adapter
 from history import Store, key, merge, retain, seed, write_atomic
 
@@ -22,6 +23,7 @@ LOCALE = re.compile("[a-z]{2}[A-Z]{2}")
 def arguments(commands):
     for mode in ("generate", "preview"):
         parser = commands.add_parser(mode, help=f"{mode} an API v1 provider from release notes")
+        sources.arguments(parser)
         parser.add_argument("--changelog", type=Path, default=Path("CHANGELOG.md"))
         parser.add_argument("--tag", help="target tag, defaults to TOC version or newest entry")
         parser.add_argument("--toc", type=Path, help="packaged TOC with its final version")
@@ -218,15 +220,7 @@ def generate(args, read_source, check_toc):
         seed(
             state, {lang: validate_file(args.previous, name, lang, snapshot=True) for lang in files}
         )
-    requests = [
-        dict(
-            file=str(path),
-            source=read_source(path),
-            numeric=args.id_strategy == "numeric",
-            target=target,
-        )
-        for path in files.values()
-    ]
+    requests = list(sources.requests(args, files, args.tag or toc_version, read_source))
     languages = dict(zip(files, parse(requests), strict=True))
     selected = merge(state, languages, target, toc_version)
     rows = retain(selected, args.history_limit)

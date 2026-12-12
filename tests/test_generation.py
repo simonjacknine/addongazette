@@ -307,3 +307,104 @@ class Generation(unittest.TestCase):
                 if content is not None:
                     package.writestr("Atlas/GazetteProvider.lua", content)
             self.cli("verify-zip", archive, "--toc", self.toc, error=error)
+
+    def test_github_event_and_release_bodies(self):
+        import json
+
+        event = self.root / "event.json"
+        release = {
+            "tag_name": "v1.10.0",
+            "draft": False,
+            "body": "## What's Changed\n* **Hello**\n## New Contributors\n* @someone\n**Full Changelog**: url",
+        }
+        event.write_text(json.dumps({"release": release}))
+        args = ["--source", "github", "--release-file", event, "--tag", "v1.10.0"]
+        self.cli("generate", *args, "--toc", self.toc)
+        self.assertEqual(self.provider().getReleases(None)[1].lines[1], "Hello")
+        self.assertNotIn("@someone", self.output.read_text())
+        self.cli("preview", *args, "--tag", "v1.9.9", error="tag")
+        event.write_text(json.dumps(dict(release, draft=True)))
+        self.cli("preview", *args, error="draft")
+        self.log.write_text("### Added\n- Happy")
+        result = self.cli("preview", "--source", "notes", "--toc", self.toc)
+        self.assertIn("Happy", result.stdout)
+        self.cli("preview", "--source", "notes", error="tag")
+
+    def test_annotated_tags_and_explicit_conventional_ranges(self):
+        def git(*args):
+            return subprocess.check_output(
+                [
+                    "git",
+                    "-c",
+                    "user.name=Tests",
+                    "-c",
+                    "user.email=test@example.org",
+                    "-c",
+                    "commit.gpgSign=false",
+                    *args,
+                ],
+                cwd=self.root,
+            )
+
+        def commit(title, *extra):
+            git("commit", "-q", "--allow-empty", "-m", title, *extra)
+
+        git("init", "-q")
+        commit("feat: wrong range")
+        git("tag", "v1.0.0")
+        commit("feat(map): New pins", "-m", "private body")
+        commit("chore: internal")
+        commit("miscellaneous message")
+        commit("fix: Labels")
+        commit("refactor!: Old settings removed")
+        commit("feat: Reset settings", "-m", "BREAKING CHANGE: private footer")
+        git("tag", "v1.1.0")
+        self.cli("preview", "--source", "tag", "--tag", "v1.1.0", error="annotated")
+        git("tag", "-a", "v1.2.0", "--cleanup=whitespace", "-m", "### Fixed\n- Public summary")
+        tagged = self.cli("preview", "--source", "tag", "--tag", "v1.2.0").stdout
+        self.assertIn("Public summary", tagged)
+        self.assertIn('"fixed"', tagged)
+        self.assertNotIn("Reset settings", tagged)
+        args = ["--source", "commits", "--tag", "v1.1.0"]
+        self.cli("preview", *args, error="from-tag")
+        self.cli("generate", *args, "--from-tag", "v1.0.0")
+        changes = self.provider().getReleases(None)[1].changes
+        self.assertEqual(len(changes), 4)
+        self.assertEqual(
+            [changes[i].type for i in range(1, 5)], ["new", "fixed", "important", "important"]
+        )
+        self.assertEqual(changes[1].text, "New pins")
+        for hidden in ["private", "internal", "wrong range", "miscellaneous"]:
+            self.assertNotIn(hidden, self.output.read_text())
+        self.cli("preview", *args, "--from-tag", "v1.1.0", error="range")
+        self.cli("preview", *args, "--from-tag", "v1.1.0~1", error="tag")
+
+    def test_refuse_locale_mismatch_on_migration(self):
+        self.log.write_text("## 2.0.0\n- Neu")
+        self.cli(
+            "generate",
+            "--id-strategy",
+            "sequence",
+            "--state",
+            "state.json",
+            "--init-state",
+            "--previous",
+            ROOT / "examples/Structured/GazetteProvider.lua",
+            "--content-locale",
+            "deDE",
+            error="locale",
+        )
+        self.assertFalse((self.root / "state.json").exists())
+
+    def test_history_byte_budget_and_translations(self):
+        small = "## 1.0.1\n- small\n## 1.0.0\n- tiny"
+        big = "".join(f"## 1.0.{i}\n" + ("- " + "ö" * 1024 + "\n") * 129 for i in [1, 0])
+        self.log.write_text(small)
+        (self.root / "de.md").write_text(big)
+        args = ["--translation", "deDE=de.md"]
+        self.cli("generate", *args, "--history-limit", "all", error="512 KiB")
+        self.cli("generate", *args)
+        for lang in ["enUS", "deDE"]:
+            self.assertEqual(len(self.provider(lang).getReleases(None)), 1)
+        self.log.write_text("## 1.0.1\n" + "- a\n" * 193)
+        self.cli("preview", error="192")

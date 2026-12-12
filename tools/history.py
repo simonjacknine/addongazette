@@ -190,6 +190,10 @@ def seed(state, snapshots):
     # A previous standalone provider can have format and ID choices not
     # expressible by Markdown. Freeze its selected representation verbatim.
     for lang, old in snapshots.items():
+        if old["profile"].get("locale", lang) != lang:
+            raise ValueError(
+                f"Previous provider locale differs from {lang}. Check the language inputs."
+            )
         state["profiles"][lang] = old["profile"]
         if not state["entries"]:
             state["entries"] = [

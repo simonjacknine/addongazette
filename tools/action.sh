@@ -12,6 +12,10 @@ case "$GAZETTE_MODE" in
     args+=("--locale=$GAZETTE_LOCALE" -- "${GAZETTE_PROVIDER:-GazetteProvider.lua}")
     ;;
   generate|preview)
+    args+=("--source=$GAZETTE_SOURCE")
+    if [[ -n "$GAZETTE_RELEASE" ]]; then args+=("--release-file=$GAZETTE_RELEASE"); fi
+    if [[ -n "$GAZETTE_REPO" ]]; then args+=("--repository=$GAZETTE_REPO"); fi
+    if [[ -n "$GAZETTE_FROM" ]]; then args+=("--from-tag=$GAZETTE_FROM"); fi
     if [[ -z "$GAZETTE_TAG" && "${GITHUB_REF_TYPE:-}" == tag ]]; then GAZETTE_TAG="$GITHUB_REF_NAME"; fi
     if [[ -n "$GAZETTE_TAG" ]]; then args+=("--tag=$GAZETTE_TAG"); fi
     if [[ -n "$GAZETTE_PROVIDER" ]]; then args+=("--output=$GAZETTE_PROVIDER"); fi

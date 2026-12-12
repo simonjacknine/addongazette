@@ -36,6 +36,10 @@ function NS.CheckProvider(name)
     if status.currentVersion then
         output(L("Reported %s  ·  Archived %s", status.currentVersion, status.archivedVersion or "-"))
     end
+    if status.currentLocale or status.archivedLocale then
+        output(L("Profile language %s  ·  Archived language %s", status.currentLocale or "-", status.archivedLocale or "-"))
+    end
+    if status.refreshedCount > 0 then output(L("Translations refreshed: %d", status.refreshedCount)) end
     if status.lastAction then output(status.lastAction .. "  ·  " .. L("%d imported", status.importedCount)) end
     if status.warning then output(status.warning .. "  ·  " .. L("Assign a new ID to publish changed notes.")) end
     if status.lastError then output(status.lastError) end

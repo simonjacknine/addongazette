@@ -10,6 +10,7 @@ even during the demo. It never imports, subscribes or marks anything read.
 | `unknown` or only a TOC marker | The marker advertises the addon. Make sure the provider file exists in your ZIP, is listed in the TOC and has loaded. Check the name and any startup queue failures. |
 | `archived` | Saved notes are available. Load the providing addon in this session to activate news. |
 | `ready` but old text | Compare the reported ID and version with the archive. A new string alone keeps the existing record. Publish a higher ID. |
+| Wrong language | Compare the profile language with the archived language. Select translations before registration and enable [translation refresh](API.md#localized-releases) if needed. |
 | Ready but no news | Check the subscription star, unread state, installed ID and latest-only filter. Search includes retained history. |
 | `invalid_profile` | Check the indicated field. Category keys are lowercase. Logos accept a file ID or a relative BLP/TGA path. |
 | `invalid_batch` | Follow the one-based path into the response. `releases[2].changes[1].type` points to the first change of the second returned release. Use `fixed` instead of `fix`. |

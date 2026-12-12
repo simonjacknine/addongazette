@@ -7,6 +7,11 @@
 5. Check optional capabilities before using them. Old receivers may not have a `features` table. Keep the queue path if Gazette has yet to initialize.
 6. Verify fresh install, upgrade, reload and downgrade with test data. Review [diagnostics](API.md#diagnostics) and compare the old and new archives before shipping.
 
+For translated notes, keep existing language selection or opt in to
+[translation refresh](API.md#localized-releases). Set `profile.locale` to
+the selected language and `profile.refreshLocale = true`. Supply a release
+`locale` for exceptions. This works with existing account data.
+
 If your data includes future releases, use an explicit installed ID as in
 [ExistingChangelog](../examples/ExistingChangelog/GazetteProvider.lua).
 The Basic adapter treats the highest ID in its input as installed.

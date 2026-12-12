@@ -5,7 +5,7 @@ local translations = {
 }
 local locale = GetLocale()
 if not translations[locale] then locale = "enUS" end
-local profile = {category="quests", locale=locale}
+local profile = {category="quests", locale=locale, refreshLocale=true}
 local releases = {
     { id=1, version="1.0.0", lines={translations[locale]} },
 }

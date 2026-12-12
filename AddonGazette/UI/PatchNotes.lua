@@ -210,7 +210,11 @@ end
 
 function UI.release(release, collapsed, query)
     UI.text(UI.releaseTitle(release, query), "version")
-    if release.date then UI.text(safe(release.date), "date") end
+    local metadata = release.date and safe(release.date)
+    if release.locale then
+        metadata = metadata and metadata .. "  ·  " .. release.locale or release.locale
+    end
+    if metadata then UI.text(metadata, "date") end
     if collapsed then return end
     for i, line in ipairs(release.lines) do
         local style = release.blocks and release.blocks[i]

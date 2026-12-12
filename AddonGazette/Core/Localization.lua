@@ -121,6 +121,8 @@ local de = {
     ["Use a locale like deDE or enUS."]="Verwende einen Sprachcode wie deDE oder enUS.",
 
     ["Reported %s  ·  Archived %s"]="Gemeldet %s  ·  Archiviert %s",
+    ["Profile language %s  ·  Archived language %s"]="Profilsprache %s  ·  Archivsprache %s",
+    ["Translations refreshed: %d"]="Aktualisierte Übersetzungen: %d",
     ["%d imported"]="%d importiert",
     ["Assign a new ID to publish changed notes."]="Vergib für geänderte Meldungen eine neue ID.",
     ["Registration queue exceeded 256 entries."]="Mehr als 256 Einträge in der Warteschlange.",

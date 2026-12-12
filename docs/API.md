@@ -6,10 +6,11 @@ on WoW Forever and gives players a searchable archive and an opt-in news feed.
 **Upgrading an existing provider?** Keep `schemaVersion = 1` and your current
 ID sequence. Existing `lines`, `markdown` and `blocks` providers keep working.
 Version 1.0.0 adds [structured changes](#structured-changes), author and
-language [metadata](#addon-profile), and [registration diagnostics](#diagnostics).
+language [metadata](#addon-profile), [translation refresh](#localized-releases)
+and [registration diagnostics](#diagnostics).
 These are opt-in. The addon release number and the API version are independent.
 
-[Quickstart](#quickstart) · [Registration](#registration) · [Archive](#release-ids-and-archive-behavior) · [Formats](#content-formats) · [Limits](#batch-limits) · [Profile](#addon-profile) · [Diagnostics](#diagnostics) · [Errors](#errors) · [Testing](#testing)
+[Quickstart](#quickstart) · [Registration](#registration) · [Archive](#release-ids-and-archive-behavior) · [Formats](#content-formats) · [Limits](#batch-limits) · [Profile](#addon-profile) · [Languages](#localized-releases) · [Diagnostics](#diagnostics) · [Errors](#errors) · [Testing](#testing)
 
 ## Quickstart
 
@@ -80,6 +81,8 @@ check on `features` when checking support in an older receiver.
 | `features.addonProfiles` | 0.1.4 | Catalog profile and logo |
 | `features.structuredChanges` | 1.0.0 | Typed, searchable change entries with localized labels |
 | `features.providerMetadata` | 1.0.0 | Optional `profile.author` and `profile.locale` |
+| `features.releaseLocale` | 1.0.0 | Language metadata on individual releases |
+| `features.localeRefresh` | 1.0.0 | Optional translation refresh with stable IDs |
 | `features.diagnostics` | 1.0.0 | `AddonGazette.GetStatus(addonName)` |
 | `features.importSummary` | 1.0.0 | Version, import action, counts and warnings |
 | `features.queueStatus` | 1.0.0 | `AddonGazette.GetQueueStatus()` |
@@ -128,7 +131,8 @@ than `afterReleaseId` and at most `currentReleaseId`. The example returns
 IDs 1 and 2 for `nil`, and ID 2 for anchor 1. Record order is flexible.
 
 Gazette requests a batch on first import, on an upgrade past the highest
-archived ID, or to recover a missing installed release on downgrade.
+archived ID, to recover a missing installed release on downgrade, or for
+an [opt-in language change](#localized-releases).
 Every requested batch must include the record whose
 `id` equals `currentReleaseId` exactly once, with a `version` string identical
 to `currentVersion`, including case and any suffix. A missing record, a
@@ -140,6 +144,7 @@ removed or skipped, Gazette requests the normal full batch and validates
 it against the installed version. It saves only the missing installed entry,
 marks it as read and preserves all retained notes and their read states.
 Other removed versions stay removed. This uses the existing API v1 signature.
+The table below describes the default behavior with no translation refresh.
 
 | Player state | Gazette behavior |
 | --- | --- |
@@ -193,6 +198,7 @@ A release is a plain Lua table with these fields.
 | `id` | Required. Positive integer up to 2,147,483,647. |
 | `version` | Required. Display string up to 80 bytes. |
 | `headline` | Optional. Short title up to 240 bytes. |
+| `locale` | Optional language of this release, such as `deDE`. Overrides the default from the supplied profile. Use the actual language of a fallback translation. |
 | `date` | Optional. Display string up to 48 bytes. ISO dates such as `2026-11-29` work well. |
 | `changes`, `blocks`, `markdown`, `lines` | Include at least one. Precedence in 1.0.0 is `changes` → `blocks` → `markdown` → `lines`. |
 
@@ -341,7 +347,8 @@ profile = {
 | `category` | Optional. Use `"quests"`, `"combat"`, `"interface"`, `"utility"`, or `"other"`. Omission uses Other. |
 | `description` | Optional tooltip text up to 240 bytes. Use one line of plain text. |
 | `author` | Optional plain-text byline, up to 96 bytes. |
-| `locale` | Optional language of the supplied content, two lowercase and two uppercase letters such as `enUS` or `deDE`. This field is descriptive. Select translated texts before registration. |
+| `locale` | Optional language of the supplied content, two lowercase and two uppercase letters such as `enUS` or `deDE`. Select translated texts before registration. |
+| `refreshLocale` | Optional boolean. Set to `true` with `locale` to refresh translations when that language changes. Defaults to off. |
 | `logo` | Optional positive WoW FileDataID or relative `.tga`/`.blp` asset path up to 160 bytes. Bundle the asset in your addon and use forward slashes without a leading slash, as in `Media/GazetteLogo.tga`. |
 
 Gazette displays logos at 48 × 48 UI units in the catalog and the news feed.
@@ -349,7 +356,7 @@ A square 64 × 64 source image is suitable. A missing or unloadable logo falls
 back to the Gazette book. The catalog's **All** and **Subscribed** tabs are
 player filters. Assign an actual category key to your provider.
 
-Gazette saves the supplied profile on successful registration. After that,
+Gazette saves the supplied profile on successful registration. By default,
 a valid registration for the same addon name and release ID in the same
 session returns `true` without fetching notes again. You can use it to
 update the title and description for a new locale. Archived patch notes
@@ -359,6 +366,33 @@ A valid registration for the same addon name with a different release ID
 in that session returns `already_registered`. Reload the UI to register the
 newly installed ID. Supplying a profile replaces its fields as a whole.
 Omit `profile` to retain the stored profile.
+
+## Localized releases
+
+The [localized example](../examples/Localized/GazetteProvider.lua) selects
+a language once, falls back to English and sets
+`profile = {locale=locale, refreshLocale=true}`. Keep the same IDs and
+version strings across translations. Your addon supplies every translation.
+Gazette records the effective language alongside each new release and shows
+it with the date. Optional per-release `locale` overrides the profile language
+when a translation is missing. Older archives may have no language recorded.
+
+- With the default settings a profile change updates the catalog. Retained
+  notes keep their original language until removed.
+- With `refreshLocale=true`, changing the supplied language requests
+  `getReleases(nil)` even for an installed ID already in the archive. This
+  also works when registering the same ID again in one session. An unknown
+  archived language can trigger an initial refresh. Explicit fallback
+  languages are remembered so they do not cause repeated fetches.
+- A complete valid response updates retained IDs included in the batch.
+  Their versions must match exactly. Omitted notes stay in their previous
+  language. Previously removed records stay absent except for the normal
+  recovery of a missing installed ID. Import dates, unread flags, Undo and
+  the highest ID survive. A simultaneous upgrade adds only IDs above the
+  previous highest as unread. The full response must fit the normal limits.
+- A failed refresh leaves the previous profile and records untouched.
+  Successful translation changes in the same session do not repeat alerts.
+  Older API v1 receivers ignore these optional fields.
 
 ## Diagnostics
 
@@ -387,7 +421,9 @@ end
 | `highest` | Highest archived ID, when present. May exceed `current` on a downgrade. |
 | `error` | Registration error code when the provider is in the error state |
 | `currentVersion`, `archivedVersion` | Reported version and stored version at the installed ID, when known |
-| `lastAction`, `importedCount` | Last import decision (`imported`, `recovered`, `cached`, `error`) and number of records written. A profile-only update keeps the preceding import decision. |
+| `lastAction`, `importedCount` | Last import decision (`imported`, `recovered`, `refreshed`, `cached`, `error`) and number of newly imported or recovered records. A profile-only update keeps the preceding import decision. |
+| `currentLocale`, `archivedLocale` | Profile language supplied this session and actual archived language of the installed release, when known |
+| `refreshedCount` | Count of retained records refreshed, separate from `importedCount` even during an upgrade |
 | `warning` | `id_version_mismatch` when the version label changed on an archived ID |
 | `lastError`, `lastIssue` | Most recent registration failure, including a rejected replacement of a ready provider. Cleared on success. |
 | `issue` | Optional detached table with `code`, `path` and, where available, `releaseId`, `allowed`, `limit`, `actual` (bytes or first out-of-range index). For example `unknown_change_type` at `releases[2].changes[1].type`. |
@@ -441,6 +477,9 @@ registration so the callback can return records directly.
   to check Daily News. Mark it read and reload to confirm the read state.
 - Test an upgrade with a higher installed ID. The callback should receive the
   previous highest ID. Reload again with no ID change to confirm it is skipped.
+- For localized providers, change the requested language and check the
+  archived language, search results and unread state. Reload once more to
+  verify the cache, including when a translation falls back to English.
 - On a disposable archive, downgrade to a missing ID and verify
   `GetStatus(addonName).highest` stays unchanged. Check that the installed
   version appears as read and the next upgrade uses the original anchor.

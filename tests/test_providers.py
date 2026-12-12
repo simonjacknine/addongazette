@@ -54,6 +54,22 @@ class ProviderExamples(unittest.TestCase):
         self.assertEqual(status.state, "error")
         self.assertEqual(status.issue.code, "expected_dense_array")
 
+    def test_localized_project_refreshes_in_place_and_falls_back_to_english(self):
+        lua=self.runtime()
+        lua.execute("""
+            local load=assert(loadstring(...))
+            start(db)
+            load("Example", {})
+            assert(NS.GetRelease("Example",1).locale=="deDE")
+            NS.SetUnread("Example",1,false)
+            function GetLocale() return "frFR" end
+            start(db)
+            load("Example", {})
+            local note=NS.GetRelease("Example",1)
+            assert(note.locale=="enUS" and note.lines[1]:find("quest list"))
+            assert(not NS.IsUnread("Example",1))
+        """,(EXAMPLES/"Localized/GazetteProvider.lua").read_text())
+
     def test_structured_text_is_derived_from_changes(self):
         lua=self.runtime()
         lua.execute("""

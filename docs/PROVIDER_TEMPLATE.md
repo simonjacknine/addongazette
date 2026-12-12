@@ -23,12 +23,21 @@ Invalid primary data still fails validation.
 
 ## Advanced
 
-- [Localized](../examples/Localized/GazetteProvider.lua) selects the player's language with an English fallback. Use the same ID for all translations.
+- [Localized](../examples/Localized/GazetteProvider.lua) selects the player's language with an English fallback. Use the same ID and version for all translations. It opts into [translation refresh](API.md#localized-releases).
 - [Existing changelog](../examples/ExistingChangelog/GazetteProvider.lua) maps a private Lua table to releases. Load the data file first. Set the installed ID explicitly to exclude newer drafts.
 - For custom fetch logic, use the [API contract](API.md#the-fetch-callback).
   Keep the registration and queue handling from the starter. Direct registration
   returns a result immediately. For queued registrations, check the status
   after Gazette loads.
+
+### Load-on-demand addons
+
+List the provider in your own load-on-demand TOC after the data it reads.
+You can include `## X-AddonGazette: 1` for early discovery. Before loading,
+the card can show only the marker or archived data. Trigger the addon's
+normal loading event and run `/gazette check MyAddon` again. The provider
+registers immediately if Gazette is ready. Otherwise its queue entry is
+picked up on Gazette startup. No forced load or hard dependency is needed.
 
 ## Before publishing
 

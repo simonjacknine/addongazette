@@ -76,7 +76,8 @@ end
 local function compareUpdate(provider, full, anchor)
     local stage = "update after " .. anchor
     local batch = provider.getReleases(anchor)
-    local releases, detail, issue = P.copyBatch(addon, batch, anchor, full.highest, provider.currentVersion)
+    local releases, detail, issue = P.copyBatch(addon, batch, anchor, full.highest, provider.currentVersion,
+        provider.profile and provider.profile.locale)
     if not releases then report(stage, detail, issue) end
     for id, record in pairs(full.releases) do
         if id > anchor and not equal(record, releases[id]) then

@@ -113,7 +113,11 @@ local function arrayProblem(detail, path, releaseId, limit, excess)
     return problem(detail, "expected_dense_array", path, releaseId)
 end
 
-local function copyBatch(name, result, after, current, version)
+local function validLocale(locale)
+    return text(locale, 4) and locale:match("^%l%l%u%u$") ~= nil
+end
+
+local function copyBatch(name, result, after, current, version, locale, retained)
     local count, excess = countArray(result, MAX_RELEASES)
     if not count or count == 0 then return arrayProblem("batch", "releases", nil, MAX_RELEASES, excess) end
     local releases, bytes, installedIndex = {}, 0
@@ -133,8 +137,17 @@ local function copyBatch(name, result, after, current, version)
                     type(value) == "string" and #value or nil)
             end
         end
+        if source.locale ~= nil and not validLocale(source.locale) then
+            return problem(detail, "invalid_locale", path .. ".locale", key)
+        end
+        if retained and retained[key] and retained[key].version ~= source.version then
+            return problem("currentVersion", "version_mismatch", path .. ".version", key)
+        end
         local release = {
             id = key, version = source.version, date = source.date,
+            locale = source.locale or locale,
+            -- An explicit fallback can differ from the requested translation.
+            requestedLocale = source.locale and source.locale ~= locale and locale or nil,
             headline = source.headline, lines = {},
         }
         local format = source.changes ~= nil and "changes" or source.blocks ~= nil and "blocks"
@@ -192,7 +205,10 @@ local function copyProfile(profile)
             return nil, {code="invalid_text", path="profile." .. field, limit=limit}
         end
     end
-    if profile.locale ~= nil and (not text(profile.locale, 4) or not profile.locale:match("^%l%l%u%u$")) then
+    if profile.refreshLocale ~= nil and type(profile.refreshLocale) ~= "boolean" then
+        return nil, {code="expected_boolean",path="profile.refreshLocale"}
+    end
+    if (profile.locale ~= nil or profile.refreshLocale) and not validLocale(profile.locale) then
         return nil, {code="invalid_locale",path="profile.locale"}
     end
     if profile.category ~= nil and (type(profile.category) ~= "string" or not categories[profile.category]) then
@@ -210,7 +226,7 @@ local function copyProfile(profile)
     end
     return {
         title = profile.title, description = profile.description, category = profile.category, logo = logo,
-        author = profile.author, locale = profile.locale,
+        author = profile.author, locale = profile.locale, refreshLocale = profile.refreshLocale,
     }
 end
 
@@ -245,6 +261,8 @@ local function validRelease(name, key, release)
     if not id(key) or not plain(release) or release.id ~= key or not text(release.version, 80)
         or (release.headline ~= nil and not text(release.headline, 240))
         or (release.date ~= nil and not text(release.date, 48)) then return false end
+    if not validLocale(release.locale) then release.locale = nil end
+    if not release.locale or not validLocale(release.requestedLocale) then release.requestedLocale = nil end
     if not text(release.importedOn, 10) then release.importedOn = nil end
     local count = countArray(release.lines, MAX_LINES)
     if not count or count == 0 then return false end

@@ -590,6 +590,143 @@ class GazetteTests(unittest.TestCase):
             assert(AddonGazette.GetStatus("Beyond").state=="unknown")
         """)
 
+    def test_release_locale_and_legacy_profile_only_registration(self):
+        self.lua.execute("""
+            local db={}
+            start(db)
+            assert(AddonGazette.features.releaseLocale and AddonGazette.features.localeRefresh)
+            local p=source(2,function()
+                return {{id=1,version="1",locale="frFR",lines={"Une"}},
+                        {id=2,version="2",lines={"Two"}}}
+            end)
+            p.profile={locale="enUS"}
+            assert(AddonGazette.Register("Demo",p))
+            assert(NS.GetRelease("Demo",1).locale=="frFR")
+            assert(NS.GetRelease("Demo",2).locale=="enUS")
+            p.profile.locale="deDE"
+            assert(AddonGazette.Register("Demo",p) and #calls==1)
+            local s=AddonGazette.GetStatus("Demo")
+            assert(s.currentLocale=="deDE" and s.archivedLocale=="enUS")
+            start(db)
+            assert(AddonGazette.Register("Demo",p) and #calls==1)
+            assert(NS.GetRelease("Demo",2).lines[1]=="Two")
+            db.addons.Demo.releases[1].locale=7
+            start(db)
+            assert(NS.GetRelease("Demo",1).locale==nil and NS.GetRelease("Demo",1).lines[1]=="Une")
+            p.profile={refreshLocale=true}
+            assert(not AddonGazette.Register("Invalid",p))
+            assert(AddonGazette.GetStatus("Invalid").issue.path=="profile.locale")
+            p.profile={refreshLocale="yes",locale="deDE"}
+            assert(not AddonGazette.Register("Invalid",p))
+            assert(AddonGazette.GetStatus("Invalid").issue.path=="profile.refreshLocale")
+            p.profile=nil
+            p.getReleases=function() return {{id=2,version="2",locale="xx",lines={"A"}}} end
+            assert(not AddonGazette.Register("Invalid",p))
+            assert(AddonGazette.GetStatus("Invalid").issue.path=="releases[1].locale")
+        """)
+
+    def test_locale_refresh_preserves_history_unread_undo_and_pruned_ids(self):
+        self.lua.execute("""
+            local db, locale = {}, "enUS"
+            local function publish(top)
+                local p=source(top,function(after)
+                    local batch={}
+                    for id=(after or 0)+1,top do
+                        batch[#batch+1]={id=id,version=tostring(id),lines={locale..id}}
+                    end
+                    return batch
+                end)
+                p.profile={locale=locale,refreshLocale=true}
+                return AddonGazette.Register("Demo",p)
+            end
+            start(db)
+            assert(publish(4))
+            NS.SetSubscribed("Demo",true)
+            NS.SetUnread("Demo",2,true)
+            NS.SetUnread("Demo",4,false)
+            NS.GetRelease("Demo",3).importedOn="2020-03-01"
+            assert(NS.Prune(2)==1 and NS.GetRelease("Demo",1)==nil)
+            start(db)
+            locale="deDE"
+            assert(publish(4) and calls[2]=="first")
+            local s=AddonGazette.GetStatus("Demo")
+            assert(s.archivedLocale=="deDE" and s.lastAction=="refreshed")
+            assert(s.refreshedCount==3 and s.importedCount==0 and s.highest==4)
+            assert(NS.GetRelease("Demo",1)==nil and NS.GetRelease("Demo",3).importedOn=="2020-03-01")
+            assert(NS.GetRelease("Demo",3).lines[1]=="deDE3" and #NS.Search("enUS")==0)
+            assert(NS.NewsCount()==1 and NS.IsUnread("Demo",2))
+            NS.MarkRead(NS.News(),true)
+            locale="frFR"
+            assert(publish(4) and #calls==3 and NS.NewsCount()==0 and NS.CanUndo())
+            NS.UndoRead()
+            assert(NS.IsUnread("Demo",2) and NS.GetRelease("Demo",2).locale=="frFR")
+            start(db)
+            assert(publish(4) and #calls==3)
+            start(db)
+            locale="deDE"
+            assert(publish(6) and calls[4]=="first")
+            s=AddonGazette.GetStatus("Demo")
+            assert(s.highest==6 and s.importedCount==2 and s.refreshedCount==3)
+            assert(NS.NewsCount()==3 and NS.IsUnread("Demo",5) and NS.IsUnread("Demo",6))
+            assert(not NS.GetRelease("Demo",1) and NS.GetRelease("Demo",4).locale=="deDE")
+            start(db)
+            assert(publish(7) and calls[5]==6)
+            start(db)
+            locale="enUS"
+            assert(publish(1) and calls[6]=="first")
+            assert(not NS.IsUnread("Demo",1) and AddonGazette.GetStatus("Demo").highest==7)
+            assert(NS.GetRelease("Demo",7).locale=="deDE")
+        """)
+
+    def test_locale_refresh_is_atomic_with_explicit_fallback(self):
+        self.lua.execute("""
+            local db={}
+            start(db)
+            local p=source(2,{1,2})
+            p.profile={locale="enUS",refreshLocale=true}
+            assert(AddonGazette.Register("Demo",p))
+            local original=NS.GetRelease("Demo",2)
+            p.profile.locale="deDE"
+            p.getReleases=function() return {{id=2,version="2",lines={"Zwei"}},
+                {id=1,version="other",lines={"Eins"}}} end
+            assert(not AddonGazette.Register("Demo",p))
+            local s=AddonGazette.GetStatus("Demo")
+            assert(s.state=="ready" and s.lastIssue.code=="version_mismatch")
+            assert(NS.Profile("Demo").locale=="enUS" and original==NS.GetRelease("Demo",2))
+            start(db)
+            assert(not AddonGazette.Register("Demo",p))
+            assert(NS.Profile("Demo").locale=="enUS" and NS.GetRelease("Demo",2)==original)
+            p.getReleases=function() return {{id=2,version="2",locale="enUS",lines={"Two"}}} end
+            assert(AddonGazette.Register("Demo",p))
+            s=AddonGazette.GetStatus("Demo")
+            assert(s.archivedLocale=="enUS" and s.currentLocale=="deDE")
+            start(db)
+            p.getReleases=function() error("cached fallback should skip a second refresh") end
+            assert(AddonGazette.Register("Demo",p))
+            assert(NS.GetRelease("Demo",1).locale=="enUS" and NS.GetRelease("Demo",2).lines[1]=="Two")
+        """)
+
+    def test_locale_refresh_updates_notes_and_check_without_second_alert(self):
+        self.open_account()
+        self.lua.execute("""
+            local messages={}
+            function print(line) messages[#messages+1]=line end
+            NS.DB.chat=true
+            local p=versions(24)
+            p.profile={locale="deDE", refreshLocale=true}
+            assert(AddonGazette.Register("One",p))
+            flush()
+            assert(#messages==0, "translation triggered a second alert")
+            SlashCmdList.ADDONGAZETTE("check One")
+            assert(table.concat(messages):find("deDE") and table.concat(messages):find("24"))
+            local labels={}
+            NS.UI.text=function(line,style) labels[style]=line end
+            NS.UI.release(NS.GetRelease("One",24),true)
+            assert(labels.date=="deDE")
+            NS.UI.release({version="x",locale="frFR",date="2026-03-04"},true)
+            assert(labels.date:find("frFR") and labels.date:find("2026%-03%-04"))
+        """)
+
     def test_only_confirm_rendered_news(self):
         self.open_ui()
         self.lua.execute("""

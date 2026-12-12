@@ -30,7 +30,9 @@ receiver and consumes the pending queue before setting up the launcher.
 Registration validates a full batch before advancing the archive anchor.
 Sorted lists are read-only to callers. Import and cleanup invalidate them.
 A missing installed ID below the anchor triggers a validated full fetch.
-Only that ID is restored, as read, without moving the anchor.
+Only that ID is restored, as read, without moving the anchor. An opt-in
+language change validates a full batch against retained versions, transfers
+Undo references to translated records and preserves their import dates.
 Cleanup compares the exact archived records at preview and confirmation.
 The session's Undo set protects records from both cleanup paths. History
 stores IDs so navigation skips deleted details.

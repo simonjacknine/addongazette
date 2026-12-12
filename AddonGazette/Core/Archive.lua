@@ -69,6 +69,35 @@ function NS.Prune(keep, preview, expected)
     return plan.count
 end
 
+-- Only touch records after the entire response, including retained versions,
+-- has been validated. A translation is neither a new release nor a recovery.
+local function applyBatch(archive, participant, releases, refresh)
+    local current, highest = participant.current, archive.highest
+    local today = date and date("%Y-%m-%d")
+    local upgrade = not highest or current > highest
+    participant.action = upgrade and "imported" or "refreshed"
+    for id, release in pairs(releases) do
+        local old = archive.releases[id]
+        if old and refresh then
+            release.importedOn = old.importedOn
+            if undo and undo[old] then
+                undo[release], undo[old] = undo[old], nil
+            end
+            archive.releases[id] = release
+            participant.refreshedCount = participant.refreshedCount + 1
+        elseif not highest or id > highest or (not old and id == current) then
+            -- Skip previously removed history. Recover a missing downgrade as read.
+            if not upgrade then participant.action = "recovered" end
+            if upgrade and (highest or id == current) then archive.unread[id] = true end
+            release.importedOn = today
+            archive.releases[id] = release
+            participant.importedCount = participant.importedCount + 1
+        end
+    end
+    if upgrade then archive.highest = current end
+    sorted[archive] = nil
+end
+
 local function register(db, participants, name, provider)
     if importing then return false, "busy" end
     if not P.validName(name) then return false, "invalid_provider" end
@@ -95,12 +124,21 @@ local function register(db, participants, name, provider)
         profile, issue = P.copyProfile(provider.profile)
         if not profile then return reject("invalid_profile", issue) end
     end
-    if participants[name] and participants[name].ready then
-        if participants[name].current ~= current then return reject("already_registered") end
-        local active = participants[name]
+    local active = participants[name] and participants[name].ready and participants[name]
+    if active and active.current ~= current then return reject("already_registered") end
+    local archive = db.addons[name]
+    local highest = archive and archive.highest
+    local installed = archive and archive.releases[current]
+    local base = installed or (archive and archive.releases[highest])
+    local locale = profile and profile.locale
+    local prior = db.profiles[name]
+    local refresh = profile and profile.refreshLocale and base and
+        ((base.requestedLocale or base.locale) ~= locale or (prior and prior.locale ~= locale))
+    if active and not refresh then
         active.lastError, active.lastIssue = nil, nil
         active.version = version
         if profile then
+            active.locale = locale
             P.saveProfile(db, name, profile)
             if db == liveDB then notify() end
         end
@@ -108,23 +146,21 @@ local function register(db, participants, name, provider)
     end
 
     local participant = {
-        current = current, version = version, importedCount = 0, action = "cached",
+        current = current, version = version, locale = locale,
+        importedCount = 0, refreshedCount = 0, action = "cached",
         provider = { schemaVersion = SCHEMA, currentReleaseId = current, currentVersion = version, getReleases = fetch, profile = profile },
     }
     participants[name] = participant
-    local archive = db.addons[name]
-    local highest = archive and archive.highest
-    local recover = highest and current < highest and not archive.releases[current]
-    if not highest or current > highest or recover then
-        -- A missing installed ID needs a standard v1 full fetch. Validate the
-        -- batch as usual but never overwrite retained notes or rewind the anchor.
+    local recover = highest and current < highest and not installed
+    if not highest or current > highest or recover or refresh then
         local after = highest
-        if recover then after = nil end
+        if recover or refresh then after = nil end
         importing = true
         local ok, response = pcall(fetch, after)
         local releases
         if ok then
-            releases, participant.detail, participant.issue = P.copyBatch(name, response, after, current, version)
+            releases, participant.detail, participant.issue = P.copyBatch(name, response, after, current, version,
+                locale, refresh and archive.releases)
         else
             participant.issue = {code="callback_failed",path="getReleases"}
         end
@@ -132,27 +168,16 @@ local function register(db, participants, name, provider)
         if not releases then
             participant.action = "error"
             participant.error = ok and "invalid_batch" or "provider_error"
+            if active then
+                participants[name] = active
+                return reject(participant.error, participant.issue)
+            end
             if db == liveDB then notify() end
             return false, participant.error
         end
         archive = archive or { releases = {}, unread = {} }
-        local today = date and date("%Y-%m-%d")
-        if recover then
-            participant.action, participant.importedCount = "recovered", 1
-            releases[current].importedOn = today
-            archive.releases[current] = releases[current]
-        else
-            participant.action = "imported"
-            for releaseId, release in pairs(releases) do
-                participant.importedCount = participant.importedCount + 1
-                release.importedOn = today
-                archive.releases[releaseId] = release
-                if after or releaseId == current then archive.unread[releaseId] = true end
-            end
-            archive.highest = current
-        end
+        applyBatch(archive, participant, releases, refresh)
         db.addons[name] = archive
-        sorted[archive] = nil
     end
     if db.autoClean and not NS.IsDemo() then
         local plan = {entries={}, count=0}
@@ -162,7 +187,7 @@ local function register(db, participants, name, provider)
     P.saveProfile(db, name, profile)
     participant.ready = true
     participant.provider = nil
-    if db == liveDB then notify(name) end
+    if db == liveDB then notify(not active and name or nil) end
     return true
 end
 
@@ -190,6 +215,8 @@ local function getStatus(name)
             or archive and "archived" or "unknown",
         current = p and p.current, highest = archive and archive.highest,
         currentVersion = p and p.version, archivedVersion = stored and stored.version,
+        currentLocale = p and p.locale, archivedLocale = stored and stored.locale,
+        refreshedCount = p and p.refreshedCount or 0,
         importedCount = p and p.importedCount or 0, lastAction = p and p.action,
         warning = stored and p.version ~= stored.version and "id_version_mismatch" or nil,
         lastError = p and (p.lastError or p.error), lastIssue = p and copyIssue(p.lastIssue or p.issue),
@@ -215,6 +242,7 @@ function NS.StartArchive(saved)
         end,
         features = {
             styledBlocks=true, markdown=true, addonProfiles=true,
+            releaseLocale=true, localeRefresh=true,
             structuredChanges=true, providerMetadata=true, diagnostics=true, detailedIssues=true, importSummary=true, queueStatus=true,
         },
     }

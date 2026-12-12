@@ -29,3 +29,14 @@
 - [Provider API v1](docs/API.md) adds structured changes, optional author
   and locale, and registration diagnostics. Existing formats and IDs still
   work. The [provider template](docs/PROVIDER_TEMPLATE.md) includes fallbacks.
+- A [one-file starter](docs/QUICKSTART.md), five runnable examples and
+  [Provider studio](https://simonjacknine.github.io/addongazette/) help authors
+  publish updates. The adapter selects the highest published ID. The startup
+  queue handles gaps, reports overflow and accepts leading `!` in folder names.
+- `/gazette check MyAddon` and `GetStatus` report version, language, import
+  counts, cache decisions and failed fields. The [validator and GitHub Action](docs/VALIDATION.md)
+  check provider files. `Validate` checks a batch without registering it.
+- Optional [translation refresh](docs/API.md#localized-releases) preserves
+  read state, removed history and the previous import dates. The catalog
+  shows the profile language and releases show the actual supplied language.
+- The [MIT license](LICENSE) covers the repository, including the examples.

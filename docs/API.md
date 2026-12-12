@@ -10,7 +10,7 @@ language [metadata](#addon-profile), [translation refresh](#localized-releases)
 and [registration diagnostics](#diagnostics).
 These are opt-in. The addon release number and the API version are independent.
 
-[Quickstart](#quickstart) · [Registration](#registration) · [Archive](#release-ids-and-archive-behavior) · [Formats](#content-formats) · [Limits](#batch-limits) · [Profile](#addon-profile) · [Languages](#localized-releases) · [Diagnostics](#diagnostics) · [Errors](#errors) · [Testing](#testing)
+[Quickstart](#quickstart) · [Registration](#registration) · [Archive](#release-ids-and-archive-behavior) · [Formats](#content-formats) · [Limits](#batch-limits) · [Profile](#addon-profile) · [Languages](#localized-releases) · [Validation](#validate-a-batch) · [Diagnostics](#diagnostics) · [Errors](#errors) · [Testing](#testing)
 
 ## Quickstart
 
@@ -83,6 +83,7 @@ check on `features` when checking support in an older receiver.
 | `features.providerMetadata` | 1.0.0 | Optional `profile.author` and `profile.locale` |
 | `features.releaseLocale` | 1.0.0 | Language metadata on individual releases |
 | `features.localeRefresh` | 1.0.0 | Optional translation refresh with stable IDs |
+| `features.validation` | 1.0.0 | Check a materialized batch with `AddonGazette.Validate` |
 | `features.diagnostics` | 1.0.0 | `AddonGazette.GetStatus(addonName)` |
 | `features.importSummary` | 1.0.0 | Version, import action, counts and warnings |
 | `features.queueStatus` | 1.0.0 | `AddonGazette.GetQueueStatus()` |
@@ -394,6 +395,30 @@ when a translation is missing. Older archives may have no language recorded.
   Successful translation changes in the same session do not repeat alerts.
   Older API v1 receivers ignore these optional fields.
 
+## Validate a batch
+
+When the API is present, check a batch you already have in memory.
+`Validate(addonName, provider, releases, afterReleaseId)` checks the same
+header, profile, formats and size limits as a normal import. It accepts a
+header without `getReleases` and never runs the callback. It neither reads
+nor changes the archive, registration, status or read flags.
+
+```lua
+local api = _G.AddonGazette
+if api and api.features and api.features.validation then
+    local header = {schemaVersion=1, currentReleaseId=1, currentVersion="1.0.0"}
+    local batch = {{id=1, version="1.0.0", lines={"Added a zone filter."}}}
+    local ok, code, issue, detail = api.Validate("MyAddon", header, batch)
+    if not ok then print(code, issue.path, issue.code, detail or "") end
+end
+```
+
+Omit the last argument for a first import. For an update, supply a positive
+integer ID below the installed ID and pass the associated incremental
+batch. The result is `true` or `false, code, issue, detail`. The last value
+is optional. For comparisons with a previously published file, callback
+execution and loading order, use the [CLI](VALIDATION.md).
+
 ## Diagnostics
 
 In game, run `/gazette check MyAddon` with the exact addon folder name.
@@ -470,6 +495,13 @@ approach with its existing localized changelog data. Pick the locale before
 registration so the callback can return records directly.
 
 ## Testing
+
+[Local validator](VALIDATION.md) · [GitHub Action](VALIDATION.md#github-action)
+· [Five downloadable projects](../examples/README.md)
+
+Run `gazette validate GazetteProvider.lua --toc MyAddon.toc` from your
+addon directory after [setup](VALIDATION.md#local-check). For the in-game
+check, use your actual folder name with `/gazette check MyAddon`.
 
 - Open the catalog after the first import and verify the title, category,
   logo, tooltip, author, locale and paged version history.

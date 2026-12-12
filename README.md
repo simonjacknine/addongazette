@@ -19,6 +19,11 @@ is required.
 | [Standard](docs/PROVIDER_TEMPLATE.md#standard) | Change filters, profiles and Markdown |
 | [Advanced](docs/PROVIDER_TEMPLATE.md#advanced) | Localized notes or an existing changelog |
 
+Before publishing, run [`gazette validate`](docs/VALIDATION.md) or add the
+[GitHub Action](docs/VALIDATION.md#github-action) to your build. In game,
+`/gazette check MyAddon` shows the installed and archived versions and languages.
+Use [`AddonGazette.Validate`](docs/API.md#validate-a-batch) for data already in memory.
+
 ## Install
 
 Copy the [`AddonGazette/`](AddonGazette/) folder into

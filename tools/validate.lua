@@ -47,7 +47,7 @@ local function run(code, stage, queued)
     env._G = env
     if not queued then
         env.AddonGazette = {
-            apiVersion=api.apiVersion, features=copy(api.features), GetStatus=api.GetStatus,
+            apiVersion=api.apiVersion, features=copy(api.features), GetStatus=api.GetStatus, Validate=api.Validate,
             Register=function(name, value)
                 if name ~= addon then error("Registration name differs from addon name", 0) end
                 if provider then error("Multiple registrations", 0) end

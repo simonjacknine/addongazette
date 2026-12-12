@@ -727,6 +727,35 @@ class GazetteTests(unittest.TestCase):
             assert(labels.date:find("frFR") and labels.date:find("2026%-03%-04"))
         """)
 
+    def test_validate_checks_data_only_without_callback_registration_or_writes(self):
+        self.lua.execute("""
+            local db={}
+            start(db)
+            assert(AddonGazette.features.validation)
+            local p=source(2,function() error("must not be called") end)
+            p.profile={locale="deDE", refreshLocale=true}
+            local batch={{id=1,version="1",lines={"a"}},{id=2,version="2",lines={"b"}}}
+            assert(AddonGazette.Validate("Demo",p,batch))
+            assert(#calls==0 and AddonGazette.GetStatus("Demo").state=="unknown")
+            assert(not next(db.profiles) and not next(db.addons) and batch[1].locale==nil)
+            local ok,code,issue,detail=AddonGazette.Validate("Demo",p,batch,1)
+            assert(not ok and code=="invalid_batch" and issue.code=="id_out_of_range")
+            assert(issue.path=="releases[1].id" and detail=="release[1]")
+            assert(AddonGazette.Validate("Demo",p,{batch[2]},1))
+            p.getReleases=nil
+            assert(AddonGazette.Validate("Demo",p,batch))
+            assert(not AddonGazette.Register("Demo",p))
+            assert(not AddonGazette.Validate("Demo",p,batch,"bad"))
+            assert(not AddonGazette.Validate("bad name",p,batch))
+            assert(not AddonGazette.Validate("Demo",p,batch,2))
+            p.profile.category="oops"
+            ok,code,issue=AddonGazette.Validate("Demo",p,batch)
+            assert(not ok and code=="invalid_profile" and issue.path=="profile.category")
+            assert(AddonGazette.GetStatus("Demo").issue.path=="getReleases" and #calls==0)
+            local mt={__index=function() error("must not inspect") end}
+            assert(not AddonGazette.Validate("Demo",setmetatable({},mt),{}))
+        """)
+
     def test_only_confirm_rendered_news(self):
         self.open_ui()
         self.lua.execute("""
@@ -936,6 +965,8 @@ class GazetteTests(unittest.TestCase):
                 """)
         self.lua.execute("print=function(name,state) assert(name=='Sample' and state=='ready') end")
         self.lua.execute(snippet("## Diagnostics"), "Sample")
+        self.lua.execute(snippet("## Validate a batch"))
+        self.lua.execute('assert(AddonGazette.GetStatus("MyAddon").state=="unknown")')
         self.lua.execute("\n".join(("local addonName='FromDocs'", snippet("## Quickstart"),
                          snippet("### The fetch callback"), snippet("## Registration"), "assert(ok and not code)")))
         self.lua.execute(snippet("### Structured changes") + """

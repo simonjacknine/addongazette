@@ -39,4 +39,7 @@ The starter uses the highest ID as the installed version.
 You can add `## X-AddonGazette: 1` to your TOC metadata if you want a
 catalog listing before the addon loads. Registration still requires the Lua file.
 
+Check a standalone provider locally with [gazette validate](VALIDATION.md)
+or use the [GitHub Action](VALIDATION.md#github-action) in your build.
+
 [Choose another format](PROVIDER_TEMPLATE.md) · [Troubleshooting](TROUBLESHOOTING.md) · [API v1](API.md)

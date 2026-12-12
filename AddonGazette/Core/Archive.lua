@@ -69,6 +69,42 @@ function NS.Prune(keep, preview, expected)
     return plan.count
 end
 
+local function checkProvider(provider, requireFetch)
+    if not P.plain(provider) then return nil, "invalid_provider", {code="expected_table",path="provider"} end
+    if provider.schemaVersion ~= SCHEMA then
+        return nil, "unsupported_schema", {code="unsupported_schema",path="schemaVersion"}
+    end
+    local current, version, fetch = provider.currentReleaseId, provider.currentVersion, provider.getReleases
+    if not P.id(current) then return nil, "invalid_provider", {code="invalid_id",path="currentReleaseId"} end
+    if not P.text(version, 80) then return nil, "invalid_provider", {code="invalid_text",path="currentVersion",limit=80} end
+    if (requireFetch or fetch ~= nil) and type(fetch) ~= "function" then
+        return nil, "invalid_provider", {code="expected_function",path="getReleases"}
+    end
+    local profile, issue
+    if provider.profile ~= nil then
+        profile, issue = P.copyProfile(provider.profile)
+        if not profile then return nil, "invalid_profile", issue end
+    end
+    return {
+        schemaVersion = SCHEMA, currentReleaseId = current, currentVersion = version,
+        getReleases = fetch, profile = profile,
+    }
+end
+
+-- Inspect an already materialized batch, independent of registration and saved data.
+local function validate(name, provider, batch, after)
+    if not P.validName(name) then return false, "invalid_provider", {code="invalid_name",path="addonName"} end
+    local checked, code, issue = checkProvider(provider, false)
+    if not checked then return false, code, issue end
+    if after ~= nil and (not P.id(after) or after >= checked.currentReleaseId) then
+        return false, "invalid_provider", {code="invalid_id",path="afterReleaseId"}
+    end
+    local releases, detail, problem = P.copyBatch(name, batch, after, checked.currentReleaseId,
+        checked.currentVersion, checked.profile and checked.profile.locale)
+    if not releases then return false, "invalid_batch", problem, detail end
+    return true
+end
+
 -- Only touch records after the entire response, including retained versions,
 -- has been validated. A translation is neither a new release nor a recovery.
 local function applyBatch(archive, participant, releases, refresh)
@@ -111,19 +147,9 @@ local function register(db, participants, name, provider)
         end
         return false, code
     end
-    if not P.plain(provider) then return reject("invalid_provider", {code="expected_table",path="provider"}) end
-    if provider.schemaVersion ~= SCHEMA then
-        return reject("unsupported_schema", {code="unsupported_schema",path="schemaVersion"})
-    end
-    local current, version, fetch = provider.currentReleaseId, provider.currentVersion, provider.getReleases
-    if not P.id(current) then return reject("invalid_provider", {code="invalid_id",path="currentReleaseId"}) end
-    if not P.text(version, 80) then return reject("invalid_provider", {code="invalid_text",path="currentVersion",limit=80}) end
-    if type(fetch) ~= "function" then return reject("invalid_provider", {code="expected_function",path="getReleases"}) end
-    local profile, issue
-    if provider.profile ~= nil then
-        profile, issue = P.copyProfile(provider.profile)
-        if not profile then return reject("invalid_profile", issue) end
-    end
+    local checked, code, issue = checkProvider(provider, true)
+    if not checked then return reject(code, issue) end
+    local current, version, profile = checked.currentReleaseId, checked.currentVersion, checked.profile
     local active = participants[name] and participants[name].ready and participants[name]
     if active and active.current ~= current then return reject("already_registered") end
     local archive = db.addons[name]
@@ -148,7 +174,7 @@ local function register(db, participants, name, provider)
     local participant = {
         current = current, version = version, locale = locale,
         importedCount = 0, refreshedCount = 0, action = "cached",
-        provider = { schemaVersion = SCHEMA, currentReleaseId = current, currentVersion = version, getReleases = fetch, profile = profile },
+        provider = checked,
     }
     participants[name] = participant
     local recover = highest and current < highest and not installed
@@ -156,7 +182,7 @@ local function register(db, participants, name, provider)
         local after = highest
         if recover or refresh then after = nil end
         importing = true
-        local ok, response = pcall(fetch, after)
+        local ok, response = pcall(checked.getReleases, after)
         local releases
         if ok then
             releases, participant.detail, participant.issue = P.copyBatch(name, response, after, current, version,
@@ -237,12 +263,13 @@ function NS.StartArchive(saved)
         apiVersion = SCHEMA,
         Register = function(name, provider) return register(liveDB, liveParticipants, name, provider) end,
         GetStatus = getStatus,
+        Validate = validate,
         GetQueueStatus = function()
             return {registered=queue.registered, failed=queue.failed, overflow=queue.overflow}
         end,
         features = {
             styledBlocks=true, markdown=true, addonProfiles=true,
-            releaseLocale=true, localeRefresh=true,
+            releaseLocale=true, localeRefresh=true, validation=true,
             structuredChanges=true, providerMetadata=true, diagnostics=true, detailedIssues=true, importSummary=true, queueStatus=true,
         },
     }

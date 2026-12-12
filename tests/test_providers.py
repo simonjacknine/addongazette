@@ -44,6 +44,16 @@ class ProviderExamples(unittest.TestCase):
                     assert(AddonGazette.GetStatus("Example").state=="ready")
                 """,code)
 
+    def test_starter_does_not_silently_drop_releases_after_a_hole(self):
+        code = (EXAMPLES/"Basic/GazetteProvider.lua").read_text()
+        code = code.replace("local releases = {", 'local releases = {[3]={id=2,version="2",lines={"Next"}},')
+        lua = self.runtime()
+        lua.execute("start({})")
+        lua.execute(code, "Example", lua.table())
+        status = lua.eval('AddonGazette.GetStatus("Example")')
+        self.assertEqual(status.state, "error")
+        self.assertEqual(status.issue.code, "expected_dense_array")
+
     def test_structured_text_is_derived_from_changes(self):
         lua=self.runtime()
         lua.execute("""

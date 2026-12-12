@@ -23,7 +23,14 @@ if api == nil and C_AddOns and C_AddOns.DoesAddOnExist then
 end
 
 local installed
-for _, release in ipairs(releases) do
+local count, last = 0, 0
+for index, release in pairs(releases) do
+    count = count + 1
+    if type(index) ~= "number" or index < 1 or index % 1 ~= 0 then
+        last = math.huge
+    elseif index > last then
+        last = index
+    end
     if type(release) ~= "table" or type(release.id) ~= "number" then
         installed = nil
         break
@@ -55,6 +62,8 @@ local provider = {
     currentReleaseId = installed and installed.id,
     currentVersion = installed and installed.version,
     getReleases = function(after)
+        -- Let Gazette report invalid array keys instead of truncating at a gap.
+        if count ~= last then return releases end
         local result = {}
         for _, release in ipairs(releases) do
             if after == nil or release.id > after then

@@ -27,7 +27,8 @@ folder contains `AddonGazette/AddonGazette.toc`. Run `/reload` in the game.
 3. In **Daily News**, expand individual entries or show only the latest
    unread version per addon. Mark a release, all eligible updates for an
    addon or the expanded entries on the current page as read. **Undo**
-   restores the last confirmation in this session.
+   restores the last confirmation, including after archive cleanup. Entering
+   or leaving the demo clears Undo.
 4. Search the archive by name, version, headline or text. Combine filters
    for addon, category, change type, subscriptions and unread status. Open
    a result and press **Back** to return to the same page.
@@ -37,12 +38,17 @@ folder contains `AddonGazette/AddonGazette.toc`. Run `/reload` in the game.
 Drag the window to move it. Use **Settings → AddOns → Addon Gazette** for
 window scale, text size, position, page size and notifications. The default
 page shows five releases. Chat, sound, opening at login and automatic archive
-cleanup start disabled. Each addon can mute its alerts while staying in the feed.
+cleanup start disabled. You can mute any addon while keeping it in the feed.
+After combat, Gazette only delivers alerts that were waiting and still apply.
+With **Remember window position** off, the window stays where you drag it
+until you close it or choose **Center window**.
 
-Manual cleanup asks for confirmation. Both cleanup modes protect unread
-entries, the newest 20 IDs per addon and the currently registered version.
-**Older read notes removed by cleanup may be unrecoverable.** The next import
-continues from the highest archived ID. See [retention details](docs/API.md#reading-display-and-retention).
+Manual cleanup asks for confirmation again if the list of releases changes.
+Both cleanup modes pause during the demo and protect the 20 newest versions
+per addon, the installed version, unread notes and any notes covered by Undo.
+**Removing older read notes can be permanent.** If you later install a
+missing older version, Gazette can recover its notes from that addon as read.
+See [retention details](docs/API.md#reading-display-and-retention).
 
 The interface and demo support German and English. Providers choose the
 language of their own notes.

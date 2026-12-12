@@ -3,11 +3,12 @@
 local _, NS = ...
 local UI, L = NS.UI, NS.L
 local state, w = UI.state
+local offsetX, offsetY
 
 function UI.button(parent, width, handler, label)
     local button = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
     button:SetSize(width, 24)
-    button:SetScript("OnClick", handler)
+    if handler then button:SetScript("OnClick", handler) end
     if label then button:SetText(label) end
     return button
 end
@@ -26,12 +27,13 @@ local function position()
     local scale = math.min(NS.DB.scale, width / (UI.width+116), height / (UI.height+40))
     w:SetScale(scale)
     w:ClearAllPoints()
-    local x = NS.DB.windowX and NS.DB.windowX * width / scale or -26
-    local y = NS.DB.windowY and NS.DB.windowY * height / scale or 0
+    local x = offsetX and offsetX * width / scale or -26
+    local y = offsetY and offsetY * height / scale or 0
     w:SetPoint("CENTER", UIParent, "CENTER", x, y)
 end
 
 function NS.CenterWindow()
+    offsetX, offsetY = nil, nil
     NS.DB.windowX, NS.DB.windowY = nil, nil
     if w then position() end
 end
@@ -41,10 +43,13 @@ local function stopDrag(self)
     self:StopMovingOrSizing()
     self.dragging = nil
     local x, y = self:GetCenter()
-    if x and y and not NS.DB.forgetPosition then
+    if x and y then
         local scale = self:GetScale()
-        NS.DB.windowX = x * scale / UIParent:GetWidth() - 0.5
-        NS.DB.windowY = y * scale / UIParent:GetHeight() - 0.5
+        offsetX = x * scale / UIParent:GetWidth() - 0.5
+        offsetY = y * scale / UIParent:GetHeight() - 0.5
+        if not NS.DB.forgetPosition then
+            NS.DB.windowX, NS.DB.windowY = offsetX, offsetY
+        end
     end
 end
 
@@ -116,6 +121,7 @@ local function createWindow()
 end
 
 function UI.refresh(resetScroll)
+    if state.releaseId and not NS.GetRelease(state.addon, state.releaseId) then return UI.back() end
     local index = state.view == "catalog" and not state.addon
     local news = state.view == "news"
     UI.beginPage()
@@ -166,7 +172,10 @@ end
 
 function NS.Open(view)
     if not w then createWindow() end
-    position()
+    if not w:IsShown() then
+        offsetX, offsetY = NS.DB.windowX, NS.DB.windowY
+        position()
+    end
     if w.demo ~= NS.IsDemo() then
         w.demo = NS.IsDemo()
         UI.reset()

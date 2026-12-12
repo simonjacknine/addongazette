@@ -115,6 +115,9 @@ end
   [formatted blocks](API.md#formatted-blocks) for custom alignment or colors.
 - **Next release.** Append a record with a higher integer ID and update its
   display version. Keep IDs stable across translations and rebuilds.
+- **Downgrades.** Keep the installed version in every full response.
+  Gazette can request `getReleases(nil)` to [recover missing installed notes](API.md#the-fetch-callback)
+  after cleanup. The template already supports this.
 
 ## 3. Test in WoW Forever
 

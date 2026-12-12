@@ -3,18 +3,22 @@
 local addonName, NS = ...
 local frame = CreateFrame("Frame")
 local loggedIn, autoOpened, refreshPending
-local announced = {}
+local pending = {}
 
 local function announce()
-    if not loggedIn or InCombatLockdown() then return end
+    if not loggedIn or not next(pending) or InCombatLockdown() then return end
     local updates, addons = 0, 0
-    for _, post in ipairs(NS.News(true)) do
-        if not post.muted and not announced[post.name] then
-            announced[post.name] = true
-            updates = updates + #post.releases
+    for name, original in pairs(pending) do
+        local count = 0
+        for id in pairs(NS.AlertIds(name) or {}) do
+            if original[id] then count = count + 1 end
+        end
+        if count > 0 then
+            updates = updates + count
             addons = addons + 1
         end
     end
+    pending = {}
     if updates == 0 then return end
     if NS.DB.chat then print("|cffffd100Addon Gazette|r · " .. NS.NewsCaption(updates, addons)) end
     if NS.DB.sound then PlaySound(SOUNDKIT.MAP_PING) end
@@ -24,7 +28,10 @@ local function announce()
     end
 end
 
-function NS.OnArchiveChanged()
+function NS.OnArchiveChanged(registeredName)
+    -- Only the first successful registration queues an alert. Snapshot before
+    -- coalescing UI refreshes so several imports in a frame all survive.
+    if registeredName then pending[registeredName] = NS.AlertIds(registeredName) end
     if refreshPending then return end
     refreshPending = true
     C_Timer.After(0, function()

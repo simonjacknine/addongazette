@@ -174,30 +174,37 @@ With an anchor, return the bundled releases whose IDs are strictly greater
 than `afterReleaseId` and at most `currentReleaseId`. The example returns
 IDs 1 and 2 for `nil`, and ID 2 for anchor 1. Record order is flexible.
 
-Gazette requests a batch on first import or when the installed ID is higher
-than its archive anchor. Every requested batch must include the record whose
+Gazette requests a batch on first import, on an upgrade past the highest
+archived ID, or to recover a missing installed release on downgrade.
+Every requested batch must include the record whose
 `id` equals `currentReleaseId` exactly once, with a `version` string identical
 to `currentVersion`, including case and any suffix. A missing record, a
 version mismatch, an empty array, or a `nil` result yields `invalid_batch`.
 
-When the saved anchor equals or exceeds the installed ID, Gazette skips the
-callback. If you call the callback directly with such an anchor, for example
-in a unit test, the example returns the empty array `{}`. Use an array for
-every callback result so consumers can iterate it consistently.
+Always support `getReleases(nil)`, even for existing users. On a downgrade
+Gazette first checks the installed ID in the archive. If that entry was
+removed or skipped, Gazette requests the normal full batch and validates
+it against the installed version. It saves only the missing installed entry,
+marks it as read and preserves all retained notes and their read states.
+Other removed versions stay removed. This uses the existing API v1 signature.
 
 | Player state | Gazette behavior |
 | --- | --- |
 | First successful import | Calls `getReleases(nil)` and archives the supplied history. Only the installed release becomes unread. |
 | Installed ID exceeds the archive anchor | Calls `getReleases(anchor)`. All newly imported records become unread. |
-| Installed ID is at or below the anchor | Skips the callback. On a downgrade, newer records stay in the archive and are omitted from Daily News until eligible again. |
+| Installed ID already archived | Skips the callback. Newer records stay in the archive and are omitted from Daily News until eligible again. |
+| Installed ID below the anchor and missing | Calls `getReleases(nil)` and recovers just that ID as read. The anchor stays at its previous value. |
 | Callback throws or returns invalid data | Keeps the previous archive and anchor. The catalog offers a retry for a failed import. |
 | Addon is absent or has not registered this session | Stored history stays available for browsing and search. Daily News uses successfully registered addons. |
 
-A successful import copies the release data into account-wide storage and
-advances the anchor to the installed ID. If a release was skipped and is no
-longer in the bundled history, Gazette can show it only if it was previously
-archived. Subscriptions and read status are account-wide and controlled in Gazette.
-A paused subscription still has searchable patch notes.
+For example, an account has IDs 5 through 24 and installs ID 3. Gazette
+requests `getReleases(nil)`. If the provider returns IDs 1 through 3, Gazette
+keeps ID 3 alongside 5 through 24. Reloading at ID 3 needs no fetch. Upgrading
+to 25 calls `getReleases(24)`. An invalid recovery batch leaves the archive
+unchanged and can be retried from the catalog.
+
+Subscriptions and read status are account-wide. A paused subscription
+still has searchable patch notes.
 
 ### Reading, display and retention
 
@@ -213,13 +220,16 @@ A paused subscription still has searchable patch notes.
   `DD.MM.YYYY` and English dates such as `Dec 11, 2026`. They use the import
   day when the supplied date is missing or invalid. Older notes with neither
   date appear last. Ties use technical addon name, then descending ID.
-- Players may clean up older read notes manually or enable cleanup during
-  registration. The most recent 20 IDs per addon, the highest archive ID,
-  the currently registered ID and unread releases are protected. Cleanup
-  defaults to off. Deleted history is not fetched again from an unchanged
-  provider. Bundle the history you want a first-time user to see.
+- Manual cleanup requires a fresh confirmation if the exact set of releases
+  changes. Automatic cleanup on registration defaults to off. Both protect
+  the 20 newest IDs per addon, the installed ID, unread notes and the last
+  confirmation available for Undo.
 - Demo subscriptions and read actions live in memory. Public registrations
-  and diagnostics always use the live account archive.
+  and diagnostics always use the live account archive. Both cleanup modes
+  pause during the demo. Closing the demo clears its navigation and Undo.
+- Alerts are queued once per successful provider registration per session.
+  At login or after combat, only originally queued IDs that are still unread,
+  subscribed and unmuted can trigger chat, sound or automatic opening.
 
 ## Content formats
 
@@ -465,6 +475,9 @@ registration so the callback can return records directly.
   to check Daily News. Mark it read and reload to confirm the read state.
 - Test an upgrade with a higher installed ID. The callback should receive the
   previous highest ID. Reload again with no ID change to confirm it is skipped.
+- On a disposable archive, downgrade to a missing ID and verify
+  `GetStatus(addonName).highest` stays unchanged. Check that the installed
+  version appears as read and the next upgrade uses the original anchor.
 - Test both load orders if your addon can load on demand. The same provider
   data should arrive through direct registration and the startup queue.
 - Filter by **Fixed**, open a result and use **Back** to check the search

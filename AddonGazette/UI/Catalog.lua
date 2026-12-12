@@ -15,6 +15,11 @@ local function statusLine(name)
     return #NS.Releases(name) > 0 and L("Archived") or L("Inactive")
 end
 
+local function hideTooltip(card)
+    card.backplate:SetAlpha(0.25)
+    if GameTooltip:IsOwned(card) or GameTooltip:IsOwned(card.star) then GameTooltip:Hide() end
+end
+
 local function addCard(name)
     local c = UI.window.content
     c.cardCount = c.cardCount + 1
@@ -57,7 +62,7 @@ local function addCard(name)
         card.star:SetSize(28, 28)
         card.star:SetPoint("RIGHT", -8, 0)
         card.star:SetHighlightAtlas("auctionhouse-icon-favorite", "ADD")
-        card.star:SetScript("OnClick", function()
+        UI.setPageClick(card.star, function()
             GameTooltip:Hide()
             UI.subscribe(card.addon)
         end)
@@ -67,7 +72,7 @@ local function addCard(name)
             GameTooltip:Show()
         end)
         card.star:SetScript("OnLeave", function() GameTooltip:Hide() end)
-        card:SetScript("OnClick", function(self)
+        UI.setPageClick(card, function(self)
             GameTooltip:Hide()
             UI.navigate("catalog", self.addon)
         end)
@@ -81,16 +86,15 @@ local function addCard(name)
             if profile and profile.description then GameTooltip:AddLine(safe(profile.description), 1, 1, 1, true) end
             GameTooltip:Show()
         end)
-        local function hideTooltip(self)
-            self.backplate:SetAlpha(0.25)
-            if GameTooltip:IsOwned(self) or GameTooltip:IsOwned(self.star) then GameTooltip:Hide() end
-        end
         card:SetScript("OnLeave", hideTooltip)
         card:SetScript("OnHide", hideTooltip)
         c.cards[index] = card
     end
     local column, row = (index-1) % 2, math.floor((index-1)/2)
     card:SetPoint("TOPLEFT", c, "TOPLEFT", inset + column*(width+24), -c.offset-row*step)
+    if card.addon and card.addon ~= name then hideTooltip(card) end
+    card:SetEnabled(true)
+    card.star:SetEnabled(true)
     card.addon = name
     card.label:SetText(safe(NS.Title(name)))
     card.info:SetText(statusLine(name))
@@ -140,7 +144,7 @@ local errors = {
 
 local function showRelease(name, release)
     UI.divider()
-    UI.release(release, false, state.release and state.highlight)
+    UI.release(release, false, state.releaseId and state.highlight)
     local unread = NS.IsUnread(name, release.id)
     UI.actions({{L(unread and "Mark as read" or "Mark as unread"), 210, function()
         NS.SetUnread(name, release.id, not unread)
@@ -153,7 +157,7 @@ function UI.drawCatalog()
     if not name then return indexView() end
     w.back:Show()
     w.overview:Show()
-    w.overview:SetText(L(state.versions and not state.release and "Patch notes" or "Version overview"))
+    w.overview:SetText(L(state.versions and not state.releaseId and "Patch notes" or "Version overview"))
     w.subscribe:Show()
     w.subscribe:SetText(L(NS.IsSubscribed(name) and "Pause subscription" or "Subscribe"))
     w.mute:SetShown(NS.IsSubscribed(name))
@@ -175,8 +179,8 @@ function UI.drawCatalog()
     else
         UI.text(L("This addon has not registered this session."), "date")
     end
-    if state.release then
-        showRelease(name, state.release)
+    if state.releaseId then
+        showRelease(name, NS.GetRelease(name, state.releaseId))
         return
     end
     local releases = NS.Releases(name)

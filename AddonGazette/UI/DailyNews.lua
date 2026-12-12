@@ -30,8 +30,7 @@ end
 
 local function confirm(posts)
     if #posts == 0 then return end
-    state.undo = posts
-    NS.MarkRead(posts)
+    NS.MarkRead(posts, true)
     UI.refresh(true)
 end
 
@@ -74,7 +73,7 @@ function UI.drawNews()
     end
     local items, count, addons = NS.Feed()
     w.headline:SetText(NS.NewsCaption(count, addons))
-    w.undo:SetShown(state.undo ~= nil)
+    w.undo:SetShown(NS.CanUndo())
     w.auto:SetShown(not NS.IsDemo())
     w.auto:SetChecked(NS.DB.autoOpen == true)
     w.latest:SetShown(not NS.IsDemo())
@@ -104,13 +103,11 @@ function UI.createNews(w)
     w.latest.label:SetTextColor(0.2,0.12,0.06)
     w.auto = UI.check(w, L("Open at login"), function(value) NS.SetOption("autoOpen",value) end)
     w.auto:SetPoint("BOTTOMLEFT", 22, 15)
-    w.approve = UI.button(w, 270, function() confirm(w.displayedNews) end, L("Mark displayed as read"))
+    w.approve = UI.button(w, 270, nil, L("Mark displayed as read"))
+    UI.setPageClick(w.approve, function() confirm(w.displayedNews) end)
     w.approve:SetPoint("BOTTOM", 0, 19)
     w.undo = UI.button(w, 126, function()
-        for _, post in ipairs(state.undo) do
-            for _, release in ipairs(post.releases) do NS.SetUnread(post.name, release.id, true) end
-        end
-        state.undo = nil
+        NS.UndoRead()
         UI.refresh(true)
     end, L("Undo"))
     w.undo:SetPoint("LEFT", w.approve, "RIGHT", 8, 0)

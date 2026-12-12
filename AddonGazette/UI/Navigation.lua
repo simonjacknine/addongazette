@@ -31,7 +31,7 @@ function UI.navigate(view, addon, release, versions)
         history = {}
     end
     state.highlight = state.view == "search" and release and NS.Query(state.query) or nil
-    state.view, state.addon, state.release = view, addon, release
+    state.view, state.addon, state.releaseId = view, addon, release and release.id
     state.page, state.versions, state.scroll = 1, versions, nil
     UI.window.search:ClearFocus()
     UI.window.catalogSearch:ClearFocus()
@@ -41,14 +41,18 @@ end
 function UI.reset()
     state.category, state.filters, state.expanded = "all", {}, {}
     state.highlight = nil
-    state.undo, state.query, state.catalogQuery = nil, nil, nil
+    state.query, state.catalogQuery = nil, nil
     UI.window.search:SetText("")
     UI.window.catalogSearch:SetText("")
 end
 
+-- Cleanup can run with the detail open, hidden or lower in the Back stack.
 function UI.back()
-    local previous = table.remove(history)
-    if not previous then return UI.navigate("catalog") end
+    local previous
+    repeat
+        previous = table.remove(history)
+        if not previous then return UI.navigate("catalog") end
+    until not previous.releaseId or NS.GetRelease(previous.addon, previous.releaseId)
     for key in pairs(state) do state[key] = nil end
     for key, value in pairs(previous) do state[key] = value end
     UI.refresh()
@@ -57,7 +61,7 @@ function UI.back()
 end
 
 function UI.toggleVersions()
-    if state.versions and not state.release and history[#history].release then
+    if state.versions and not state.releaseId and history[#history].releaseId then
         -- A search hit can go straight to the overview. Allow browsing the
         -- full history too, while keeping Back pointed at the original hit.
         state.versions, state.page = nil, 1

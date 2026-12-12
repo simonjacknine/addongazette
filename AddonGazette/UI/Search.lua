@@ -12,9 +12,27 @@ function UI.searchBox(parent, key, width)
         revision = revision + 1
         local request = revision
         state[key] = self:GetText()
+        if not self:IsShown() then return end
+
+        -- Keep the previous rows visible during debounce, but never let a
+        -- click combine their old destination with the new search text.
+        local w = UI.window
+        local c = w.content
+        if key == "query" and state.view == "search" then
+            for i = 1, c.buttonCount do c.buttons[i]:SetEnabled(false) end
+            w.previous:SetEnabled(false)
+            w.next:SetEnabled(false)
+        elseif key == "catalogQuery" and state.view == "catalog" and not state.addon then
+            for i = 1, c.cardCount do
+                c.cards[i]:SetEnabled(false)
+                c.cards[i].star:SetEnabled(false)
+            end
+        else
+            return
+        end
+        state.page = 1
         C_Timer.After(0.18, function()
             if request ~= revision or not self:IsShown() then return end
-            state.page = 1
             UI.refresh(true)
         end)
     end)

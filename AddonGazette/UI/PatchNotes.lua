@@ -9,7 +9,21 @@ local roles = {
     warning = {color="#FF8080"}, unread = {color="#70DD70"},
 }
 
+-- A frame may represent another addon or release by mouse-up. Only accept
+-- a press from the same rendering. Keyboard clicks have no mouse-down.
+local revision = 0
+function UI.setPageClick(button, handler)
+    button:HookScript("OnMouseDown", function(self) self.pressRevision = revision end)
+    button:SetScript("OnClick", function(self, ...)
+        local pressed = self.pressRevision
+        self.pressRevision = nil
+        if pressed and pressed ~= revision then return end
+        if self:IsEnabled() ~= false then handler(self, ...) end
+    end)
+end
+
 function UI.beginPage()
+    revision = revision + 1
     local c = UI.window.content
     c.ruleCount = 0
     c.offset, c.labelCount, c.buttonCount, c.cardCount, c.logoCount, c.actionCount = 0, 0, 0, 0, 0, 0
@@ -107,7 +121,8 @@ function UI.actions(items)
         c.actionCount = c.actionCount + 1
         local button = c.actions[c.actionCount]
         if not button then
-            button = UI.button(c, item[2], activate)
+            button = UI.button(c, item[2])
+            UI.setPageClick(button, activate)
             c.actions[c.actionCount] = button
         end
         button:SetWidth(item[2])
@@ -128,7 +143,7 @@ function UI.link(title, callback, snippet)
     local button = c.buttons[c.buttonCount]
     if not button then
         button = CreateFrame("Button", nil, c)
-        button:SetScript("OnClick", activate)
+        UI.setPageClick(button, activate)
         local bg = button:CreateTexture(nil, "BACKGROUND")
         bg:SetAllPoints()
         bg:SetColorTexture(0.33, 0.26, 0.14, 0.28)
@@ -148,6 +163,7 @@ function UI.link(title, callback, snippet)
         c.buttons[c.buttonCount] = button
     end
     button:SetPoint("TOPLEFT", c, "TOPLEFT", 0, -c.offset)
+    button:SetEnabled(true)
     button.activate = callback
     applyFont(button.title, {color="#FFDF80"})
     button.title:SetText(title)

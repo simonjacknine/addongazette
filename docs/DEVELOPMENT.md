@@ -28,12 +28,19 @@ module. On `ADDON_LOADED`, Gazette repairs saved data, binds the public
 receiver and consumes the pending queue before setting up the launcher.
 Registration validates a full batch before advancing the archive anchor.
 Sorted lists are read-only to callers. Import and cleanup invalidate them.
+A missing installed ID below the anchor triggers a validated full fetch.
+Only that ID is restored, as read, without moving the anchor.
+Cleanup compares the exact archived records at preview and confirmation.
+The session's Undo set protects records from both cleanup paths. History
+stores IDs so navigation skips deleted details.
 
 The demo has its own subscriptions, read state, profiles and participants.
 The public receiver, diagnostic snapshots and minimap always refer to the
 live archive. Entering or leaving the demo clears view history and undo state.
-Settings apply to the live account. Alert summaries wait until login and the
-end of combat. They include each eligible unmuted addon once per session.
+Settings apply to the live account. Cleanup and its settings pause during
+the demo. The first successful registration queues eligible live IDs.
+Alert summaries wait until login and the end of combat. Delivery checks
+the subscription, mute and read state of queued items again.
 
 For provider changes update the [API reference](API.md), the
 [template](PROVIDER_TEMPLATE.md) and tests for both load orders. Do not
@@ -65,4 +72,10 @@ The frame mock exercises logic. Check rendering and interaction in the game.
   pages and verify the previous position. Check collapse, read and undo.
 - Return with `/gazette` and check that demo actions left live data alone.
   Verify minimap clicks, drag, settings, combat deferral and a late import.
-- Test cleanup on disposable data only. Check both cancellation and confirmation.
+- Use disposable data for cleanup. Check cancellation, changes between
+  preview and confirmation, Undo, and Back from a removed search hit.
+- While hovering or pressing a star, load an addon that sorts before it.
+  Check the tooltip, the cancelled click and a fresh click. Repeat with
+  Daily News actions. Verify old search results are disabled while typing.
+- Move the window with position saving disabled. Trigger an import and
+  check that it stays put until close. Verify that demo mode blocks cleanup.

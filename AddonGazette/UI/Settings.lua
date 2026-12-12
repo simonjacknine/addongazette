@@ -1,6 +1,18 @@
 local _, NS = ...
 local UI, L = NS.UI, NS.L
 
+local function cleanupSummary(plan)
+    local names, entries = {}, {}
+    for name in pairs(plan.byAddon) do names[#names + 1] = name end
+    table.sort(names)
+    for i = 1, math.min(3, #names) do
+        local name = names[i]
+        entries[i] = ("%s (%d)"):format(name, plan.byAddon[name])
+    end
+    if #names > 3 then entries[4] = "+" .. (#names - 3) end
+    return table.concat(entries, ", ")
+end
+
 function NS.SetupSettings()
     if not Settings or not Settings.RegisterCanvasLayoutCategory then return end
     local panel = CreateFrame("Frame")
@@ -41,31 +53,44 @@ function NS.SetupSettings()
     local page = option("pageSize", 222, 308)
 
     heading(L("Archive"), 280)
-    toggle("autoClean", "Keep 20 recent versions per addon on registration", 12, 306)
+    local autoClean = toggle("autoClean", "Keep 20 recent versions per addon on registration", 12, 306)
     local info = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
     info:SetWidth(510)
     info:SetPoint("TOPLEFT", 18, -348)
     info:SetJustifyH("LEFT")
-    info:SetText(L("Cleanup removes older read versions. Unread notes, the current version and the highest ID are protected."))
+    info:SetText(L("Cleanup keeps the installed version, the 20 newest versions, unread notes and any notes covered by Undo."))
     local message = panel:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+    panel.cleanupMessage = message
     message:SetPoint("TOPLEFT", info, "BOTTOMLEFT", 0, -50)
+    message:SetWidth(510)
+    message:SetJustifyH("LEFT")
+    message:SetMaxLines(3)
+    message:SetNonSpaceWrap(true)
 
+    local pending
     local function reset()
-        panel.preview = nil
+        pending, panel.preview = nil, nil
         panel.clean:SetText(L("Clean up archive"))
         panel.cancel:Hide()
-        message:SetText("")
+        local demo = NS.IsDemo()
+        panel.clean:SetEnabled(not demo)
+        autoClean:SetEnabled(not demo)
+        message:SetText(demo and L("Exit the demo to manage account cleanup.") or "")
     end
     panel.clean = UI.button(panel, 248, function()
-        local count = NS.Prune(20, true)
+        if NS.IsDemo() then return reset() end
+        local count, plan = NS.Prune(20, not pending, pending)
         if count == 0 then
             reset()
             message:SetText(L("Nothing to remove."))
-        elseif panel.preview == count then
+        elseif not plan then
             reset()
-            message:SetText(L("Removed: %d", NS.Prune(20)))
+            message:SetText(L("Removed: %d", count))
         else
-            panel.preview = count
+            local warning = pending and L("The selection changed. Check the affected addons again.")
+                or L("This permanently removes read notes from your account.")
+            message:SetText(warning .. "\n" .. cleanupSummary(plan))
+            pending, panel.preview = plan, count
             panel.clean:SetText(L("Permanently remove %d?", count))
             panel.cancel:Show()
         end
@@ -81,6 +106,7 @@ function NS.SetupSettings()
         reset()
     end
     panel:SetScript("OnShow", NS.RefreshSettings)
+    panel:SetScript("OnHide", reset)
     local category = Settings.RegisterCanvasLayoutCategory(panel, "Addon Gazette")
     Settings.RegisterAddOnCategory(category)
     return category

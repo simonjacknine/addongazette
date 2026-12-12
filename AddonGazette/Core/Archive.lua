@@ -4,12 +4,12 @@ local _, NS = ...
 
 local SCHEMA = 1
 local sorted = setmetatable({}, {__mode="k"})
-local db, participants, liveDB, liveParticipants, importing
+local db, participants, liveDB, liveParticipants, importing, undo
 
 local P = NS.Provider
 
-local function notify()
-    if NS.OnArchiveChanged then NS.OnArchiveChanged() end
+local function notify(registeredName)
+    if NS.OnArchiveChanged then NS.OnArchiveChanged(registeredName) end
 end
 
 -- Keep sort results outside SavedVariables. Invalidate only the archive
@@ -24,29 +24,49 @@ local function ordered(archive)
     return sorted[archive]
 end
 
-local function prune(archive, current, keep, preview)
-    local removed = 0
+-- Release tables are stable, account-local identities. Rebuilding the plan
+-- also rechecks unread flags and the installed version before any mutation.
+local function collect(plan, archive, current, keep)
     for index, release in ipairs(ordered(archive)) do
         local id = release.id
-        if index > keep and id ~= current and id ~= archive.highest and not archive.unread[id] then
-            if not preview then archive.releases[id] = nil end
-            removed = removed + 1
+        if index > keep and id ~= current and id ~= archive.highest and not archive.unread[id]
+            and not (undo and undo[release]) then
+            plan.entries[release] = archive
+            plan.count = plan.count + 1
         end
     end
-    if removed > 0 and not preview then sorted[archive] = nil end
-    return removed
 end
 
--- Cleanup is always scoped to the live account and requires an explicit
--- setting or confirmation. Never discard an anchor or an unread note.
-function NS.Prune(keep, preview)
-    local total = 0
-    for name, archive in pairs(liveDB.addons) do
-        local p = liveParticipants[name]
-        total = total + prune(archive, p and p.current, keep, preview)
+local function remove(plan)
+    for release, archive in pairs(plan.entries) do
+        archive.releases[release.id] = nil
+        sorted[archive] = nil
     end
-    if total > 0 and not preview then notify() end
-    return total
+end
+
+local function samePlan(plan, expected)
+    if plan.count ~= expected.count then return false end
+    for release, archive in pairs(plan.entries) do
+        if expected.entries[release] ~= archive then return false end
+    end
+    return true
+end
+
+-- A second return value means confirmation is still required.
+function NS.Prune(keep, preview, expected)
+    if NS.IsDemo() then return 0 end
+    local plan = {entries={}, count=0, byAddon={}}
+    for name, archive in pairs(liveDB.addons) do
+        local p, before = liveParticipants[name], plan.count
+        collect(plan, archive, p and p.current, keep)
+        if plan.count > before then plan.byAddon[name] = plan.count - before end
+    end
+    if preview or (expected and not samePlan(plan, expected)) then return plan.count, plan end
+    if plan.count > 0 then
+        remove(plan)
+        notify()
+    end
+    return plan.count
 end
 
 local function register(db, participants, name, provider)
@@ -86,8 +106,13 @@ local function register(db, participants, name, provider)
     }
     participants[name] = participant
     local archive = db.addons[name]
-    local after = archive and archive.highest
-    if not after or current > after then
+    local highest = archive and archive.highest
+    local recover = highest and current < highest and not archive.releases[current]
+    if not highest or current > highest or recover then
+        -- A missing installed ID needs a standard v1 full fetch. Validate the
+        -- batch as usual but never overwrite retained notes or rewind the anchor.
+        local after = highest
+        if recover then after = nil end
         importing = true
         local ok, response = pcall(fetch, after)
         local releases
@@ -100,20 +125,29 @@ local function register(db, participants, name, provider)
         end
         archive = archive or { releases = {}, unread = {} }
         local today = date and date("%Y-%m-%d")
-        for releaseId, release in pairs(releases) do
-            release.importedOn = today
-            archive.releases[releaseId] = release
-            if after or releaseId == current then archive.unread[releaseId] = true end
+        if recover then
+            releases[current].importedOn = today
+            archive.releases[current] = releases[current]
+        else
+            for releaseId, release in pairs(releases) do
+                release.importedOn = today
+                archive.releases[releaseId] = release
+                if after or releaseId == current then archive.unread[releaseId] = true end
+            end
+            archive.highest = current
         end
-        archive.highest = current
         db.addons[name] = archive
         sorted[archive] = nil
     end
-    if db.autoClean then prune(archive, current, 20) end
+    if db.autoClean and not NS.IsDemo() then
+        local plan = {entries={}, count=0}
+        collect(plan, archive, current, 20)
+        remove(plan)
+    end
     P.saveProfile(db, name, profile)
     participant.ready = true
     participant.provider = nil
-    if db == liveDB then notify() end
+    if db == liveDB then notify(name) end
     return true
 end
 
@@ -130,6 +164,7 @@ local function getStatus(name)
 end
 
 function NS.StartArchive(saved)
+    undo = nil
     liveDB, liveParticipants, importing = saved, {}, false
     db, participants = liveDB, liveParticipants
     NS.DB = liveDB
@@ -162,6 +197,7 @@ function NS.IsDemo()
 end
 
 function NS.ShowDemo(enabled)
+    undo = nil
     if enabled then
         local demoDB, demoParticipants = { addons = {}, subscriptions = {}, profiles = {}, muted = {} }, {}
         NS.PopulateDemo(function(name, provider)
@@ -171,6 +207,7 @@ function NS.ShowDemo(enabled)
     else
         db, participants = liveDB, liveParticipants
     end
+    if NS.RefreshSettings then NS.RefreshSettings() end
 end
 
 function NS.Retry(name)
@@ -256,6 +293,11 @@ local function eligible(archive, participant)
     return result
 end
 
+function NS.GetRelease(name, id)
+    local archive = db.addons[name]
+    return archive and archive.releases[id]
+end
+
 function NS.Releases(name, onlyUnread)
     local archive = db.addons[name]
     if onlyUnread then return eligible(archive, participants[name]) end
@@ -273,6 +315,17 @@ end
 
 function NS.UnreadCount(name)
     return countUnread(db.addons[name], participants[name])
+end
+
+-- Alerts always follow the real account, including while the demo is open.
+function NS.AlertIds(name)
+    local p, archive = liveParticipants[name], liveDB.addons[name]
+    if not p or not p.ready or not liveDB.subscriptions[name] or liveDB.muted[name] then return end
+    local ids = {}
+    for id in pairs(archive.unread) do
+        if id <= p.current then ids[id] = true end
+    end
+    if next(ids) then return ids end
 end
 
 function NS.NewsCount(live)
@@ -302,10 +355,29 @@ function NS.News(live)
     return result, total
 end
 
-function NS.MarkRead(news)
+-- Keep the last confirmation independent of navigation and SavedVariables.
+-- Cleanup skips this set until it is undone, replaced or the archive changes.
+function NS.MarkRead(news, remember)
+    local changes = {}
     for _, post in ipairs(news) do
-        for _, release in ipairs(post.releases) do NS.SetUnread(post.name, release.id, false) end
+        for _, release in ipairs(post.releases) do
+            if NS.IsUnread(post.name, release.id) then
+                if remember == true then changes[release] = post.name end
+                NS.SetUnread(post.name, release.id, false)
+            end
+        end
     end
+    if next(changes) then undo = changes end
+end
+
+function NS.CanUndo()
+    return undo ~= nil
+end
+
+function NS.UndoRead()
+    if not undo then return end
+    for release, name in pairs(undo) do NS.SetUnread(name, release.id, true) end
+    undo = nil
 end
 
 -- Accept the unambiguous German and English dates used by Next! while

@@ -20,6 +20,12 @@
 - Upgrades validate saved records and preserve readable notes. History and
   news render one page at a time. Sorted versions are cached outside saved
   data and search waits briefly while typing.
+- Cleanup pauses in the demo, rechecks the exact selection before deletion
+  and protects the last Undo. Back skips deleted notes. A downgrade can
+  recover missing installed notes while preserving the highest archived ID.
+- Deferred alerts recheck the original unread entries. Refreshes preserve
+  temporary window positions and cancel pending clicks on refreshed rows.
+  Search disables outdated results while typing.
 - [Provider API v1](docs/API.md) adds structured changes, optional author
   and locale, and registration diagnostics. Existing formats and IDs still
   work. The [provider template](docs/PROVIDER_TEMPLATE.md) includes fallbacks.

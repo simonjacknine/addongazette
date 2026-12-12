@@ -116,6 +116,339 @@ class GazetteTests(unittest.TestCase):
         self.load_window()
         self.lua.execute('NS.Open("news"); w=AddonGazetteWindow')
 
+    def open_account(self):
+        self.lua.execute((ROOT / "tests/wow_mock.lua").read_text())
+        self.lua.execute("""
+            NS = {}
+            function IsLoggedIn() return false end
+            function InCombatLockdown() return combat end
+            Settings = {
+                RegisterCanvasLayoutCategory=function(p) panel=p return p end,
+                RegisterAddOnCategory=function() end,
+            }
+            AddonGazetteDB={subscriptions={One=true}}
+            function versions(n)
+                local ids={}
+                for i=1,n do ids[i]=i end
+                return source(n,ids)
+            end
+        """)
+        for entry in (ADDON / "AddonGazette.toc").read_text().splitlines():
+            if entry.endswith(".lua"):
+                self.load(ADDON / entry, "AddonGazette")
+        self.lua.execute("""
+            dispatch("ADDON_LOADED","AddonGazette")
+            dispatch("PLAYER_LOGIN")
+            assert(AddonGazette.Register("One",versions(24)))
+            flush()
+            NS.Open("news")
+            w=AddonGazetteWindow
+            panel.scripts.OnShow(panel)
+            function clean()
+                click(panel.clean)
+                click(panel.clean)
+                flush()
+            end
+        """)
+
+    def test_demo_cancels_and_blocks_live_cleanup(self):
+        self.open_account()
+        self.lua.execute("""
+            click(panel.clean)
+            SlashCmdList.ADDONGAZETTE("demo")
+            clean()
+            assert(NS.DB.addons.One.releases[1], "demo deleted live notes")
+            assert(not panel.clean:IsEnabled() and not panel.cancel:IsShown())
+            assert(NS.Prune(20)==0)
+            click(w.exitDemo)
+            assert(panel.clean:IsEnabled())
+            click(panel.clean)
+            assert(#NS.Releases("One")==24 and panel.cancel:IsShown())
+        """)
+
+    def test_cleanup_reconfirms_changed_ids_even_at_same_count(self):
+        self.open_account()
+        self.lua.execute("""
+            start(NS.DB)
+            click(panel.clean)
+            assert(panel.preview==4)
+            assert(AddonGazette.Register("One",versions(1)))
+            assert(AddonGazette.Register("Other",versions(21)))
+            flush()
+            click(panel.clean)
+            assert(#NS.Releases("Other")==21 and #NS.Releases("One")==24,
+                "same-size replacement was deleted without preview")
+            assert(panel.cancel:IsShown())
+            click(panel.clean)
+            assert(#NS.Releases("Other")==20 and #NS.Releases("One")==21)
+            assert(NS.DB.addons.One.releases[1] and not NS.DB.addons.Other.releases[1])
+        """)
+
+    def test_cleanup_protects_the_whole_last_confirmation_only(self):
+        self.open_account()
+        self.lua.execute("""
+            NS.SetUnread("One",1,true)
+            NS.Open("news")
+            click(w.approve)
+            clean()
+            click(w.undo)
+            assert(NS.IsUnread("One",1) and NS.IsUnread("One",24), "partial undo")
+            assert(#NS.Releases("One")==21)
+            click(w.approve)
+            NS.SetUnread("One",24,true)
+            NS.Open("news")
+            click(w.approve)
+            clean()
+            assert(not NS.DB.addons.One.releases[1], "replaced undo still protected")
+            click(w.undo)
+            assert(NS.IsUnread("One",24))
+        """)
+
+    def test_deleted_detail_returns_to_search_after_reopening(self):
+        self.open_account()
+        self.lua.execute("""
+            NS.Open("search")
+            typeText(w.search,"change 1")
+            click(w.content.buttons[w.content.buttonCount])
+            assert(w.back:IsShown())
+            NS.Toggle()
+            clean()
+            NS.Toggle()
+            assert(w.search:IsShown() and w.search:GetText()=="change 1", "stale detail")
+            assert(w.content.buttonCount==10 and w.content.actionCount==0)
+        """)
+
+    def test_back_skips_deleted_search_hit_under_overview(self):
+        self.open_account()
+        self.lua.execute("""
+            NS.Open("search")
+            typeText(w.search,"change")
+            click(w.next)
+            click(w.content.buttons[1])
+            click(w.overview)
+            clean()
+            click(w.back)
+            assert(w.search:IsShown() and w.content.buttonCount==20, "history restored a removed hit")
+            assert(not w.next:IsShown())
+        """)
+
+    def test_combat_end_does_not_announce_a_manual_subscription(self):
+        self.open_account()
+        self.lua.execute("""
+            local sounds, messages=0,0
+            SOUNDKIT={MAP_PING=1}
+            function PlaySound() sounds=sounds+1 end
+            function print() messages=messages+1 end
+            NS.SetOption("autoOpen",true)
+            NS.SetOption("chat",true)
+            NS.SetOption("sound",true)
+            assert(AddonGazette.Register("B",versions(1)))
+            flush()
+            NS.Open("catalog")
+            click(w.content.cards[1].star)
+            assert(NS.IsSubscribed("B"))
+            NS.Toggle()
+            dispatch("PLAYER_REGEN_ENABLED")
+            assert(not NS.IsOpen() and sounds==0 and messages==0, "unexpected combat-end alert")
+            assert(AddonGazette.Register("Unrelated",versions(1)))
+            flush()
+            assert(not NS.IsOpen() and sounds==0 and messages==0)
+            NS.SetSubscribed("Late",true)
+            assert(AddonGazette.Register("Late",versions(1)))
+            flush()
+            assert(NS.IsOpen() and sounds==1 and messages==1)
+        """)
+
+    def test_deferred_alerts_recheck_only_the_original_unread_ids(self):
+        self.open_account()
+        self.lua.execute("""
+            combat=true
+            NS.SetOption("autoOpen",true)
+            NS.Toggle()
+            for _,name in ipairs({"Read","Muted","Paused"}) do
+                NS.SetSubscribed(name,true)
+                assert(AddonGazette.Register(name,versions(2)))
+            end
+            flush()
+            NS.SetUnread("Read",2,false)
+            NS.SetUnread("Read",1,true)
+            NS.SetMuted("Muted",true)
+            NS.SetSubscribed("Paused",false)
+            combat=false
+            dispatch("PLAYER_REGEN_ENABLED")
+            assert(not NS.IsOpen(), "alert included an unrelated unread ID")
+            NS.SetMuted("Muted",false)
+            dispatch("PLAYER_REGEN_ENABLED")
+            assert(not NS.IsOpen())
+        """)
+
+    def test_search_disables_obsolete_hits_until_the_new_results_render(self):
+        self.open_account()
+        self.lua.execute("""
+            NS.Open("search")
+            typeText(w.search,"change")
+            click(w.next)
+            local hit=w.content.buttons[1]
+            w.search:SetText("change 24")
+            w.search.scripts.OnTextChanged(w.search,true)
+            assert(hit:IsEnabled()==false, "obsolete search hit still clickable")
+            flush()
+            assert(hit:IsEnabled() and w.content.buttonCount==1)
+            click(hit)
+            assert(w.content.labels[4].text:find("24",1,true))
+            click(w.back)
+            assert(w.search:GetText()=="change 24" and w.content.buttonCount==1)
+        """)
+
+    def test_catalog_disables_obsolete_stars_while_filtering(self):
+        self.open_account()
+        self.lua.execute("""
+            assert(AddonGazette.Register("Two",versions(1)))
+            NS.Open("catalog")
+            flush()
+            local card=w.content.cards[1]
+            w.catalogSearch:SetText("Two")
+            w.catalogSearch.scripts.OnTextChanged(w.catalogSearch,true)
+            assert(card:IsEnabled()==false and card.star:IsEnabled()==false, "old catalog still active")
+            flush()
+            assert(card:IsEnabled() and card.star:IsEnabled() and card.addon=="Two")
+            click(card.star)
+            assert(NS.IsSubscribed("Two") and NS.IsSubscribed("One"))
+        """)
+
+    def test_temporary_position_survives_refresh_until_close_or_center(self):
+        self.open_account()
+        self.lua.execute("""
+            NS.SetOption("forgetPosition",true)
+            local function drag()
+                w.scripts.OnDragStart(w)
+                w.cx,w.cy=1200,675
+                w:SetPoint("CENTER",UIParent,"CENTER",240,135)
+                w.scripts.OnDragStop(w)
+            end
+            drag()
+            assert(AddonGazette.Register("Two",versions(1)))
+            flush()
+            NS.SetOption("fontSize",16)
+            assert(w.point[4]==240 and w.point[5]==135, "refresh reset the drag")
+            assert(not NS.DB.windowX and not NS.DB.windowY)
+            NS.CenterWindow()
+            assert(w.point[4]==-26 and w.point[5]==0)
+            drag()
+            NS.Toggle()
+            NS.Toggle()
+            assert(w.point[4]==-26 and w.point[5]==0)
+        """)
+
+    def test_rebound_cards_drop_old_tooltips_and_pending_clicks(self):
+        self.open_account()
+        self.lua.execute("""
+            NS.Open("catalog")
+            local card=w.content.cards[1]
+            local star=card.star
+            star.scripts.OnEnter(star)
+            if star.scripts.OnMouseDown then star.scripts.OnMouseDown(star,"LeftButton") end
+            assert(AddonGazette.Register("Aardvark",versions(1)))
+            flush()
+            assert(card.addon=="Aardvark" and not GameTooltip:IsOwned(star), "stale star tooltip")
+            click(star)
+            assert(not NS.IsSubscribed("Aardvark") and NS.IsSubscribed("One"), "retargeted subscription")
+            star.scripts.OnMouseDown(star,"LeftButton")
+            click(star)
+            assert(NS.IsSubscribed("Aardvark"))
+            card.scripts.OnEnter(card)
+            card.scripts.OnMouseDown(card,"LeftButton")
+            assert(AddonGazette.Register("Aaa",versions(1)))
+            flush()
+            click(card)
+            assert(not GameTooltip:IsOwned(card) and not w.back:IsShown())
+        """)
+
+    def test_rebound_news_buttons_cannot_acknowledge_new_arrivals(self):
+        self.open_account()
+        self.lua.execute("""
+            local action=w.content.actions[3]
+            for _,button in ipairs({action,w.approve}) do
+                if button.scripts.OnMouseDown then button.scripts.OnMouseDown(button,"LeftButton") end
+            end
+            NS.SetSubscribed("Aardvark",true)
+            assert(AddonGazette.Register("Aardvark",versions(1)))
+            flush()
+            click(action)
+            click(w.approve)
+            assert(NS.NewsCount()==2, "click acknowledged a different release")
+            click(action)
+            assert(NS.NewsCount()==1 and NS.IsUnread("One",24))
+        """)
+
+    def test_downgrade_restores_only_missing_installed_notes_as_read(self):
+        self.open_account()
+        self.lua.execute("""
+            local db=NS.DB
+            NS.SetUnread("One",2,true)
+            clean()
+            assert(not db.addons.One.releases[3])
+            local retained=db.addons.One.releases[2]
+            db.autoClean=true
+            start(db)
+            assert(AddonGazette.Register("One",versions(3)))
+            assert(db.addons.One.releases[3], "installed notes still missing")
+            assert(calls[2]=="first" and #NS.Releases("One")==22)
+            assert(not db.addons.One.releases[1] and db.addons.One.releases[2]==retained)
+            assert(NS.IsUnread("One",2) and not NS.IsUnread("One",3) and NS.IsUnread("One",24))
+            assert(NS.UnreadCount("One")==1 and AddonGazette.GetStatus("One").highest==24)
+            start(db)
+            assert(AddonGazette.Register("One",source(3,{})) and #calls==2)
+            start(db)
+            assert(AddonGazette.Register("One",source(25,{25})))
+            assert(calls[3]==24 and NS.UnreadCount("One")==3)
+        """)
+
+    def test_downgrade_bad_response_can_retry_without_mutating_the_archive(self):
+        self.open_account()
+        self.lua.execute("""
+            clean()
+            start(NS.DB)
+            local fixed=false
+            local ok,code=AddonGazette.Register("One",source(1,function()
+                return {{id=1,version=fixed and "1" or "wrong",lines={"restored"}}}
+            end))
+            assert(not ok and code=="invalid_batch", "missing downgrade validation")
+            assert(#NS.Releases("One")==20 and NS.IsUnread("One",24))
+            fixed=true
+            assert(NS.Retry("One"))
+            assert(#NS.Search("restored")==1 and NS.UnreadCount("One")==0)
+            assert(AddonGazette.GetStatus("One").highest==24)
+        """)
+
+    def test_demo_cannot_trigger_automatic_cleanup_of_late_live_imports(self):
+        self.open_account()
+        self.lua.execute("""
+            NS.SetOption("autoClean",true)
+            SlashCmdList.ADDONGAZETTE("demo")
+            assert(AddonGazette.Register("Late",versions(24)))
+            flush()
+            click(w.exitDemo)
+            assert(#NS.Releases("Late")==24, "live notes deleted during demo")
+            assert(NS.DB.autoClean)
+            start(NS.DB)
+            assert(AddonGazette.Register("Late",source(24,{})))
+            assert(#NS.Releases("Late")==20)
+        """)
+
+    def test_cleanup_preview_identifies_affected_addons(self):
+        self.open_account()
+        self.lua.execute("""
+            assert(AddonGazette.Register("Other",versions(21)))
+            assert(AddonGazette.Register("Small",versions(20)))
+            click(panel.clean)
+            local info=panel.cleanupMessage and panel.cleanupMessage:GetText() or ""
+            assert(info:find("One",1,true) and info:find("Other",1,true)
+                and not info:find("Small",1,true), "missing affected addons")
+            click(panel.cancel)
+            assert(not panel.cleanupMessage:GetText():find("One",1,true))
+        """)
+
     def test_only_confirm_rendered_news(self):
         self.open_ui()
         self.lua.execute("""
@@ -593,6 +926,22 @@ class GazetteTests(unittest.TestCase):
             local feed=NS.Feed()
             assert(#feed>0 and feed[1].release.version==installed)
             assert(feed[1].sortDate and feed[1].sortDate:match("^%d%d%d%d%-%d%d%-%d%d$"))
+        """)
+
+        self.lua.execute("""
+            local entries=NS.Releases("QuestTargets")
+            installed=entries[2].version
+            anchor=entries[1].id
+            NS.MarkRead(NS.News())
+            NS.Prune(1)
+            assert(#NS.Releases("QuestTargets")==1)
+            start(saved)
+        """)
+        load_next("GazetteProvider.lua")
+        self.lua.execute("""
+            local entries=NS.Releases("QuestTargets")
+            assert(#entries==2 and entries[2].version==installed, "Next! downgrade missing")
+            assert(AddonGazette.GetStatus("QuestTargets").highest==anchor and #NS.News()==0)
         """)
 
     def test_late_provider_opens_once_and_defers_during_combat(self):

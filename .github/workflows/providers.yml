@@ -56,3 +56,9 @@ jobs:
           node --test tests/generator.test.js
           python3 -m unittest discover -s tests -v
           python3 tools/build.py
+      - name: Check Gazette's own provider in the game ZIP
+        uses: ./
+        with:
+          mode: verify-zip
+          archive: dist/AddonGazette-1.0.0.zip
+          toc: AddonGazette/AddonGazette.toc

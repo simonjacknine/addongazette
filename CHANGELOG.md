@@ -2,6 +2,8 @@
 
 ## 1.0.0
 
+- Addon Gazette now lists its own patch notes under Utilities in English
+  and German. Select its star to follow future updates in Daily News.
 - Daily News now sorts by date, counts unread releases and lets players
   collapse entries, focus on the latest version, acknowledge one update or
   an entire addon, and undo the last confirmation. Page-wide confirmation

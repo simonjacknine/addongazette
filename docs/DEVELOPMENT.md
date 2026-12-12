@@ -20,13 +20,17 @@ the account-wide `AddonGazetteDB` variable and the Lua load order.
 | `UI/Window.lua` | Window creation, screen bounds, dragging, shared controls and refresh |
 | `UI/Settings.lua`, `UI/Launcher.lua` | Native settings and minimap book |
 | `Core/Diagnostics.lua` | Read-only in-game provider checks in English and German |
+| `GazetteProvider.lua` | Gazette's own localized releases and API v1 registration |
 | `Core/Startup.lua` | Events, registration refresh, deferred alerts and slash commands |
 
 ## Runtime boundaries
 
 The TOC passes the technical addon name and a private namespace to each
 module. On `ADDON_LOADED`, Gazette repairs saved data, binds the public
-receiver and consumes the pending queue before setting up the launcher.
+receiver and consumes the pending queue. Before setting up the launcher,
+Gazette registers its own notes through `AddonGazette.Register`. This keeps
+all 256 queue slots available to other addons. The normal subscription and
+language refresh rules apply to Gazette too.
 Registration validates a full batch before advancing the archive anchor.
 Sorted lists are read-only to callers. Import and cleanup invalidate them.
 A missing installed ID below the anchor triggers a validated full fetch.
@@ -45,7 +49,14 @@ the demo. The first successful registration queues eligible live IDs.
 Alert summaries wait until login and the end of combat. Delivery checks
 the subscription, mute and read state of queued items again.
 
-For provider changes update the [API reference](API.md), the
+For each release, prepend a player-facing entry in
+[GazetteProvider.lua](../AddonGazette/GazetteProvider.lua) with English and
+German text, the TOC version and its [numeric ID](GENERATION.md#choose-a-release-id-strategy).
+Keep earlier entries intact. This module runs during Gazette startup.
+The [starter](../examples/Basic/GazetteProvider.lua) supports independent addons
+that may load before or after Gazette.
+
+For provider API changes update the [API reference](API.md), the
 [template](PROVIDER_TEMPLATE.md) and tests for both load orders. Do not
 reuse release IDs. When adding runtime files, update the TOC.
 
@@ -88,6 +99,9 @@ The frame mock exercises logic. Check rendering and interaction in the game.
 
 - Open `/gazette demo` in German and English. Check the parchment, icon
   frames, hover states, long titles, structured labels and dark text panels.
+- Run `/gazette check AddonGazette` and confirm `ready`. Look for one
+  **Addon Gazette** card in **Utilities**, subscribe, read its notes and
+  reload. Confirm the subscription and read state persist.
 - In demo search, select **Quest Atlas** and **Fixed**. Exit the demo and
   reopen Search. Verify the default dropdown labels and live addon list.
   Repeat in the other direction and with the **Reset** button.

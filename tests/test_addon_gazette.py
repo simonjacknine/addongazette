@@ -84,19 +84,98 @@ class GazetteTests(unittest.TestCase):
             flush()
             SlashCmdList.ADDONGAZETTE("")
             local w=AddonGazetteWindow
-            assert(w.content.actions[1].text=="Try the demo")
-            click(w.content.actions[1])
+            assert(w.content.actions[1].text=="Subscribe to all")
+            assert(w.content.actions[3].text=="Try the demo")
+            assert(not NS.IsSubscribed("AddonGazette") and NS.NewsCount()==0)
+            click(w.content.actions[3])
             assert(NS.IsDemo() and w.content.cardCount==20 and #NS.Search("preview")>0)
+            assert(not NS.Status("AddonGazette") and AddonGazette.GetStatus("AddonGazette").state=="ready")
             NS.UI.tabs[3].frame.activate(nil,"LeftButton",true)
             choose(w.dropdowns.kind,"Fixed")
             assert(w.content.buttonCount==5)
             click(w.content.buttons[1])
             assert(w.content.labels[1].text:len()>0)
             click(w.exitDemo)
-            assert(not NS.IsDemo() and w.content.cardCount==0 and NS.NewsCount()==0)
+            assert(not NS.IsDemo() and w.content.cardCount==1 and NS.NewsCount()==0)
+            local card=w.content.cards[1]
+            assert(card.addon=="AddonGazette" and card.label.text=="Addon Gazette")
+            assert(card.info.text:find(AddonGazette.GetStatus(card.addon).currentVersion,1,true))
+            assert(card.logo.asset==133741)
+            click(card.star)
+            assert(NS.IsSubscribed("AddonGazette") and NS.NewsCount()==1)
+            click(card)
+            click(w.mute)
+            assert(NS.IsMuted("AddonGazette") and not NS.AlertIds("AddonGazette"))
+            NS.Open("news")
+            assert(#w.displayedNews==1 and w.displayedNews[1].name=="AddonGazette")
+            click(w.approve)
+            assert(NS.NewsCount()==0)
             assert(not NS.UI.state.filters.kind)
             dispatch("DISPLAY_SIZE_CHANGED")
             assert(w:GetWidth()==940 and w:GetHeight()==620)
+        """)
+
+    def test_gazette_registers_its_own_notes_and_preserves_read_state_across_locales(self):
+        self.open_account()
+        toc = (ADDON / "AddonGazette.toc").read_text()
+        version = re.search(r"^## Version: (\S+)$", toc, re.MULTILINE)[1]
+        major, minor, patch = map(int, version.split("."))
+        release_id = major * 1_000_000 + minor * 1_000 + patch
+        self.assertIn("## X-AddonGazette: 1", toc.splitlines())
+        self.assertIn(f"## {version}", (ROOT / "CHANGELOG.md").read_text().splitlines())
+        self.lua.execute("""
+            local name, version, id = "AddonGazette", ...
+            local s = AddonGazette.GetStatus(name)
+            assert(s.state=="ready" and s.currentVersion==version and s.archivedVersion==version)
+            assert(s.current==id and s.importedCount==#NS.Releases(name) and s.currentLocale=="deDE")
+            assert(NS.UnreadCount(name)==1)
+            local profile = NS.Profile(name)
+            assert(profile.category=="utility" and profile.author=="SimonJackNine")
+            assert(#NS.Search("Tagesmeldungen",{addon=name,category="utility",kind="new"})>=1)
+            assert(not NS.IsSubscribed(name) and NS.IsUnread(name,s.current))
+            local messages={}
+            function print(text) messages[#messages+1]=text end
+            SlashCmdList.ADDONGAZETTE("check AddonGazette")
+            assert(table.concat(messages):find("ready") and table.concat(messages):find(version,1,true))
+            NS.SetSubscribed(name,true)
+            NS.SetMuted(name,true)
+            NS.SetUnread(name,s.current,false)
+            for _,locale in ipairs({"deDE","frFR","enUS","deDE"}) do
+                function GetLocale() return locale end
+                start(NS.DB)
+                assert(NS.RegisterGazette())
+                local status=AddonGazette.GetStatus(name)
+                local expected=locale=="deDE" and "deDE" or "enUS"
+                assert(status.importedCount==0 and status.archivedLocale==expected)
+                assert(#NS.Releases(name)==s.importedCount and NS.IsSubscribed(name) and NS.IsMuted(name))
+                assert(not NS.IsUnread(name,s.current) and NS.NewsCount()==0)
+                assert(#NS.Search(expected=="deDE" and "Tagesmeldungen" or "Daily News",{addon=name})>=1)
+            end
+        """, version, release_id)
+
+    def test_gazette_keeps_all_external_queue_slots_and_one_catalog_entry(self):
+        self.lua.execute("""
+            AddonGazettePendingV1 = {}
+            for i=1,256 do
+                AddonGazettePendingV1[i]={"External"..i,source(1,{1})}
+            end
+            C_AddOns={
+                GetNumAddOns=function() return 1 end,
+                GetAddOnInfo=function(i) return "AddonGazette","Addon Gazette" end,
+                GetAddOnMetadata=function(i,key) if key=="X-AddonGazette" then return "1" end end,
+            }
+        """)
+        self.open_account()
+        self.lua.execute("""
+            local queue=AddonGazette.GetQueueStatus()
+            assert(queue.registered==256 and queue.failed==0 and not queue.overflow)
+            assert(AddonGazette.GetStatus("External256").state=="ready")
+            assert(AddonGazette.GetStatus("AddonGazette").state=="ready")
+            local count=0
+            for _,name in ipairs(NS.Catalog()) do
+                if name=="AddonGazette" then count=count+1 end
+            end
+            assert(count==1)
         """)
 
     def load_window(self):
@@ -282,6 +361,8 @@ class GazetteTests(unittest.TestCase):
             assert(AddonGazette.Register("B",versions(1)))
             flush()
             NS.Open("catalog")
+            typeText(w.catalogSearch,"B")
+            assert(w.content.cards[1].addon=="B")
             click(w.content.cards[1].star)
             assert(NS.IsSubscribed("B"))
             NS.Toggle()
@@ -1143,7 +1224,7 @@ class GazetteTests(unittest.TestCase):
             Minimap=CreateFrame("Frame")
         """)
         self.load_window()
-        for module in ("UI/Settings", "UI/Launcher", "Core/Startup"):
+        for module in ("UI/Settings", "UI/Launcher", "GazetteProvider", "Core/Startup"):
             self.load(ADDON / f"{module}.lua", "AddonGazette")
         self.lua.execute("""
             dispatch("ADDON_LOADED","AddonGazette")
@@ -1378,6 +1459,7 @@ class GazetteTests(unittest.TestCase):
         self.load(ADDON / "Dev/Demo.lua", "AddonGazette")
         self.load(ADDON / "UI/Settings.lua", "AddonGazette")
         self.load(ADDON / "UI/Launcher.lua", "AddonGazette")
+        self.load(ADDON / "GazetteProvider.lua", "AddonGazette")
         self.load(main, "AddonGazette")
         self.lua.execute("""
             local frame = frames[1]

@@ -522,6 +522,13 @@ registration so the callback can return records directly.
 [Local validator](VALIDATION.md) · [GitHub Action](VALIDATION.md#github-action)
 · [Five downloadable projects](../examples/README.md)
 
+To check the receiver with only Gazette installed, run `/gazette check AddonGazette`.
+Its [built-in provider](../AddonGazette/GazetteProvider.lua) registers through
+`AddonGazette.Register` after startup has drained the queue. Look for `ready`
+and a single **Addon Gazette** card under **Utilities**. For a separate addon,
+use the [standalone starter](../examples/Basic/GazetteProvider.lua) to support
+both load orders.
+
 Run `gazette validate GazetteProvider.lua --toc MyAddon.toc` from your
 addon directory after [setup](VALIDATION.md#local-check). For the in-game
 check, use your actual folder name with `/gazette check MyAddon`.

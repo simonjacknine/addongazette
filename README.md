@@ -45,9 +45,10 @@ folder contains `AddonGazette/AddonGazette.toc`. Run `/reload` in the game.
 
 ## Read your first update
 
-1. Open Gazette and select **Choose addons** or **Subscribe to all**. Gazette
-   can show updates only from participating addons. If the catalog is empty,
-   select **Try the demo**.
+1. Open Gazette and select **Choose addons** or **Subscribe to all**.
+   The catalog includes **Addon Gazette** under **Utilities**, even if
+   you have no other participating addons. Run `/gazette check AddonGazette`
+   to check its registration. Select **Try the demo** to explore sample updates.
 2. Select a star to subscribe or pause. Open the card to browse versions,
    mute alerts for that addon or mark an older release unread.
 3. In **Daily News**, expand individual entries or show only the latest

@@ -1,10 +1,12 @@
 ## Interface: 16001
 ## Title: Addon Gazette
+## Author: SimonJackNine
 ## Category: Misc
 ## Notes: Local patch notes from participating addons.
 ## Notes-deDE: Lokale Patchnotes teilnehmender Addons.
 ## Version: 1.0.0
 ## IconTexture: Interface/Icons/INV_Misc_Book_09
+## X-AddonGazette: 1
 ## SavedVariables: AddonGazetteDB
 
 Core/Localization.lua
@@ -22,4 +24,5 @@ UI/Window.lua
 UI/Settings.lua
 UI/Launcher.lua
 Core/Diagnostics.lua
+GazetteProvider.lua
 Core/Startup.lua

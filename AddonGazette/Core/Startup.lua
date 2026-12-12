@@ -61,6 +61,7 @@ frame:SetScript("OnEvent", function(self, event, loaded)
         self:UnregisterEvent("ADDON_LOADED")
         if type(AddonGazetteDB) ~= "table" then AddonGazetteDB = {} end
         NS.StartArchive(AddonGazetteDB)
+        NS.RegisterGazette()
         NS.SetupLauncher()
         if IsLoggedIn() then
             loggedIn = true

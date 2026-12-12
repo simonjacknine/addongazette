@@ -3,12 +3,22 @@
 ## Category: Misc
 ## Notes: Local patch notes from participating addons.
 ## Notes-deDE: Lokale Patchnotes teilnehmender Addons.
-## Version: 0.1.10-dev
-## IconTexture: Interface\Icons\INV_Misc_Book_09
+## Version: 1.0.0
+## IconTexture: Interface/Icons/INV_Misc_Book_09
 ## SavedVariables: AddonGazetteDB
 
-Core\Archive.lua
-Dev\Demo.lua
-UI\Window.lua
-UI\Launcher.lua
-Core\Startup.lua
+Core/Localization.lua
+Core/Database.lua
+Core/Provider.lua
+Core/Archive.lua
+Core/Search.lua
+Dev/Demo.lua
+UI/Navigation.lua
+UI/PatchNotes.lua
+UI/Catalog.lua
+UI/DailyNews.lua
+UI/Search.lua
+UI/Window.lua
+UI/Settings.lua
+UI/Launcher.lua
+Core/Startup.lua

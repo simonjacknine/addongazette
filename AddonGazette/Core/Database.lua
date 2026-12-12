@@ -1,0 +1,89 @@
+-- Upgrade legacy account data in place. A damaged entry must not make
+-- unrelated providers, subscriptions or archived releases inaccessible.
+local _, NS = ...
+
+local function ensureTable(parent, key)
+    if type(parent[key]) ~= "table" then parent[key] = {} end
+    return parent[key]
+end
+
+local function repairArchive(name, entry, validRelease)
+    if type(entry) ~= "table" then return false end
+    local releases = ensureTable(entry, "releases")
+    local unread = ensureTable(entry, "unread")
+    local highest
+    for id, release in pairs(releases) do
+        if validRelease(name, id, release) then
+            if not highest or id > highest then highest = id end
+        else
+            releases[id] = nil
+        end
+    end
+    for id, value in pairs(unread) do
+        if not releases[id] or value ~= true then unread[id] = nil end
+    end
+    entry.highest = highest
+    return highest ~= nil
+end
+
+function NS.PrepareDatabase(db, validName, validRelease, validProfile)
+    for name, entry in pairs(ensureTable(db, "addons")) do
+        if not validName(name) or not repairArchive(name, entry, validRelease) then db.addons[name] = nil end
+    end
+    for name, profile in pairs(ensureTable(db, "profiles")) do
+        if not validName(name) or not validProfile(name, profile) then db.profiles[name] = nil end
+    end
+    for _, key in ipairs({"subscriptions", "muted"}) do
+        for name, value in pairs(ensureTable(db, key)) do
+            if not validName(name) or value ~= true then db[key][name] = nil end
+        end
+    end
+    db.dbVersion = 1
+end
+
+local switches = {
+    hideMinimap=true, hideCount=true, hideGlow=true, autoOpen=true, chat=true,
+    sound=true, collapse=true, latestOnly=true, forgetPosition=true,
+    autoClean=true, welcomed=true,
+}
+local choices = {
+    pageSize = {1, 3, 5, 10},
+    fontSize = {14, 16, 18},
+    scale = {0.8, 0.9, 1, 1.1, 1.2},
+}
+local defaults = {pageSize=5, fontSize=14, scale=1}
+
+local function optionValue(key, value)
+    if switches[key] then return value == true or nil end
+    for _, allowed in ipairs(choices[key] or {}) do
+        if allowed == value then return value end
+    end
+    return defaults[key]
+end
+
+function NS.PrepareOptions(db)
+    for key in pairs(switches) do db[key] = optionValue(key, db[key]) end
+    for key in pairs(choices) do db[key] = optionValue(key, db[key]) end
+    for _, key in ipairs({"windowX", "windowY"}) do
+        if type(db[key]) ~= "number" or not (math.abs(db[key]) <= 1) then db[key] = nil end
+    end
+end
+
+function NS.SetOption(key, value)
+    if not switches[key] and not choices[key] then return end
+    local db = NS.DB
+    db[key] = optionValue(key, value)
+    if db.forgetPosition then db.windowX, db.windowY = nil, nil end
+    if NS.UpdateLauncher then NS.UpdateLauncher() end
+    if NS.RefreshSettings then NS.RefreshSettings() end
+    if NS.Refresh then NS.Refresh() end
+end
+
+function NS.CycleOption(key)
+    local list = choices[key]
+    for index, value in ipairs(list) do
+        if value == NS.DB[key] then
+            return NS.SetOption(key, list[index % #list + 1])
+        end
+    end
+end

@@ -1,28 +1,29 @@
 -- Sample providers pass through the same validation as live providers. The
 -- archive supplies an in-memory receiver and subscription table.
 local _, NS = ...
+local L = NS.L
 
 local catalog = {
-    { "quests", "Quest Atlas", "Zeigt offene Quests nach Zone.", 134269, "Filter für die aktuelle Zone" },
-    { "quests", "Route Scout", "Hilft beim Planen von Levelrouten.", 133733, "Neue Wegpunkte für Tanaris" },
-    { "quests", "Lore Ledger", "Sammelt Questdialoge im lokalen Archiv.", 133734, "Kapitel nach Gebiet sortieren" },
-    { "quests", "Bounty Board", "Gruppiert seltene Ziele und Kopfgelder.", 133735, "Kopfgeldziele schneller finden" },
-    { "combat", "Duel Notes", "Hält Trainings- und Duellnotizen fest.", 135274, "Duellübersicht gestrafft" },
-    { "combat", "Shield Rhythm", "Zeigt defensive Abklingzeiten.", 133736, "Anzeige für zwei Aufladungen" },
-    { "combat", "Threat Watch", "Hebt Ziele mit wechselnder Bedrohung hervor.", 133737, "Status für wechselnde Ziele" },
-    { "combat", "Arena Journal", "Ordnet die lokale Arena-Chronik.", 133738, "Suchfeld für Begegnungen" },
-    { "interface", "Frame Canvas", "Verwaltet das Layout der eigenen Fenster.", 134063, "Raster für kleinere Fenster" },
-    { "interface", "Clear Tooltips", "Bietet kompakte Zusatzinfos im Tooltip.", 133739, "Weniger Zeilen im Tooltip" },
-    { "interface", "Bag Labels", "Ergänzt Beschriftungen für Taschen.", 133740, "Kurzlabels für Materialtaschen" },
-    { "interface", "Chat Folio", "Ordnet lokale Chatnotizen nach Kanal.", 133741, "Kanäle farblich unterscheiden" },
-    { "utility", "Craft Ledger", "Fasst persönliche Handwerksaufträge zusammen.", 134520, "Rezeptnotizen in der Übersicht" },
-    { "utility", "Vendor List", "Verwaltet eine Einkaufsliste für Händler.", 133742, "Mengen direkt an der Liste ändern" },
-    { "utility", "Travel Pins", "Merkt häufig genutzte Reiseziele.", 133743, "Favoriten nach Kontinent filtern" },
-    { "utility", "Mail Sorter", "Gruppiert eingegangene Post nach Absender.", 133744, "Gruppierung bei großen Postfächern" },
-    { "other", "Pet Almanac", "Listet gesammelte Begleiter und Fundorte.", 133745, "Fundorte als eigene Rubrik" },
-    { "other", "Festival Log", "Sammelt Hinweise zu Feiertagen.", 133746, "Mehr Platz für Terminhinweise" },
-    { "other", "Tavern Tales", "Zeigt kurze Geschichten aus Azeroth.", 133747, "Neuer Eintrag für den Gasthof" },
-    { "other", "Fishing Journal", "Führt ein lokales Tagebuch über Fänge.", 354435, "Fangorte im Archiv durchsuchen" },
+    { "quests", "Quest Atlas", L("Shows unfinished quests by zone."), 134269, L("Filter by current zone") },
+    { "quests", "Route Scout", L("Helps you plan leveling routes."), 133733, L("New waypoints in Tanaris") },
+    { "quests", "Lore Ledger", L("Archives quest dialogue locally."), 133734, L("Sort chapters by area") },
+    { "quests", "Bounty Board", L("Groups rare encounters and bounties."), 133735, L("Find bounty targets faster") },
+    { "combat", "Duel Notes", L("Keeps practice and duel notes."), 135274, L("A shorter duel summary") },
+    { "combat", "Shield Rhythm", L("Tracks defensive cooldowns."), 133736, L("Display both charges") },
+    { "combat", "Threat Watch", L("Highlights targets with changing threat."), 133737, L("Status for changing targets") },
+    { "combat", "Arena Journal", L("Organizes your arena history."), 133738, L("Find encounters by name") },
+    { "interface", "Frame Canvas", L("Manages the layout of your frames."), 134063, L("Grid for smaller windows") },
+    { "interface", "Clear Tooltips", L("Shows compact tooltip details."), 133739, L("Shorter tooltips") },
+    { "interface", "Bag Labels", L("Adds labels to bags."), 133740, L("Short labels for reagent bags") },
+    { "interface", "Chat Folio", L("Organizes chat notes by channel."), 133741, L("Color-code channels") },
+    { "utility", "Craft Ledger", L("Summarizes your crafting orders."), 134520, L("Recipe notes in the overview") },
+    { "utility", "Vendor List", L("Manages a shopping list for vendors."), 133742, L("Adjust quantities directly in the list") },
+    { "utility", "Travel Pins", L("Saves frequent destinations."), 133743, L("Filter favorites by continent") },
+    { "utility", "Mail Sorter", L("Groups mail by sender."), 133744, L("Group mail in large inboxes") },
+    { "other", "Pet Almanac", L("Lists collected companions and their locations."), 133745, L("Location section for each pet") },
+    { "other", "Festival Log", L("Collects information about holidays."), 133746, L("More room for event dates") },
+    { "other", "Tavern Tales", L("Shows short stories from Azeroth."), 133747, L("A new tale at the inn") },
+    { "other", "Fishing Journal", L("Keeps a local fishing diary."), 354435, L("Search fishing spots in the archive") },
 }
 
 local function releasesFor(entry, index)
@@ -30,17 +31,25 @@ local function releasesFor(entry, index)
     local recent = { id = 3, version = "1.2.0", date = "2026-11-29", headline = change }
     local styled = {
         { text = change, align = "center", size = 20, font = "quest", color = "#FFD100", underline = true },
-        { text = "Die Änderungen sind in dieser Ausgabe vollständig nachlesbar.", font = "game" },
-        { text = "Hinweis zur Vorschau", align = "right", size = 12, font = "chat", color = "#A6D9FF" },
+        { text = L("All changes are included in this edition."), font = "game" },
+        { text = L("Preview note"), align = "right", size = 12, font = "chat", color = "#A6D9FF" },
     }
     local markdown = table.concat({
-        "### Neu", "- **" .. change .. "**",
-        "- Details lassen sich im Archiv nachschlagen.", "",
-        "### Behoben", "Die Ansicht bleibt beim Wechsel der Kategorie stabil.", "",
-        "Hinweis zur **Vorschau**.",
+        "### " .. L("New"), "- **" .. change .. "**",
+        "- " .. L("Look up the details in the archive."), "",
+        "### " .. L("Fixed"), L("Switching categories keeps the view stable."), "",
+        L("A note on the **preview**."),
     }, "\n")
-    if index % 3 == 0 then
-        recent.lines = { change, "Hinweis zur Vorschau" }
+    if index % 4 == 1 then
+        recent.changes = {
+            {type="new", text=change},
+            {type="improved", text=L("Look up the details in the archive.")},
+            {type="fixed", text=L("Switching categories keeps the view stable.")},
+            {type="important", text=L("Preview note")},
+        }
+        recent.lines = {change}
+    elseif index % 3 == 0 then
+        recent.lines = { change, L("Preview note") }
     elseif index % 3 == 1 then
         recent.markdown = markdown
     else
@@ -48,9 +57,9 @@ local function releasesFor(entry, index)
     end
 
     return {
-        { id = 1, version = "1.0.0", date = "2026-11-10", lines = { "Erste Version von " .. entry[2] .. "." } },
+        { id = 1, version = "1.0.0", date = "2026-11-10", lines = { L("First release of %s.", entry[2]) } },
         { id = 2, version = "1.1.0", date = "2026-11-20",
-            markdown = "### Änderungen\n- Die **Übersicht** lädt schneller.\n- Einstellungsnamen wurden vereinheitlicht." },
+            markdown = L("### Changes\n- The **overview** loads faster.\n- Settings now have consistent names.") },
         recent,
     }
 end
@@ -63,7 +72,8 @@ function NS.PopulateDemo(register, subscriptions)
             schemaVersion = 1,
             currentReleaseId = 3,
             currentVersion = "1.2.0",
-            profile = { category = entry[1], title = entry[2], description = entry[3], logo = entry[4] },
+            profile = { category = entry[1], title = entry[2], description = entry[3], logo = entry[4],
+                author = "Gazette Demo", locale = GetLocale() == "deDE" and "deDE" or "enUS" },
             getReleases = function(after)
                 local result = {}
                 for _, release in ipairs(releases) do

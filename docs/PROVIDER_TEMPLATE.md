@@ -36,6 +36,12 @@ local releases = {
         id = 2,
         version = "1.1.0",
         headline = "Quest filters",
+        date = "2026-12-12",
+        changes = {
+            {type = "new", text = "Save your quest filters between sessions."},
+            {type = "improved", text = "Filter quests by zone."},
+            {type = "fixed", text = "The search keeps focus when the list updates."},
+        },
         markdown = [=[
 ### Added
 - Save your **quest filters** between sessions.
@@ -62,6 +68,8 @@ local provider = {
     profile = {
         title = "My Quest Addon",
         category = "quests",
+        author = "My Team",
+        locale = "enUS",
         description = "Find quests and save your preferred filters.",
         -- logo = "Media/GazetteLogo.tga",
     },
@@ -80,7 +88,10 @@ local provider = {
 local receiver = _G.AddonGazette
 if type(receiver) == "table" and receiver.apiVersion == 1
     and type(receiver.Register) == "function" then
-    receiver.Register(addonName, provider)
+    local ok, code = receiver.Register(addonName, provider)
+    if not ok then
+        print(addonName, "Gazette", code)
+    end
 else
     local pending = _G.AddonGazettePendingV1
     if type(pending) ~= "table" then
@@ -93,8 +104,13 @@ end
 
 - **Category.** Choose `quests`, `combat`, `interface`, `utility`, or `other`.
 - **Logo.** To use your own, uncomment `logo` and ship a square TGA or BLP at
-  that relative path. Gazette displays it at 44 × 44 UI units.
-- **Formatting.** Write headings, bullets, and `**emphasis**` in `markdown`.
+  that relative path. Gazette displays it at 48 × 48 UI units.
+- **Language.** Set `locale` to the language you actually supply and change
+  or remove the sample author name.
+- **Formatting.** Gazette 1.0.0 uses [structured changes](API.md#structured-changes)
+  first. Use `new`, `improved`, `fixed` or `important`. Omit `changes` to
+  display rich blocks or Markdown. The example includes older-client fallbacks.
+  Write headings, bullets and `**emphasis**` in `markdown`.
   Keep one string per line in `lines` as the plain-text fallback. Use
   [formatted blocks](API.md#formatted-blocks) for custom alignment or colors.
 - **Next release.** Append a record with a higher integer ID and update its
@@ -103,7 +119,8 @@ end
 ## 3. Test in WoW Forever
 
 - [ ] Run `/reload`, open `/gazette`, and find your addon in the catalog.
-- [ ] Check the name, category, description tooltip, and logo.
+- [ ] Check the name, category, description tooltip, author, locale and logo.
+- [ ] Filter the search by **Fixed** and verify your note appears. Check [diagnostics](API.md#diagnostics) if the import fails.
 - [ ] Open the archive and search for a phrase from your patch notes.
 - [ ] Subscribe and check that your latest release appears in **Daily News**.
 - [ ] After appending a new release, reload and check that the existing history

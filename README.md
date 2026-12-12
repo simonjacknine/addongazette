@@ -1,18 +1,48 @@
-# Addon Gazette
+# Addon Gazette 1.0.0
 
-**In-game patch notes for WoW Forever.** Browse and search updates from
-participating addons, and subscribe to see new releases in **Daily News**.
+**In-game patch notes for WoW Forever.** Browse participating addons, subscribe
+to updates and search your account-wide archive. Everything runs locally.
 
-[Install from source](#install) · [Provider template](docs/PROVIDER_TEMPLATE.md) · [API reference](docs/API.md) · [Development guide](docs/DEVELOPMENT.md)
+[Install](#install) · [What's new](CHANGELOG.md) · [Provider template](docs/PROVIDER_TEMPLATE.md) · [API v1 reference](docs/API.md) · [Development](docs/DEVELOPMENT.md)
 
 ## Install
 
 Copy the [`AddonGazette/`](AddonGazette/) folder into
-`World of Warcraft/_forever_/Interface/AddOns/`. In-game, run `/reload` if
-WoW is already open.
+`World of Warcraft/_forever_/Interface/AddOns/`. Check that the resulting
+folder contains `AddonGazette/AddonGazette.toc`. Run `/reload` in the game.
 
 | Open | What you get |
 | --- | --- |
-| `/gazette` | Catalog, Daily News, and search |
-| `/gazette demo` | 20 fictional addons with sample patch notes |
-| Minimap book | Left-click for Gazette. Right-click for settings. |
+| `/gazette` | Toggle Gazette or return from the demo to the live catalog |
+| `/gazette demo` | Try all four content formats with 20 fictional addons |
+| Minimap book | Left-click to toggle, middle-click for the catalog, right-click for settings. Drag to reposition. |
+
+## Read your first update
+
+1. Open Gazette and select **Choose addons** or **Subscribe to all**. Gazette
+   can show updates only from participating addons. If the catalog is empty,
+   select **Try the demo**.
+2. Select a star to subscribe or pause. Open the card to browse versions,
+   mute alerts for that addon or mark an older release unread.
+3. In **Daily News**, expand individual entries or show only the latest
+   unread version per addon. Mark a release, all eligible updates for an
+   addon or the expanded entries on the current page as read. **Undo**
+   restores the last confirmation in this session.
+4. Search the archive by name, version, headline or text. Combine filters
+   for addon, category, change type, subscriptions and unread status. Open
+   a result and press **Back** to return to the same page.
+
+## Settings
+
+Drag the window to move it. Use **Settings → AddOns → Addon Gazette** for
+window scale, text size, position, page size and notifications. The default
+page shows five releases. Chat, sound, opening at login and automatic archive
+cleanup start disabled. Each addon can mute its alerts while staying in the feed.
+
+Manual cleanup asks for confirmation. Both cleanup modes protect unread
+entries, the newest 20 IDs per addon and the currently registered version.
+**Older read notes removed by cleanup may be unrecoverable.** The next import
+continues from the highest archived ID. See [retention details](docs/API.md#reading-display-and-retention).
+
+The interface and demo support German and English. Providers choose the
+language of their own notes.

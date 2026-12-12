@@ -1,7 +1,15 @@
-# Addon Gazette provider API v1
+# Addon Gazette 1.0.0 · Provider API v1
 
 Publish patch notes with the addon you already ship. Gazette reads them locally
 on WoW Forever and gives players a searchable archive and an opt-in news feed.
+
+**Upgrading an existing provider?** Keep `schemaVersion = 1` and your current
+ID sequence. Existing `lines`, `markdown` and `blocks` providers keep working.
+Version 1.0.0 adds [structured changes](#structured-changes), author and
+language [metadata](#addon-profile), and [registration diagnostics](#diagnostics).
+These are opt-in. The addon release number and the API version are independent.
+
+[Quickstart](#quickstart) · [Registration](#registration) · [Archive](#release-ids-and-archive-behavior) · [Formats](#content-formats) · [Limits](#batch-limits) · [Profile](#addon-profile) · [Diagnostics](#diagnostics) · [Errors](#errors) · [Testing](#testing)
 
 ## Quickstart
 
@@ -12,7 +20,7 @@ with the [provider template](PROVIDER_TEMPLATE.md).
 2. Add `GazetteProvider.lua` to your TOC after any files it uses. Optionally add
    `## X-AddonGazette: 1` to show your addon in the catalog before it loads.
 3. Reload WoW Forever, open `/gazette`, and select your addon under **All**.
-   Subscribe in the addon detail view to see the newest note in **Daily News**.
+   Select the star on its card or subscribe in the detail view. Open **Daily News** to see its latest update.
 
 ```lua
 local addonName = ...
@@ -21,6 +29,11 @@ local release = {
     id = 1,
     version = "1.0.0",
     headline = "Quest filters",
+    date = "2026-12-12",
+    changes = {
+        { type = "new", text = "Quest filters can now be saved." },
+        { type = "improved", text = "The search includes quest givers." },
+    },
     markdown = [[
 ### Added
 - **Quest filters** can now be saved.
@@ -37,6 +50,12 @@ local provider = {
     schemaVersion = 1,
     currentReleaseId = release.id,
     currentVersion = release.version,
+    profile = {
+        title = "Quest Tools",
+        category = "quests",
+        author = "Quest Tools Team",
+        locale = "enUS",
+    },
     getReleases = function(afterReleaseId)
         if afterReleaseId == nil or release.id > afterReleaseId then
             return { release }
@@ -59,11 +78,12 @@ else
 end
 ```
 
-This example works in either load order and includes a plain-text fallback.
+The quickstart supplies three representations of the same notes. Gazette
+1.0.0 uses `changes`. Older receivers can use `markdown` or `lines`. This
+also covers loading your addon before Gazette, when feature flags are
+unavailable. The provider does not need to be listed as a dependency.
 When you ship a second release, keep the first record and give the new one
 a higher ID. See [the two-release example](#the-fetch-callback).
-
-[Registration](#registration) · [Release IDs and archive behavior](#release-ids-and-archive-behavior) · [Content formats](#content-formats) · [Addon profile](#addon-profile) · [Errors](#errors) · [Testing](#testing)
 
 ## Registration
 
@@ -87,7 +107,7 @@ when their own files load.
 | `currentReleaseId` | integer | Required. Installed release ID, from 1 to 2,147,483,647. |
 | `currentVersion` | string | Required. Visible version, up to 80 bytes. When Gazette fetches a batch, the record whose `id` equals `currentReleaseId` must have exactly this `version` string. |
 | `getReleases` | function | Required. Returns a dense array of available releases. |
-| `profile` | table | Optional. Catalog name, category, description, and logo. |
+| `profile` | table | Optional. Catalog name, category, description, logo, author and locale. |
 
 If Gazette loads first, use the receiver when available. If your addon loads
 first, append the pair `{ addonName, provider }` to
@@ -104,6 +124,9 @@ check on `features` when checking support in an older receiver.
 | `features.styledBlocks` | 0.1.2 | Formatted blocks |
 | `features.markdown` | 0.1.3 | Markdown subset |
 | `features.addonProfiles` | 0.1.4 | Catalog profile and logo |
+| `features.structuredChanges` | 1.0.0 | Typed, searchable change entries with localized labels |
+| `features.providerMetadata` | 1.0.0 | Optional `profile.author` and `profile.locale` |
+| `features.diagnostics` | 1.0.0 | `AddonGazette.GetStatus(addonName)` |
 
 You can ship Markdown or blocks together with `lines` to cover older receivers
 in both load orders. This also works when the receiver is unavailable at the
@@ -176,6 +199,28 @@ longer in the bundled history, Gazette can show it only if it was previously
 archived. Subscriptions and read status are account-wide and controlled in Gazette.
 A paused subscription still has searchable patch notes.
 
+### Reading, display and retention
+
+- The catalog opens five releases at a time by default. Page size changes
+  presentation only. The version overview and search provide direct access
+  to every retained release.
+- Daily News shows eligible unread releases from subscribed, registered
+  providers. Its optional latest-only view selects the highest unread ID
+  per addon. The displayed-page action acknowledges only expanded entries
+  on that page. A separate addon-wide action includes all eligible unread
+  releases for that addon at render time. Both use a snapshot and support undo.
+- News and date-sorted search prefer `YYYY-MM-DD` and also recognize
+  `DD.MM.YYYY` and English dates such as `Dec 11, 2026`. They use the import
+  day when the supplied date is missing or invalid. Older notes with neither
+  date appear last. Ties use technical addon name, then descending ID.
+- Players may clean up older read notes manually or enable cleanup during
+  registration. The most recent 20 IDs per addon, the highest archive ID,
+  the currently registered ID and unread releases are protected. Cleanup
+  defaults to off. Deleted history is not fetched again from an unchanged
+  provider. Bundle the history you want a first-time user to see.
+- Demo subscriptions and read actions live in memory. Public registrations
+  and diagnostics always use the live account archive.
+
 ## Content formats
 
 A release is a plain Lua table with these fields.
@@ -186,11 +231,49 @@ A release is a plain Lua table with these fields.
 | `version` | Required. Display string up to 80 bytes. |
 | `headline` | Optional. Short title up to 240 bytes. |
 | `date` | Optional. Display string up to 48 bytes. ISO dates such as `2026-11-29` work well. |
-| `lines`, `markdown`, `blocks` | Include at least one. The current receiver chooses `blocks` first, then `markdown`, then `lines`. |
+| `changes`, `blocks`, `markdown`, `lines` | Include at least one. Precedence in 1.0.0 is `changes` → `blocks` → `markdown` → `lines`. |
 
 Use UTF-8 text. Array containers are dense, one-based Lua tables without
 metatables. A selected format must be valid even when a fallback is present.
 Gazette treats provider-supplied WoW markup as literal text.
+
+### Structured changes
+
+Use `changes` for uniform styling and filtering by change type. Each entry
+is a plain table with a required lowercase `type` and a required `text`
+string of 1–2,048 bytes. Use one line of plain text per entry. Order is
+preserved. Gazette localizes the labels, while your addon supplies the
+translated content. Search matches the plain text, version, headline and
+addon name. The type filter limits body matches to lines of that type.
+
+| Type | Meaning | Example |
+| --- | --- | --- |
+| `new` | A feature becomes available | Saved filters |
+| `improved` | Existing behavior changes | Faster search |
+| `fixed` | A problem is corrected | Restored scroll position |
+| `important` | Players need to know or act | Review a setting |
+
+```lua
+local release = {
+    id = 12, version = "1.4.0", date = "2026-12-12",
+    headline = "Quest list update",
+    changes = {
+        {type = "new", text = "Save your quest filters."},
+        {type = "improved", text = "Search updates faster."},
+        {type = "fixed", text = "The list remembers your scroll position."},
+        {type = "important", text = "Review your zone setting."},
+    },
+    lines = {},
+}
+for i, change in ipairs(release.changes) do
+    release.lines[i] = change.text
+end
+```
+
+This snippet builds an individual release and derives a fallback without
+duplicating the text. An unknown type, missing text or sparse array rejects
+the whole requested batch with `invalid_batch`, even if valid `lines` are
+present. Providers that need custom styles can keep using `blocks` alone.
 
 ### Plain text
 
@@ -263,12 +346,12 @@ as in `Media/Italic.ttf`.
 | Limit | Maximum |
 | --- | --- |
 | Releases per requested batch | 256 |
-| Lines, blocks, or parsed Markdown elements per release | 192 |
-| One line, block, or parsed Markdown element | 2,048 bytes |
+| Changes, lines, blocks, or parsed Markdown elements per release | 192 |
+| One change text, line, block, or parsed Markdown element | 2,048 bytes |
 | Total selected content per fetch | 512 KiB |
 
 The batch budget counts input Markdown bytes, or the text bytes in your
-selected `blocks` or `lines`. Keep bundled history within these limits
+selected `changes`, `blocks` or `lines`. Unselected fallbacks do not count. Keep bundled history within these limits
 for a first import as well as for incremental fetches. Gazette strips the
 supported emphasis syntax from searchable Markdown text and stores the
 language it received on import.
@@ -284,6 +367,8 @@ profile = {
     category = "quests",
     description = "Find quest targets and filter the quest list.",
     logo = "Media/GazetteLogo.tga",
+    author = "Quest Tools Team",
+    locale = "enUS",
 }
 ```
 
@@ -292,9 +377,11 @@ profile = {
 | `title` | Optional display name up to 96 bytes. Falls back to the TOC title, then to the technical addon name. |
 | `category` | Optional. Use `"quests"`, `"combat"`, `"interface"`, `"utility"`, or `"other"`. Omission uses Other. |
 | `description` | Optional tooltip text up to 240 bytes. Use one line of plain text. |
+| `author` | Optional plain-text byline, up to 96 bytes. |
+| `locale` | Optional language of the supplied content, two lowercase and two uppercase letters such as `enUS` or `deDE`. This field is descriptive. Select translated texts before registration. |
 | `logo` | Optional positive WoW FileDataID or relative `.tga`/`.blp` asset path up to 160 bytes. Bundle the asset in your addon and use forward slashes without a leading slash, as in `Media/GazetteLogo.tga`. |
 
-Gazette displays logos at 44 × 44 UI units in the catalog and the news feed.
+Gazette displays logos at 48 × 48 UI units in the catalog and the news feed.
 A square 64 × 64 source image is suitable. A missing or unloadable logo falls
 back to the Gazette book. The catalog's **All** and **Subscribed** tabs are
 player filters. Assign an actual category key to your provider.
@@ -309,6 +396,35 @@ A valid registration for the same addon name with a different release ID
 in that session returns `already_registered`. Reload the UI to register the
 newly installed ID. Supplying a profile replaces its fields as a whole.
 Omit `profile` to retain the stored profile.
+
+## Diagnostics
+
+Call `GetStatus` after Gazette has loaded. It returns a fresh table and
+does not run the fetch callback. It is also useful after a queued
+registration. Here is a Lua snippet to put in the provider addon when
+testing, for example in a login handler.
+
+```lua
+local addonName = ...
+local api = _G.AddonGazette
+if api and api.features and api.features.diagnostics then
+    local status = api.GetStatus(addonName)
+    print(addonName, status.state, status.error or "", status.detail or "")
+end
+```
+
+| Field | Values |
+| --- | --- |
+| `state` | `unknown` (no registration or archive), `archived` (saved notes only), `loading` (inside a synchronous fetch), `ready` or `error` |
+| `current` | Installed release ID for this session, when known |
+| `highest` | Highest archived ID, when present. May exceed `current` on a downgrade. |
+| `error` | Registration error code when the provider is in the error state |
+| `detail` | Optional hint for `invalid_batch`. Examples include `batch`, `release[2]`, `changes[1]`, `blocks[3]`, `lines[4]`, `markdown`, `size` and `currentVersion`. Indices are one-based positions in the corresponding array. |
+
+A failed attempt to replace an already ready provider leaves that provider
+ready. Check the return values of `Register` for the outcome of an individual
+attempt. An invalid technical name is never tracked. Diagnostics contain
+no callback references, provider exceptions or player preferences.
 
 ## Errors
 
@@ -344,14 +460,16 @@ registration so the callback can return records directly.
 ## Testing
 
 - Open the catalog after the first import and verify the title, category,
-  logo, tooltip, and complete archived history.
+  logo, tooltip, author, locale and paged version history.
 - Search for a phrase from the notes, open the matching release, and subscribe
   to check Daily News. Mark it read and reload to confirm the read state.
 - Test an upgrade with a higher installed ID. The callback should receive the
   previous highest ID. Reload again with no ID change to confirm it is skipped.
 - Test both load orders if your addon can load on demand. The same provider
   data should arrive through direct registration and the startup queue.
-- You can use `/gazette demo` to inspect all three content formats with sample
+- Filter by **Fixed**, open a result and use **Back** to check the search
+  position. Try an invalid change type and inspect `GetStatus` before retrying.
+- You can use `/gazette demo` to inspect all four content formats with sample
   data. Use `/gazette` to return to your own provider.
 
 From this repository, run the Lua 5.1 integration tests through Python and
@@ -364,4 +482,5 @@ python -m unittest discover -s tests
 
 To also run the Next! provider integration test, set
 `GAZETTE_NEXT_ADDON_DIR` to the directory containing Next!'s
-`PatchNotesData.lua` and `GazetteProvider.lua`.
+`PatchNotesData.lua` and `GazetteProvider.lua`. Include Next!'s `Locale.lua`
+for versions with the `LanguageCode` helper (1.9.4 and later).

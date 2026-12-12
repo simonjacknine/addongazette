@@ -1,0 +1,25 @@
+# Addon Gazette changes
+
+## 1.0.0
+
+- Daily News now sorts by date, counts unread releases and lets players
+  collapse entries, focus on the latest version, acknowledge one update or
+  an entire addon, and undo the last confirmation. Page-wide confirmation
+  uses the expanded entries captured at render time.
+- New players can choose subscriptions, follow all participating addons
+  or try a localized demo. The two-column catalog includes version and
+  status information, a name filter and subscription stars.
+- Search adds highlighted excerpts and filters for addon, category, type,
+  subscriptions and unread status. Back navigation remembers page and scroll
+  position across results, release history and the version overview.
+- The movable, scaled window uses Blizzard controls, parchment headings,
+  wider cards and wrapped result rows. The minimap book offers a counter,
+  glow, summary tooltip and a middle-click catalog shortcut.
+- Account settings include per-addon muting, chat and sound notifications,
+  text size, window position and size, folding, page size and archive cleanup.
+- Upgrades validate saved records and preserve readable notes. History and
+  news render one page at a time. Sorted versions are cached outside saved
+  data and search waits briefly while typing.
+- [Provider API v1](docs/API.md) adds structured changes, optional author
+  and locale, and registration diagnostics. Existing formats and IDs still
+  work. The [provider template](docs/PROVIDER_TEMPLATE.md) includes fallbacks.

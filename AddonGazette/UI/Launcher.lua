@@ -2,11 +2,7 @@
 -- initialized by Startup.lua.
 local _, NS = ...
 local ICON = 133741
-local de = GetLocale() == "deDE"
-
-local function tr(english, german)
-    return de and german or english
-end
+local L = NS.L
 
 local function positionButton(button)
     local angle = NS.DB.minimapAngle
@@ -22,7 +18,7 @@ local function createMinimapButton(openSettings)
     local button = CreateFrame("Button", "AddonGazetteMinimapButton", Minimap, "MiniMapButtonTemplate")
     button:SetSize(34, 34)
     button:SetFrameLevel(Minimap:GetFrameLevel() + 8)
-    button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    button:RegisterForClicks("LeftButtonUp", "RightButtonUp", "MiddleButtonUp")
     button:RegisterForDrag("LeftButton")
 
     -- MiniMapButtonTemplate uses the named Icon region for its pressed offset.
@@ -36,22 +32,51 @@ local function createMinimapButton(openSettings)
     icon:AddMaskTexture(mask)
 
     local border = button:CreateTexture(nil, "OVERLAY")
-    border:SetAtlas("ui-hud-minimap-frame-cycle-c60")
-    border:SetAllPoints()
-    local hover = button:CreateTexture(nil, "HIGHLIGHT")
-    hover:SetAtlas("ui-hud-minimap-frame-cycle-c60")
-    hover:SetAllPoints()
-    hover:SetBlendMode("ADD")
-    hover:SetAlpha(0.4)
-
+    local atlas = "ui-hud-minimap-frame-cycle-c60"
+    if C_Texture and C_Texture.GetAtlasInfo(atlas) then
+        border:SetAtlas(atlas)
+        border:SetAllPoints()
+    else
+        border:SetTexture("Interface/Minimap/MiniMap-TrackingBorder")
+        border:SetSize(54, 54)
+        border:SetPoint("TOPLEFT", 0, 0)
+    end
+    local function glow(layer)
+        local texture = button:CreateTexture(nil, layer)
+        texture:SetTexture("Interface/Buttons/UI-ActionButton-Border")
+        texture:SetBlendMode("ADD")
+        texture:SetVertexColor(1, 0.72, 0.10)
+        texture:SetSize(56,56)
+        texture:SetPoint("CENTER")
+        return texture
+    end
+    glow("HIGHLIGHT")
+    button.glow = glow("OVERLAY")
+    button.glow:SetAlpha(0.55)
+    button.badge = button:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    button.badge:SetPoint("BOTTOMRIGHT", 2, -2)
+    button.badge:SetShadowColor(0,0,0,1)
+    button.badge:SetShadowOffset(1,-1)
     button:SetScript("OnClick", function(_, mouseButton)
-        if mouseButton == "RightButton" then openSettings() else NS.ToggleLive() end
+        if mouseButton == "RightButton" then openSettings()
+        elseif mouseButton == "MiddleButton" then
+            if NS.IsDemo() then NS.ShowDemo(false) end
+            NS.Open("catalog")
+        else NS.ToggleLive() end
     end)
     button:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_LEFT")
         GameTooltip:SetText("Addon Gazette")
-        GameTooltip:AddLine(tr("Left-click to open Gazette", "Linksklick öffnet Gazette"), 1, 1, 1)
-        GameTooltip:AddLine(tr("Right-click for options", "Rechtsklick öffnet die Optionen"), 1, 1, 1)
+        local posts, count = NS.News(true)
+        GameTooltip:AddLine(L("%d unread",count), 1, 0.82, 0)
+        for i, post in ipairs(posts) do
+            if i > 8 then GameTooltip:AddLine("…"); break end
+            GameTooltip:AddDoubleLine(NS.SafeText(NS.Title(post.name, true)), tostring(#post.releases), 1,1,1, 1,0.82,0)
+        end
+        for _, line in ipairs({"Left-click to open Gazette", "Right-click for options",
+            "Middle-click for the catalog", "Drag to move"}) do
+            GameTooltip:AddLine(L(line), 1, 1, 1)
+        end
         GameTooltip:Show()
     end)
     button:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -76,46 +101,22 @@ local function createMinimapButton(openSettings)
     return button
 end
 
-local function createCheckbox(panel, text, x, y, onClick)
-    local check = CreateFrame("CheckButton", nil, panel, "UICheckButtonTemplate")
-    check:SetPoint("TOPLEFT", x, y)
-    check:SetScript("OnClick", onClick)
-    local label = check:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-    label:SetPoint("LEFT", check, "RIGHT", 3, 0)
-    label:SetText(text)
-    return check
+local launcher
+function NS.UpdateLauncher()
+    if not launcher then return end
+    local count = NS.NewsCount(true)
+    launcher:SetShown(not NS.DB.hideMinimap)
+    launcher.glow:SetShown(count > 0 and not NS.DB.hideGlow)
+    launcher.badge:SetShown(count > 0 and not NS.DB.hideCount)
+    launcher.badge:SetText(count > 99 and "99+" or tostring(count))
 end
 
 function NS.SetupLauncher()
-    local category, button
-    if Settings and Settings.RegisterCanvasLayoutCategory then
-        local panel = CreateFrame("Frame")
-        local icon = panel:CreateTexture(nil, "ARTWORK")
-        icon:SetSize(24, 24)
-        icon:SetPoint("TOPLEFT", 16, -16)
-        icon:SetTexture(ICON)
-        local title = panel:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
-        title:SetPoint("LEFT", icon, "RIGHT", 8, 0)
-        title:SetText("Addon Gazette")
-
-        panel.minimapToggle = createCheckbox(panel, tr("Show minimap icon", "Minimap-Symbol anzeigen"), 12, -53,
-            function(self)
-                NS.DB.hideMinimap = not self:GetChecked() or nil
-                if button then button:SetShown(not NS.DB.hideMinimap) end
-            end)
-        local auto = createCheckbox(panel, tr("Open unread news at login", "Ungelesene Meldungen beim Login öffnen"), 12, -87,
-            function(self) NS.DB.autoOpen = self:GetChecked() and true or nil end)
-        panel:SetScript("OnShow", function()
-            panel.minimapToggle:SetChecked(not NS.DB.hideMinimap)
-            auto:SetChecked(NS.DB.autoOpen == true)
-        end)
-        category = Settings.RegisterCanvasLayoutCategory(panel, "Addon Gazette")
-        Settings.RegisterAddOnCategory(category)
-    end
-
+    local category = NS.SetupSettings()
     if Minimap then
-        button = createMinimapButton(function()
+        launcher = createMinimapButton(function()
             if category then Settings.OpenToCategory(category:GetID()) end
         end)
+        NS.UpdateLauncher()
     end
 end

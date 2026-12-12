@@ -2,69 +2,67 @@
 
 ## Repository layout
 
-Copy [`AddonGazette/`](../AddonGazette/) into WoW Forever's `Interface/AddOns/`
-directory. WoW expects `AddonGazette/AddonGazette.toc` inside the installed
-folder. The repository documentation and test fixtures stay outside that folder.
+The folder to ship is [AddonGazette](../AddonGazette/). Its
+[TOC](../AddonGazette/AddonGazette.toc) declares the Forever interface,
+the account-wide `AddonGazetteDB` variable and the Lua load order.
 
-| Path | Responsibility |
+| Module | Responsibility |
 | --- | --- |
-| [`AddonGazette.toc`](../AddonGazette/AddonGazette.toc) | Client interface, saved variable declaration, and file load order. |
-| [`Core/Archive.lua`](../AddonGazette/Core/Archive.lua) | Provider registration, validation, release import, catalog metadata, subscriptions, and search. |
-| [`Core/Startup.lua`](../AddonGazette/Core/Startup.lua) | WoW events and startup, account-wide database initialization, slash commands, and scheduled window refresh. |
-| [`UI/Window.lua`](../AddonGazette/UI/Window.lua) | Gazette window, Daily News, catalog, search, and presentation of release notes. |
-| [`UI/Launcher.lua`](../AddonGazette/UI/Launcher.lua) | Minimap icon and the Gazette panel in WoW Settings. |
-| [`Dev/Demo.lua`](../AddonGazette/Dev/Demo.lua) | 20 example providers for `/gazette demo`. |
-| [`docs/API.md`](API.md) | Integration guide and reference for external addon authors. |
-| [`tests/`](../tests/) | Lua 5.1 tests executed through Python and Lupa, with a small WoW frame mock. |
+| `Core/Localization.lua` | English keys and German translations for UI and sample data |
+| `Core/Database.lua` | Repair of saved fields, database version and shared option defaults |
+| `Core/Provider.lua` | Provider validation, parsing, text escaping and normalization |
+| `Core/Archive.lua` | Registration, diagnostics, archive cache, subscriptions, unread state, cleanup and news |
+| `Core/Search.lua` | Text matching, type and status filters, UTF-8 snippet boundaries and highlighting |
+| `Dev/Demo.lua` | Twenty localized providers registered against an in-memory archive |
+| `UI/Navigation.lua` | Page state, view history and shared dimensions |
+| `UI/PatchNotes.lua` | Pooled labels, rows, actions, logos and formatted release bodies |
+| `UI/Catalog.lua`, `UI/DailyNews.lua`, `UI/Search.lua` | View-specific controls and drawing |
+| `UI/Window.lua` | Window creation, screen bounds, dragging, shared controls and refresh |
+| `UI/Settings.lua`, `UI/Launcher.lua` | Native settings and minimap book |
+| `Core/Startup.lua` | Events, registration refresh, deferred alerts and slash commands |
 
 ## Runtime boundaries
 
-The TOC loads the archive, demo fixture, and UI modules before startup.
-Modules receive the technical addon name and a private namespace through
-`...`. The startup code connects those modules on `ADDON_LOADED`. It creates
-the account-wide database if needed and starts the archive receiver before
-registering the launcher and slash commands.
+The TOC passes the technical addon name and a private namespace to each
+module. On `ADDON_LOADED`, Gazette repairs saved data, binds the public
+receiver and consumes the pending queue before setting up the launcher.
+Registration validates a full batch before advancing the archive anchor.
+Sorted lists are read-only to callers. Import and cleanup invalidate them.
 
-`Core/Archive.lua` is the provider boundary. It exposes the versioned
-`_G.AddonGazette` receiver, drains the pending-registration queue, validates
-provider data, and writes accepted releases to `AddonGazetteDB`. A requested
-batch is copied and validated before the archive anchor advances. The main
-window reads from the archive and delegates subscription and read-state
-changes back to it.
+The demo has its own subscriptions, read state, profiles and participants.
+The public receiver, diagnostic snapshots and minimap always refer to the
+live archive. Entering or leaving the demo clears view history and undo state.
+Settings apply to the live account. Alert summaries wait until login and the
+end of combat. They include each eligible unmuted addon once per session.
 
-The demo uses the same validation with an in-memory archive. While it is
-open, the window reads demo data and the public receiver continues to
-register live providers against the saved archive. `/gazette` restores the
-live view.
-
-## Where to make changes
-
-- For provider-facing changes, update the archive, the API reference, and a
-  test for the affected contract. Verify both direct and queued registration
-  when a change touches startup.
-- For UI changes, check the shipped Forever (Camelot) source and shared
-  templates for the corresponding controls. The main frame uses Legacy as
-  its reference. The catalog uses the Spellbook's tabs, parchment, and item
-  styling. Check sizing and hover states in the client.
-- When moving or adding a runtime file, adjust the TOC and confirm its load
-  order. The manifest test checks that every Lua file in the installed folder
-  is loaded exactly once.
+For provider changes update the [API reference](API.md), the
+[template](PROVIDER_TEMPLATE.md) and tests for both load orders. Do not
+reuse release IDs. When adding runtime files, update the TOC.
 
 ## Verification
 
-From the repository root, run the Lua tests through Python and Lupa.
+From the repository root, run the Lua 5.1 tests with Python and Lupa.
 
 ```sh
-python -m pip install -r tests/requirements.txt
-python -m unittest discover -s tests
+python3 -m venv .venv
+.venv/bin/python -m pip install -r tests/requirements.txt
+.venv/bin/python -m unittest discover -s tests -v
 ```
 
-Set `GAZETTE_NEXT_ADDON_DIR` to the Next! addon directory to also test the
-provider against its actual localized patch notes. See the
-[API test instructions](API.md#testing) for the required files.
+Set `GAZETTE_NEXT_ADDON_DIR` to the Next! addon directory to include its
+real localized patch notes. See the [API test instructions](API.md#testing).
 
-To check the interface in-game, copy the complete addon folder, reload WoW
-Forever, and run `/gazette demo`. Check the tabs, list scrolling, tooltips, and
-search. Then run `/gazette` to return to the live archive. The Python tests
-exercise the Lua behavior through mocked frames. In-client testing covers
-rendering and layout.
+### In-client checklist
+
+Use WoW Forever (Camelot) and the [installation instructions](../README.md#install).
+The frame mock exercises logic. Check rendering and interaction in the game.
+
+- Open `/gazette demo` in German and English. Check the parchment, icon
+  frames, hover states, long titles, structured labels and dark text panels.
+- Try small and large UI scales. Drag to both edges, reload and reset the
+  window. Check scrollbars, dropdowns, wrapped titles and footer spacing.
+- Subscribe with a star, search by type, open a result and go back. Switch
+  pages and verify the previous position. Check collapse, read and undo.
+- Return with `/gazette` and check that demo actions left live data alone.
+  Verify minimap clicks, drag, settings, combat deferral and a late import.
+- Test cleanup on disposable data only. Check both cancellation and confirmation.

@@ -1,14 +1,27 @@
--- Startup owns the UI event lifecycle and connects the live archive to
--- slash commands, the launcher and deferred window refreshes.
+-- Batch registrations during startup. Login and late imports share the
+-- same combat-safe alert path, independent of the visible demo archive.
 local addonName, NS = ...
 local frame = CreateFrame("Frame")
 local loggedIn, autoOpened, refreshPending
+local announced = {}
 
-local function tryAutoOpen()
-    if NS.IsDemo() or not loggedIn or autoOpened or not NS.DB.autoOpen or InCombatLockdown() then return end
-    if #NS.News() == 0 then return end
-    autoOpened = true
-    if not NS.IsOpen or not NS.IsOpen() then NS.Open("news") end
+local function announce()
+    if not loggedIn or InCombatLockdown() then return end
+    local updates, addons = 0, 0
+    for _, post in ipairs(NS.News(true)) do
+        if not post.muted and not announced[post.name] then
+            announced[post.name] = true
+            updates = updates + #post.releases
+            addons = addons + 1
+        end
+    end
+    if updates == 0 then return end
+    if NS.DB.chat then print("|cffffd100Addon Gazette|r · " .. NS.NewsCaption(updates, addons)) end
+    if NS.DB.sound then PlaySound(SOUNDKIT.MAP_PING) end
+    if NS.DB.autoOpen and not autoOpened and not NS.IsDemo() then
+        autoOpened = true
+        if not NS.IsOpen or not NS.IsOpen() then NS.Open("news") end
+    end
 end
 
 function NS.OnArchiveChanged()
@@ -17,7 +30,8 @@ function NS.OnArchiveChanged()
     C_Timer.After(0, function()
         refreshPending = false
         NS.Refresh()
-        tryAutoOpen()
+        NS.UpdateLauncher()
+        announce()
     end)
 end
 
@@ -33,12 +47,13 @@ end
 frame:RegisterEvent("ADDON_LOADED")
 frame:RegisterEvent("PLAYER_LOGIN")
 frame:RegisterEvent("PLAYER_REGEN_ENABLED")
+frame:RegisterEvent("DISPLAY_SIZE_CHANGED")
+frame:RegisterEvent("UI_SCALE_CHANGED")
 frame:SetScript("OnEvent", function(self, event, loaded)
     if event == "ADDON_LOADED" and loaded == addonName then
         self:UnregisterEvent("ADDON_LOADED")
         if type(AddonGazetteDB) ~= "table" then AddonGazetteDB = {} end
-        NS.DB = AddonGazetteDB
-        NS.StartArchive(NS.DB)
+        NS.StartArchive(AddonGazetteDB)
         NS.SetupLauncher()
         if IsLoggedIn() then
             loggedIn = true
@@ -57,6 +72,8 @@ frame:SetScript("OnEvent", function(self, event, loaded)
         loggedIn = true
         NS.OnArchiveChanged()
     elseif event == "PLAYER_REGEN_ENABLED" then
-        tryAutoOpen()
+        announce()
+    elseif event == "DISPLAY_SIZE_CHANGED" or event == "UI_SCALE_CHANGED" then
+        NS.Refresh()
     end
 end)

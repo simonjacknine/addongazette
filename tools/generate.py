@@ -18,6 +18,34 @@ from history import Store, key, merge, retain, seed, write_atomic
 TOOLS = ROOT / "tools"
 MARKER = b"-- Addon Gazette generated provider v1 / SHA256 "
 LOCALE = re.compile("[a-z]{2}[A-Z]{2}")
+REGIONS = (("esES", "esMX"), ("ptBR", "ptPT"), ("enUS", "enGB"))
+
+
+def locale_aliases(specs, languages, fallback):
+    """Resolve client locales only. Aliases never add a translation to the ledger."""
+    aliases = {}
+    for spec in specs:
+        client, _, language = spec.strip().partition("=")
+        if not LOCALE.fullmatch(client) or language not in languages:
+            raise ValueError(
+                f"Expected a locale alias such as esMX=esES targeting a supplied language: {spec}"
+            )
+        if client in languages or client in aliases:
+            raise ValueError(f"Duplicate locale or alias {client}. Never shadow a translation.")
+        aliases[client] = language
+    for pair in REGIONS:
+        for language, client in (pair, pair[::-1]):
+            if (
+                language in languages
+                and language != fallback
+                and client not in languages
+                and client not in aliases
+            ):
+                print(
+                    f"WARNING · {client} will use {fallback}. Consider --locale-alias {client}={language}.",
+                    file=sys.stderr,
+                )
+    return aliases
 
 
 def arguments(commands):
@@ -35,6 +63,9 @@ def arguments(commands):
         parser.add_argument("--previous", type=Path, help="trusted previously published provider")
         parser.add_argument("--id-strategy", choices=["numeric", "sequence"], default="numeric")
         parser.add_argument("--translation", action="append", default=[], metavar="LOCALE=FILE")
+        parser.add_argument(
+            "--locale-alias", action="append", default=[], metavar="CLIENT=LANGUAGE"
+        )
         parser.add_argument(
             "--history-limit", default="auto", help="auto, all or a cap from 1 to 256"
         )
@@ -95,12 +126,16 @@ def literal(value, indent=0):
     return "{\n" + "".join(padding + "    " + item + ",\n" for item in items) + padding + "}"
 
 
-def render(rows, state):
+def render(rows, state, aliases=None):
     fallback = state["fallback"]
     localized = len(state["languages"]) > 1
     chunks = []
     if localized:
-        chunks += ["local language = GetLocale()", "local profile, releases"]
+        chunks.append("local language = GetLocale()")
+        for client, target in sorted((aliases or {}).items()):
+            chunks.append(f"if language == {literal(client)} then language = {literal(target)} end")
+        chunks.append("local profile, releases")
+        branch = "if"
     for locale in sorted(state["languages"], key=lambda lang: lang == fallback):
         profile = dict(state["profiles"].get(locale, {"locale": locale}))
         releases = [dict(e["notes"][locale], id=e["id"], version=e["version"]) for e in rows]
@@ -108,8 +143,8 @@ def render(rows, state):
             if locale == fallback:
                 chunks.append("else")
             else:
-                branch = "if" if len(chunks) == 2 else "elseif"
                 chunks.append(f"{branch} language == {literal(locale)} then")
+                branch = "elseif"
             profile.update(locale=locale, refreshLocale=True)
         prefix = "    " if localized else "local "
         chunks.append(prefix + "profile = " + literal(profile, int(localized)))
@@ -187,7 +222,7 @@ def generate(args, read_source, check_toc):
     toc_version = check_toc(args.toc, output) if args.toc else None
     if args.toc and not toc_version:
         raise ValueError("Missing final TOC version")
-    target = key(args.tag or toc_version)
+    target = sources.target_version(args.tag or toc_version, args.tag_suffix)
     if toc_version and key(toc_version) != target:
         raise ValueError("TOC version differs from target tag")
     if args.id_strategy == "sequence" and not (args.state or args.state_branch):
@@ -205,6 +240,7 @@ def generate(args, read_source, check_toc):
         if not LOCALE.fullmatch(lang) or not sep or not path or lang in files:
             raise ValueError("Use unique translations such as --translation deDE=CHANGELOG.de.md")
         files[lang] = Path(path)
+    aliases = locale_aliases(args.locale_alias, files, args.content_locale)
     identity = dict(
         schema=1,
         addon=name,
@@ -220,12 +256,12 @@ def generate(args, read_source, check_toc):
         seed(
             state, {lang: validate_file(args.previous, name, lang, snapshot=True) for lang in files}
         )
-    requests = list(sources.requests(args, files, args.tag or toc_version, read_source))
+    requests = list(sources.requests(args, files, args.tag or toc_version, target, read_source))
     languages = dict(zip(files, parse(requests), strict=True))
-    selected = merge(state, languages, target, toc_version)
+    selected = merge(state, languages, target, toc_version, capture_legacy=args.init_state)
     rows = retain(selected, args.history_limit)
     current = rows[-1]
-    data = render(rows, state)
+    data = render(rows, state, aliases)
     if len(data) > 8 * 1024 * 1024:
         raise ValueError("Generated provider exceeds 8 MiB. Reduce --history-limit.")
     with tempfile.TemporaryDirectory() as work:
@@ -239,6 +275,10 @@ def generate(args, read_source, check_toc):
                 args.previous or (output if old else None),
                 len(rows) < len(selected),
             )
+        # A newly redirected client may previously have received the fallback.
+        # Compare published history on the content languages above.
+        for client in aliases:
+            validate_file(candidate, name, client)
     if args.dry_run:
         if not args.github_output:
             sys.stdout.buffer.write(data)

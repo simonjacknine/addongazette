@@ -13,6 +13,8 @@ case "$GAZETTE_MODE" in
     ;;
   generate|preview)
     args+=("--source=$GAZETTE_SOURCE")
+    if [[ "${GAZETTE_ALLOW_DRAFTS:-false}" == true ]]; then args+=(--allow-drafts); fi
+    if [[ -n "${GAZETTE_TAG_SUFFIX:-}" ]]; then args+=("--tag-suffix=$GAZETTE_TAG_SUFFIX"); fi
     if [[ -n "$GAZETTE_RELEASE" ]]; then args+=("--release-file=$GAZETTE_RELEASE"); fi
     if [[ -n "$GAZETTE_REPO" ]]; then args+=("--repository=$GAZETTE_REPO"); fi
     if [[ -n "$GAZETTE_FROM" ]]; then args+=("--from-tag=$GAZETTE_FROM"); fi
@@ -25,6 +27,9 @@ case "$GAZETTE_MODE" in
     while IFS= read -r entry; do
       if [[ -n "$entry" ]]; then args+=("--translation=$entry"); fi
     done <<< "$GAZETTE_TRANSLATIONS"
+    while IFS= read -r entry; do
+      if [[ -n "$entry" ]]; then args+=("--locale-alias=$entry"); fi
+    done <<< "${GAZETTE_ALIASES:-}"
     args+=("--history-limit=$GAZETTE_HISTORY_LIMIT")
     args+=("--changelog=$GAZETTE_CHANGELOG" "--content-locale=$GAZETTE_CONTENT_LOCALE"
            "--id-strategy=$GAZETTE_ID_STRATEGY" "--github-output=$GITHUB_OUTPUT")

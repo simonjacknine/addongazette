@@ -26,7 +26,7 @@ const GazetteChangelog = (() => {
     }
 
     // A standalone release body (GitHub or annotated tag) already has a version.
-    function parse(source, {file="CHANGELOG.md", bodyVersion="", numeric=true}={}) {
+    function parse(source, {file="CHANGELOG.md", bodyVersion="", numeric=true, tagSuffix=""}={}) {
         const releases = [], seen = new Set();
         let row, section, pending, fence, comment=false, skipContributors=false;
         function fail(line, reason) { throw Error(file+":"+line+" · "+reason); }
@@ -58,7 +58,8 @@ const GazetteChangelog = (() => {
             if (!match) fail(line,"expected ## [version] - YYYY-MM-DD or ## version");
             const raw=match[1] || match[2];
             if (/^(unreleased|unveröffentlicht|draft|entwurf)$/i.test(raw)) return;
-            const version=canonical(raw);
+            let version=canonical(raw);
+            if (tagSuffix && version.endsWith(tagSuffix)) version=version.slice(0,-tagSuffix.length);
             if (!version || size(version)>80 || /[\s\x00-\x1f\x7f]/.test(version))
                 fail(line,"invalid release version");
             if (seen.has(version)) fail(line,"duplicate version "+version);
@@ -113,6 +114,15 @@ const GazetteChangelog = (() => {
                 continue;
             }
             if (!row || skipContributors || (bodyVersion && /^\*{0,2}full changelog\*{0,2}:/i.test(text))) continue;
+            const headline=text.match(/^headline:\s*(.*)$/i);
+            if (headline) {
+                if (row.headline || section || pending || row.lines || row.changes)
+                    fail(line,"put one headline before all changes");
+                row.headline=inline(headline[1]);
+                if (!row.headline || size(row.headline)>240 || /[\x00-\x1f\x7f]/.test(row.headline))
+                    fail(line,"headline must be 1–240 UTF-8 bytes of text");
+                continue;
+            }
             const bullet=text.match(/^(?:[-*+]|\d+\.)\s+(.+)$/);
             if (bullet) { flush(); text=bullet[1]; }
             if (!pending) pending={line,parts:[]};

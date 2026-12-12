@@ -31,6 +31,7 @@ const GazetteGenerator = (() => {
             if (total>524288 || releases.length===256) break;
             const release={id:String(row.id),version:row.version};
             if (row.date) release.date=row.date;
+            if (row.headline) release.headline=row.headline;
             if (row.lines) release.lines=row.lines.join("\n");
             else {
                 release.order=row.changes.map(c=>c.type).join(" ");

@@ -1,5 +1,6 @@
 """Public CLI and release pipeline regression tests. No network or external repos."""
 
+import json
 import os
 import subprocess
 import sys
@@ -114,6 +115,58 @@ class Generation(unittest.TestCase):
         self.cli("generate", "--toc", self.toc, "--tag", "v1.10.0", error="TOC version")
         self.assertEqual(before, self.output.read_bytes())
 
+    def test_aliases_preserve_translation_identity_and_ledger(self):
+        state = self.root / "state.json"
+        es = self.root / "es.md"
+        es.write_text(LOG.replace("Hello", "Hola"))
+        args = ["--translation", "esES=es.md", "--state", state, "--toc", self.toc]
+        result = self.cli("generate", *args, "--init-state")
+        self.assertIn("esMX=esES", result.stderr)
+        ledger = state.read_bytes()
+        aliases = ["--locale-alias", "esMX=esES", "--locale-alias", "enGB=enUS"]
+        result = self.cli("generate", *args, *aliases)
+        self.assertNotIn("WARNING", result.stderr)
+        self.assertEqual(ledger, state.read_bytes())
+        self.assertEqual(self.provider("esMX").profile.locale, "esES")
+        self.assertEqual(self.provider("esMX").getReleases(None)[1].lines[1], "Hola world.")
+        self.assertEqual(self.provider("enGB").profile.locale, "enUS")
+        self.assertEqual(self.provider("itIT").profile.locale, "enUS")
+        self.assertEqual(self.cli("preview", *args, *aliases).stdout, self.output.read_text())
+        for bad in ["esES=enUS", "esMX=enUS", "frFR=esMX", "ptPT=ptBR", "x=esES"]:
+            self.cli("generate", *args, *aliases, "--locale-alias", bad, error="alias")
+        self.assertEqual(ledger, state.read_bytes())
+
+    def test_drafts_and_hotfix_tags_keep_original_source_identity(self):
+        event = self.root / "release.json"
+        tag = "v1.10.0-hotfix"
+        release = {"draft": True, "tag_name": tag, "body": "headline: Patch day\n### Fixed\n- Done"}
+        args = ["--source", "github", "--release-file", event, "--tag", tag, "--toc", self.toc]
+        event.write_text(json.dumps({"release": release}))
+        self.cli("preview", *args, error="TOC version")
+        args.append("--tag-suffix=-hotfix")
+        self.cli("preview", *args, error="draft")
+        result = self.cli("generate", *args, "--allow-drafts")
+        self.assertIn("unpublished", result.stderr)
+        p = self.provider()
+        self.assertEqual((p.currentVersion, p.currentReleaseId), ("1.10.0", 1010000))
+        self.assertEqual(p.getReleases(None)[1].headline, "Patch day")
+        for value in [None, "true", 1]:
+            event.write_text(json.dumps(dict(release, draft=value)))
+            self.cli("preview", *args, "--allow-drafts", error="draft")
+        event.write_text(json.dumps(dict(release, tag_name="v1.10.0")))
+        self.cli("preview", *args, "--allow-drafts", error="exactly")
+        self.cli("preview", "--allow-drafts", error="require --source github")
+
+    def test_normalization_rejects_ambiguous_changelog_and_other_suffixes(self):
+        flags = ["--tag", "v1.10.0-hotfix", "--toc", self.toc, "--tag-suffix=-hotfix"]
+        self.cli("preview", *flags)
+        self.log.write_text(LOG.replace("1.10.0", "1.10.0-hotfix"))
+        self.cli("preview", *flags)
+        self.log.write_text(self.log.read_text() + "\n## 1.10.0\n- Duplicate")
+        self.cli("preview", *flags, error="duplicate version")
+        self.cli("preview", *flags, "--tag", "v1.10.0-beta", error="tag suffix")
+        self.cli("preview", *flags, "--tag-suffix=.*", error="literal tag suffix")
+
     def test_bad_sources_and_edited_providers_are_protected(self):
         for text, reason in [
             ("## 1.0.0\n- One\n## [v1.0.0]\n- Two", "duplicate"),
@@ -211,6 +264,18 @@ class Generation(unittest.TestCase):
                 self.cli("generate", *argv)
                 if variant == "Structured":
                     self.assertIn("My Quest Addon", output.read_text())
+
+    def test_legacy_markdown_edit_warns_without_changing_provider_or_ledger(self):
+        state = self.root / "state.json"
+        previous = ROOT / "examples/Basic/GazetteProvider.lua"
+        args = ["--state", state, "--id-strategy", "sequence"]
+        self.log.write_text("## 1.0.0\n- Initial Markdown representation")
+        self.cli("generate", *args, "--init-state", "--previous", previous)
+        self.assertNotIn("WARNING", self.cli("generate", *args).stderr)
+        before = (state.read_bytes(), self.output.read_bytes())
+        self.log.write_text("## 1.0.0\n- Edited")
+        self.assertIn("legacy ID 1 (enUS)", self.cli("generate", *args).stderr)
+        self.assertEqual(before, (state.read_bytes(), self.output.read_bytes()))
 
     def test_limit_keeps_newest_suffix_and_previous_check_stays_strict(self):
         self.log.write_text("".join(f"## 1.0.{i}\n- Entry {i}\n" for i in range(256, -1, -1)))

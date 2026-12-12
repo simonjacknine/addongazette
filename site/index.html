@@ -120,6 +120,7 @@
 <dialog id="importDialog" aria-labelledby="importTitle">
     <div class="bar"><h2 id="importTitle">Import changelog</h2><button class="close" aria-label="Close">×</button></div>
     <p>Start a new project from a Keep a Changelog file or a simple list. Each X.Y.Z version gets a numeric ID. Drafts are skipped.</p>
+    <p class="hint">For an optional title, put <code>headline: Your title</code> just below a version heading and before its changes.</p>
     <label class="file">Choose a Markdown file<input type="file" id="markdownFile" accept=".md,text/markdown,text/plain"></label>
     <label>Or paste your notes<textarea id="markdown" rows="7" spellcheck="false" placeholder="## [1.1.0] - 2026-12-12&#10;### Added&#10;- Mark nearby quests on the map.&#10;&#10;## 1.0.0&#10;- First release."></textarea></label>
     <div class="pair">

@@ -28,6 +28,13 @@ inputs:
   release-file:
     description: GitHub release or event JSON. Omit to use gh api.
     required: false
+  allow-drafts:
+    description: Explicitly accept a GitHub release marked as a draft
+    required: false
+    default: 'false'
+  tag-suffix:
+    description: Optional literal tag suffix such as -hotfix to remove for version selection
+    required: false
   repository:
     description: Owner/repo for gh api, defaults to GITHUB_REPOSITORY
     required: false
@@ -61,6 +68,9 @@ inputs:
     default: 'false'
   translations:
     description: Additional changelogs, one locale=path per line
+    required: false
+  locale-aliases:
+    description: Client locale to content language, one mapping such as esMX=esES per line
     required: false
   history-limit:
     description: auto, all or a number from 1 to 256
@@ -102,6 +112,8 @@ runs:
         GAZETTE_CHANGELOG: ${{ inputs.changelog }}
         GAZETTE_SOURCE: ${{ inputs.source }}
         GAZETTE_RELEASE: ${{ inputs.release-file }}
+        GAZETTE_ALLOW_DRAFTS: ${{ inputs.allow-drafts }}
+        GAZETTE_TAG_SUFFIX: ${{ inputs.tag-suffix }}
         GAZETTE_REPO: ${{ inputs.repository }}
         GAZETTE_FROM: ${{ inputs.from-tag }}
         GAZETTE_TAG: ${{ inputs.tag }}
@@ -111,6 +123,7 @@ runs:
         GAZETTE_STATE_BRANCH: ${{ inputs.state-branch }}
         GAZETTE_INIT: ${{ inputs.init-state }}
         GAZETTE_TRANSLATIONS: ${{ inputs.translations }}
+        GAZETTE_ALIASES: ${{ inputs.locale-aliases }}
         GAZETTE_HISTORY_LIMIT: ${{ inputs.history-limit }}
         GAZETTE_ALLOW_TRIM: ${{ inputs.allow-trim }}
         GAZETTE_ARCHIVE: ${{ inputs.archive }}

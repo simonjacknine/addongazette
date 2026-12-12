@@ -4,6 +4,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 from pathlib import Path
 from urllib.parse import quote
 
@@ -15,8 +16,23 @@ def arguments(parser):
         "--source", default="changelog", choices=["changelog", "notes", "github", "tag", "commits"]
     )
     parser.add_argument("--release-file", type=Path, help="GitHub release or release event JSON")
+    parser.add_argument(
+        "--allow-drafts", action="store_true", help="accept explicit GitHub release drafts"
+    )
+    parser.add_argument("--tag-suffix", help="strip one literal suffix, e.g. --tag-suffix=-hotfix")
     parser.add_argument("--repository", help="GitHub owner/repo for gh api")
     parser.add_argument("--from-tag", help="exclusive start tag for Conventional Commits")
+
+
+def target_version(tag, suffix):
+    version = key(tag)
+    if suffix is not None:
+        if not re.fullmatch(r"[-+][A-Za-z0-9][A-Za-z0-9.-]{0,62}", suffix):
+            raise ValueError("Use a literal tag suffix such as --tag-suffix=-hotfix")
+        version = version.removesuffix(suffix)
+        if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
+            raise ValueError("Tag must be X.Y.Z with or without the configured tag suffix")
+    return version
 
 
 def github(args, tag, read_source):
@@ -27,20 +43,39 @@ def github(args, tag, read_source):
         if not re.fullmatch(r"[a-zA-Z0-9_-]+/[a-zA-Z0-9_-][a-zA-Z0-9_.-]*", repo):
             raise ValueError("Provide --repository owner/repo or --release-file for GitHub")
         endpoint = f"repos/{repo}/releases/tags/{quote(tag, safe='')}"
-        result = subprocess.run(
-            ["gh", "api", endpoint], capture_output=True, timeout=30, check=False
-        )
+        command = ["gh", "api", endpoint]
+        if args.allow_drafts:
+            # The by-tag endpoint only exposes published releases.
+            command = [
+                "gh",
+                "api",
+                f"repos/{repo}/releases?per_page=100",
+                "--paginate",
+                "--jq",
+                f".[] | select(.tag_name == {json.dumps(tag)}) | {{tag_name,draft,body}} | @json",
+            ]
+        result = subprocess.run(command, capture_output=True, timeout=30, check=False)
         if result.returncode:
             raise ValueError(
                 "Cannot read the GitHub release. Check gh authentication and the exact tag."
             )
-        obj = json.loads(result.stdout)
+        if args.allow_drafts:
+            matches = [json.loads(line) for line in result.stdout.splitlines() if line.strip()]
+            if len(matches) != 1:
+                raise ValueError(
+                    "Expected exactly one visible GitHub release for this tag. Check draft access or use --release-file."
+                )
+            obj = matches[0]
+        else:
+            obj = json.loads(result.stdout)
     if isinstance(obj, dict):
         obj = obj.get("release", obj)
     if not isinstance(obj, dict) or obj.get("tag_name") != tag:
         raise ValueError("GitHub release tag must match the requested tag exactly")
-    if obj.get("draft") is not False:
+    if obj.get("draft") is not False and not (args.allow_drafts and obj.get("draft") is True):
         raise ValueError("Cannot import a draft or unconfirmed GitHub release")
+    if obj["draft"]:
+        print("WARNING · Using unpublished GitHub draft notes.", file=sys.stderr)
     if not isinstance(obj.get("body"), str) or not obj["body"].strip():
         raise ValueError("Missing GitHub release body")
     return obj["body"]
@@ -118,14 +153,13 @@ def conventional(start, tag):
     return "\n".join(notes)
 
 
-def requests(args, files, release_tag, read_source):
+def requests(args, files, release_tag, target, read_source):
     if args.source != "changelog" and not release_tag:
         raise ValueError("Provide a tag or final TOC version for a single release")
-    if args.source != "github" and (args.release_file or args.repository):
-        raise ValueError("--release-file and --repository require --source github")
+    if args.source != "github" and (args.release_file or args.repository or args.allow_drafts):
+        raise ValueError("--release-file, --repository and --allow-drafts require --source github")
     if args.source != "commits" and args.from_tag:
         raise ValueError("--from-tag requires --source commits")
-    target = key(release_tag)
     for lang, path in files.items():
         name = str(path)
         if lang != args.content_locale or args.source in ("changelog", "notes"):
@@ -146,5 +180,6 @@ def requests(args, files, release_tag, read_source):
             "source": text,
             "numeric": args.id_strategy == "numeric",
             "target": target,
+            "tagSuffix": args.tag_suffix if args.source == "changelog" else None,
             "bodyVersion": "" if args.source == "changelog" else target,
         }

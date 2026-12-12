@@ -54,6 +54,19 @@ test("reject lone surrogates that Lua 5.1 cannot read as JSON escapes", () => {
 });
 
 const changelog = require("../site/changelog.js");
+test("headline metadata survives Markdown, project JSON and Lua with categories or plain lists", () => {
+    const source="## 1.2.3\nheadline: **New maps**\n### Fixed\n- A\n## 1.2.2\nHeadline: Hello\n- B";
+    const {project}=g.fromChangelog(source,"","enUS");
+    const opened=g.openProject(JSON.stringify(project));
+    assert.deepEqual(opened.releases.map(r=>r.headline),["Hello","New maps"]);
+    assert.equal(opened.releases[1].fixed,"A");
+    assert.match(g.build(opened,"").lua,/headline = "New maps"/);
+    for (const bad of ["headline:", "headline: "+"ö".repeat(121),
+        "headline: A\nheadline: B", "### Fixed\nheadline: A", "- A\nheadline: B"]) {
+        assert.throws(()=>changelog.parse("## 1.0.0\n"+bad+"\n- Note"),/headline/);
+    }
+    assert.equal(changelog.parse("## 1.0.0\n- Headline: plain")[0].lines[0],"Headline: plain");
+});
 test("import plain and grouped releases with numeric IDs and original category order", () => {
     const source = "# Log\n## [Unreleased]\n- draft\n## [v1.10.0] - 2026-02-28\n### Fixed\n- First\n### Added\n- Neu\n### Fixed\n- Last\n## 1.9.9\n- Hello\n world";
     const data = g.fromChangelog(source,"","deDE").project;

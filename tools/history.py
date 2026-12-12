@@ -200,14 +200,40 @@ def seed(state, snapshots):
                 dict(id=r["id"], version=r["version"], legacy=True, notes={}) for r in old["rows"]
             ]
         for entry, row in zip(state["entries"], old["rows"], strict=True):
-            if (entry["id"], entry["version"]) != (row.pop("id"), row.pop("version")):
+            if (entry["id"], entry["version"]) != (row["id"], row["version"]):
                 raise ValueError("Cannot migrate different IDs per language")
-            entry["notes"][lang] = row
+            entry["notes"][lang] = {k: v for k, v in row.items() if k not in ("id", "version")}
     for entry in state["entries"]:
         entry["sha256"] = digests(entry["notes"])
 
 
-def merge(state, languages, target, toc_version):
+def check_legacy(entry, notes, capture):
+    """Keep immutable snapshots authoritative even for lossy Markdown exports."""
+    hashes = digests(notes)
+    if capture:
+        entry["markdownSha256"] = hashes
+        return
+    expected = entry.get("markdownSha256")
+    changed = []
+    for lang, note in notes.items():
+        if expected is not None:
+            different = hashes[lang] != expected.get(lang)
+        else:
+            # Older ledgers predate Markdown headlines. Compare supplied fields
+            # without changing the ledger or assuming a missing headline is an edit.
+            original = entry["notes"][lang]
+            different = any(original.get(k) != v for k, v in note.items())
+        if different:
+            changed.append(lang)
+    if changed:
+        print(
+            f"WARNING · Ignoring Markdown changes for legacy ID {entry['id']} "
+            f"({', '.join(sorted(changed))}). The snapshot wins. Publish a new version.",
+            file=sys.stderr,
+        )
+
+
+def merge(state, languages, target, toc_version, capture_legacy=False):
     """Resolve the target in one publication order, independently of locale order."""
     numeric = state["strategy"] == "numeric"
     entries = state["entries"]
@@ -244,15 +270,17 @@ def merge(state, languages, target, toc_version):
         last = release_id
         if existing and existing["id"] != release_id:
             raise ValueError(f"ID mismatch for published {version}")
-        if existing and existing.get("legacy"):
-            continue
         notes = {}
         for lang, rows in translated.items():
             notes[lang] = {
                 k: v for k, v in rows[version].items() if k not in ("line", "version", "id")
             }
+        if existing and existing.get("legacy"):
+            check_legacy(existing, notes, capture_legacy)
+            continue
+        for lang, note in notes.items():
             if lang in state["profiles"] and not state["profiles"][lang].get("locale"):
-                notes[lang]["locale"] = lang
+                note["locale"] = lang
         if existing:
             if existing["notes"] != notes:
                 raise ValueError(f"Changed published notes for {version}. Publish a new version.")

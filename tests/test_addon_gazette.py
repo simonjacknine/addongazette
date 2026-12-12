@@ -151,6 +151,43 @@ class GazetteTests(unittest.TestCase):
             end
         """)
 
+    def test_demo_and_search_reset_restore_visible_filter_labels(self):
+        self.open_account()
+        self.lua.execute("""
+            local menus = w.dropdowns
+            local function defaults()
+                assert(not next(NS.UI.state.filters) and w.search:GetText()=="")
+                assert(menus.addon:GetText()=="Alle Addons", menus.addon:GetText())
+                assert(menus.category:GetText()=="Alle Kategorien")
+                assert(menus.kind:GetText()=="Alle Änderungen")
+                assert(menus.sort:GetText()=="Addon-Name")
+            end
+            NS.Open("search")
+            choose(menus.addon,"One")
+            assert(menus.addon:GetText()=="One")
+            SlashCmdList.ADDONGAZETTE("demo")
+            NS.Open("search")
+            defaults()
+            local function selectFilters()
+                typeText(w.search,"Quest")
+                choose(menus.addon,"Quest Atlas")
+                choose(menus.category,"Quests & Leveln")
+                choose(menus.kind,"Behoben")
+                choose(menus.sort,"Datum")
+                assert(menus.addon:GetText()=="Quest Atlas" and menus.kind:GetText()=="Behoben")
+            end
+            selectFilters()
+            for _,control in ipairs(w.searchControls) do
+                if control:GetText()=="Zurücksetzen" then click(control) end
+            end
+            defaults()
+            selectFilters()
+            click(w.exitDemo)
+            NS.Open("search")
+            defaults()
+            assert(not NS.IsDemo() and menus.addon.options.One and not menus.addon.options["Quest Atlas"])
+        """)
+
     def test_demo_cancels_and_blocks_live_cleanup(self):
         self.open_account()
         self.lua.execute("""
@@ -825,6 +862,29 @@ class GazetteTests(unittest.TestCase):
             assert(#NS.News()==0)
         """)
 
+    def test_latin1_search_keeps_utf8_offsets_and_multiplication_sign(self):
+        fold = self.lua.eval("NS.Fold")
+        for code in range(0xC0, 0xDF):
+            char = chr(code)
+            self.assertEqual(fold(char), char.lower())
+            self.assertEqual(fold(char.lower()), char.lower())
+        self.lua.execute("""
+            start({})
+            local line = "⚔ ÅØ × École | éCoLe ß 漢字"
+            assert(#NS.Fold(line)==#line)
+            assert(NS.Highlight(line, NS.Query("ÉCOLE"), true)==
+                "⚔ ÅØ × |cff70dd70École|r || |cff70dd70éCoLe|r ß 漢字")
+            local p=source(1,function()
+                return {{id=1,version="1",headline="ESPAÑA",lines={line,"AÇÃO, CITTÀ, ÞING"}}}
+            end)
+            p.profile={title="Îles"}
+            assert(AddonGazette.Register("Atlas",p))
+            for _,term in ipairs({"îLES","españa","école","ação","città","þing","åø","×"}) do
+                assert(#NS.Search(term)==1,term)
+            end
+            assert(#NS.Search("÷")==0 and #NS.Search("ecole")==0)
+        """)
+
     def test_filtered_search_snippets_and_date_order(self):
         self.lua.execute("""
             start({})
@@ -849,6 +909,37 @@ class GazetteTests(unittest.TestCase):
             assert(NS.Feed()[1].name=="B")
         """)
 
+
+    def test_action_buttons_wrap_only_on_overflow_and_reuse_rows(self):
+        self.open_ui()
+        self.lua.execute("""
+            local ui, c = NS.UI, w.content
+            local clicked = false
+            local function draw(items)
+                ui.beginPage()
+                c.offset = 15
+                ui.actions(items)
+                ui.endPage()
+            end
+            local function at(index,x,y)
+                local button=c.actions[index]
+                assert(button.point[4]==x and button.point[5]==-y, "position of button "..index)
+                assert(x+button:GetWidth()<=ui.contentWidth)
+            end
+            draw({{"A",128},{"B",158},{"C",194},{"D",318},{"Exact",30},
+                {"Next",250,function() clicked=true end},{"More",400},{"Wide",ui.contentWidth+1}})
+            at(4,504,15)
+            at(5,830,15)
+            at(6,0,45)
+            at(7,258,45)
+            at(8,0,75)
+            assert(c:GetHeight()==75+42)
+            click(c.actions[6])
+            assert(clicked)
+            draw({{"A",128},{"B",158},{"C",194},{"D",318}})
+            at(4,504,15)
+            assert(c:GetHeight()==15+42 and not c.actions[6]:IsShown() and not c.actions[6].activate)
+        """)
 
     def test_paginated_history_and_news_bound_widgets(self):
         self.open_ui()

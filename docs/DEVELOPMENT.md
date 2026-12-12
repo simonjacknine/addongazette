@@ -80,6 +80,9 @@ The frame mock exercises logic. Check rendering and interaction in the game.
 
 - Open `/gazette demo` in German and English. Check the parchment, icon
   frames, hover states, long titles, structured labels and dark text panels.
+- In demo search, select **Quest Atlas** and **Fixed**. Exit the demo and
+  reopen Search. Verify the default dropdown labels and live addon list.
+  Repeat in the other direction and with the **Reset** button.
 - Try small and large UI scales. Drag to both edges, reload and reset the
   window. Check scrollbars, dropdowns, wrapped titles and footer spacing.
 - Subscribe with a star, search by type, open a result and go back. Switch

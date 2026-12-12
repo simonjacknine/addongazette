@@ -39,11 +39,10 @@ function UI.navigate(view, addon, release, versions)
 end
 
 function UI.reset()
-    state.category, state.filters, state.expanded = "all", {}, {}
-    state.highlight = nil
-    state.query, state.catalogQuery = nil, nil
-    UI.window.search:SetText("")
+    state.category, state.expanded = "all", {}
+    state.highlight, state.catalogQuery = nil, nil
     UI.window.catalogSearch:SetText("")
+    UI.resetSearch()
 end
 
 -- Cleanup can run with the detail open, hidden or lower in the Back stack.

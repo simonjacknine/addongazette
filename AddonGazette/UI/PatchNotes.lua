@@ -118,19 +118,24 @@ local function activate(self) self.activate() end
 function UI.actions(items)
     local c, x = UI.window.content, 0
     for _, item in ipairs(items) do
+        local buttonWidth = math.min(item[2], width)
+        if x > 0 and x + buttonWidth > width then
+            x = 0
+            c.offset = c.offset + 30
+        end
         c.actionCount = c.actionCount + 1
         local button = c.actions[c.actionCount]
         if not button then
-            button = UI.button(c, item[2])
+            button = UI.button(c, buttonWidth)
             UI.setPageClick(button, activate)
             c.actions[c.actionCount] = button
         end
-        button:SetWidth(item[2])
+        button:SetWidth(buttonWidth)
         button:SetPoint("TOPLEFT", c, "TOPLEFT", x, -c.offset)
         button:SetText(item[1])
         button.activate = item[3]
         button:Show()
-        x = x + item[2] + 8
+        x = x + buttonWidth + 8
     end
     c.offset = c.offset + 42
 end

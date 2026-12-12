@@ -114,13 +114,21 @@ function dispatch(event, ...)
     local frame = events[event]
     frame.scripts.OnEvent(frame,event,...)
 end
-function choose(menu,text)
+function methods:GenerateMenu()
     local options = {}
     local root = {
-        CreateRadio=function(_,label,selected,action) options[label]=action end,
+        CreateRadio=function(_,label,selected,action)
+            options[label]=action
+            if selected() then self:SetText(label) end
+        end,
         SetScrollMode=function() end,
     }
-    menu.menu(menu,root)
-    assert(options[text],"missing menu option "..text)()
+    self.menu(self,root)
+    self.options=options
+end
+function choose(menu,text)
+    menu:GenerateMenu()
+    assert(menu.options[text],"missing menu option "..text)()
+    menu:GenerateMenu()
 end
 function GameTooltip:AddDoubleLine(left,right) self.lastRow={left,right} end

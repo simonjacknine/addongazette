@@ -64,6 +64,14 @@ local function dropdown(w, key, label, width, x, y, populate)
     return menu
 end
 
+function UI.resetSearch()
+    local w = UI.window
+    state.query, state.filters, state.page = "", {}, 1
+    w.search:SetText("")
+    -- Dropdowns cache their selected label, including names from the previous archive.
+    for _, menu in pairs(w.dropdowns) do menu:GenerateMenu() end
+end
+
 function UI.createSearch(w)
     w.search = UI.searchBox(w, "query", 255)
     w.search:SetPoint("TOPLEFT", 76, -48)
@@ -87,9 +95,7 @@ function UI.createSearch(w)
     w.onlySubscribed = filter("subscribed", L("Subscribed"), 283)
     w.onlyUnread = filter("unread", L("Unread"), 437)
     local reset = UI.button(w, 150, function()
-        state.query, state.filters, state.page = "", {}, 1
-        w.search:SetText("")
-        for _, menu in pairs(w.dropdowns) do menu:GenerateMenu() end
+        UI.resetSearch()
         UI.refresh(true)
     end, L("Reset"))
     reset:SetPoint("TOPLEFT", 745, -83)

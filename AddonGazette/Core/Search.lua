@@ -1,10 +1,14 @@
 local _, NS = ...
 
--- Keep byte offsets stable for highlighting, including German umlauts on
--- clients whose string.lower only knows ASCII.
-local umlauts = {["Ä"]="ä", ["Ö"]="ö", ["Ü"]="ü"}
+-- Latin-1 À through Þ share a UTF-8 lead byte. Skip × and preserve the
+-- byte offsets used to highlight matches in the original text.
+local latin1 = {}
+for byte = 128, 158 do
+    if byte ~= 151 then latin1[string.char(195, byte)] = string.char(195, byte + 32) end
+end
+
 function NS.Fold(value)
-    return (value:lower():gsub("\195[\132\150\156]", umlauts))
+    return (value:lower():gsub("\195[\128-\158]", latin1))
 end
 
 function NS.Query(value)

@@ -60,6 +60,17 @@ python3 -m venv .venv
 Set `GAZETTE_NEXT_ADDON_DIR` to the Next! addon directory to include its
 real localized patch notes. See the [API test instructions](API.md#testing).
 
+### Build the examples and provider editor
+
+Run `python3 tools/build.py` from the root to build the runtime ZIP, the
+example archive and `dist/pages/index.html`. Open the resulting HTML file
+offline. It embeds the common adapter, scripts and CSS. The HTML under
+`site/` is a template. Run `node --test tests/generator.test.js` to test the
+converter. After editing the adapter in the Basic provider or the MIT
+notice, run `python3 tools/build.py --sync` and commit the regenerated
+examples. GitHub Pages serves the contents of `dist/pages/` from the root
+of the `gh-pages` branch. Publish only those generated files.
+
 ### In-client checklist
 
 Use WoW Forever (Camelot) and the [installation instructions](../README.md#install).

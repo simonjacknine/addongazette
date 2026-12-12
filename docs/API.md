@@ -13,6 +13,10 @@ These are opt-in. The addon release number and the API version are independent.
 
 ## Quickstart
 
+[Provider studio](https://simonjacknine.github.io/addongazette/) generates
+a complete structured provider in your browser. [Save the project file](QUICKSTART.md#choose-a-starting-point)
+for subsequent releases. For plain text, use the starter below.
+
 1. [Download GazetteProvider.lua](https://raw.githubusercontent.com/simonjacknine/addongazette/main/examples/Basic/GazetteProvider.lua) and copy it into your addon folder.
 2. Add `GazetteProvider.lua` to the file list of your TOC. Replace the sample
    release at the top of the file. No dependency or account setup is required.

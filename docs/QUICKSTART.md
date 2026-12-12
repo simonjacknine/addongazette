@@ -4,6 +4,18 @@ You can add patch notes to an existing WoW Forever addon without making
 Gazette a dependency. Players who use Gazette get a searchable history and
 can opt into Daily News.
 
+## Choose a starting point
+
+For a visual editor, use [Provider studio](https://simonjacknine.github.io/addongazette/).
+Choose **Start fresh**, fill in your release and optional addon profile, and
+download the Lua file. Follow steps 2 and 4 below. Save the project JSON
+beside your sources. Open it again and choose **Add release** next time.
+All editing happens in your browser. The preview illustrates the selected
+release. The download includes every release and uses the highest ID.
+The editor creates structured changes with automatic text fallbacks.
+
+## Edit a plain-text provider
+
 1. Save [GazetteProvider.lua](https://raw.githubusercontent.com/simonjacknine/addongazette/main/examples/Basic/GazetteProvider.lua) next to your addon's TOC. Keep the included MIT notice.
 2. Add the line below to the file list in your TOC. Add the file to your release ZIP too.
 

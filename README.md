@@ -11,7 +11,7 @@ Publish patch notes with **one Lua file and one TOC entry**. Your addon
 continues to work without Gazette. No extra library or registration service
 is required.
 
-[Quickstart](docs/QUICKSTART.md) · [Download GazetteProvider.lua](https://raw.githubusercontent.com/simonjacknine/addongazette/main/examples/Basic/GazetteProvider.lua) · [Five example addons](examples/README.md) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [Migration](docs/MIGRATION.md)
+[Provider studio](https://simonjacknine.github.io/addongazette/) · [Quickstart](docs/QUICKSTART.md) · [Download GazetteProvider.lua](https://raw.githubusercontent.com/simonjacknine/addongazette/main/examples/Basic/GazetteProvider.lua) · [Five example addons](examples/README.md) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [Migration](docs/MIGRATION.md)
 
 | Choose | Best for |
 | --- | --- |

@@ -1,0 +1,431 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Discover WoW Forever addons that publish their patch notes in Addon Gazette. Find verified versions and download them on CurseForge.">
+<link rel="icon" href="data:,">
+<title>Addon directory · Addon Gazette</title>
+<script>
+// Restore the theme before the first paint, even in the standalone HTML build.
+(() => {
+    const key = "addongazette.studio.theme";
+    const root = document.documentElement;
+    try {
+        if (localStorage.getItem(key) === "light") root.dataset.theme = "light";
+    } catch {
+        // Storage can be blocked for local files or by browser privacy settings.
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+        const toggle = document.getElementById("themeSwitch");
+        function sync() {
+            const dark = root.dataset.theme === "dark";
+            toggle.setAttribute("aria-checked", String(dark));
+            toggle.title = dark ? "Switch to light mode" : "Switch to dark mode";
+        }
+        sync();
+        toggle.addEventListener("click", () => {
+            root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
+            sync();
+            try {
+                localStorage.setItem(key, root.dataset.theme);
+            } catch {
+                // Keep the selection for the current page when storage is unavailable.
+            }
+        });
+    });
+})();
+
+</script>
+<style>
+:root{
+    color-scheme:dark;
+    --serif:Georgia,"Liberation Serif",serif;
+    --gold:#e4b46a;
+    --page:#0c1418;--panel:#142126;--field:#0e191e;--button:#203136;
+    --ink:#eef4f1;--muted:#aec1c2;--placeholder:#92a7aa;
+    --hair:#304449;--border:#5d7a7e;--hover-border:#8db6b2;--focus:#efb962;
+    --teal:#6edbc3;--on-teal:#082c28;--primary-hover:#8be8d3;
+    --soft:#1b3034;--soft-ink:#a2e8d9;--hover:#26443f;
+    --notice:#352b1d;--notice-ink:#ffda9d;--notice-border:#826435;
+    --new:#72dfb8;--improved:#91caff;--fixed:#f7c26f;--important:#ff9e91;
+    --paper:linear-gradient(112deg,#211f1c,#29261f 52%,#24211c);
+    --paper-ink:#f7ecd5;--paper-muted:#dec593;--paper-title:#ffdc9e;
+}
+:root[data-theme="light"]{
+    color-scheme:light;
+    --page:#f3f5f1;--panel:white;--field:white;--button:white;
+    --ink:#172e31;--muted:#58696a;--placeholder:#637175;
+    --hair:#d3dcd7;--border:#778b86;--hover-border:#386d68;--focus:#ad6d10;
+    --teal:#086762;--on-teal:white;--primary-hover:#04564f;
+    --soft:#eaf2ee;--soft-ink:#105751;--hover:#e0f0ea;
+    --notice:#fff7d9;--notice-ink:#7a3a16;--notice-border:#d9b677;
+    --new:#07684f;--improved:#205e90;--fixed:#875006;--important:#a6342b;
+    --paper:linear-gradient(112deg,#f6e5bb,#fff6df 52%,#f8eaca);
+    --paper-ink:#322814;--paper-muted:#715530;--paper-title:#322814;
+}
+*{box-sizing:border-box}
+[hidden],.icons{display:none!important}
+body{margin:0;color:var(--ink);background:var(--page);font:15px/1.48 system-ui,sans-serif}
+header{background:#122c30;color:#fff4db}
+.wrap{width:min(1190px,93%);margin:auto}
+.bar,.intro,.buttons,.brand,nav,button,.sub,.line,.history,.edition,.ornament,.toggle,.switch{display:flex;align-items:center}
+.bar,.intro,.line,.sub,.edition{justify-content:space-between}
+header .bar{min-height:73px}
+.brand{font: bold 26px var(--serif);gap:13px;letter-spacing:-.7px}
+svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+.brand svg{height:34px;width:34px;color:var(--gold);stroke-width:1.5}
+a{color:var(--teal)}
+nav{gap:26px}
+nav a{font-size:14px;color:#eee9d9;text-decoration:none}
+nav a:hover{text-decoration:underline}
+#themeSwitch{padding:0;gap:10px;min-height:44px;background:transparent;border:0;color:#eee9d9;font-weight:400}
+#themeSwitch .track{width:50px;padding:2px;border:1px solid #6ccfb8;border-radius:20px;background:#12675d}
+#themeSwitch .thumb{display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:#ffda95;color:#122c30;transform:translateX(24px)}
+#themeSwitch svg{width:16px;height:16px;stroke-width:2}
+#themeSwitch:hover .track{border-color:white}
+[data-theme="light"] #themeSwitch .track{background:#465b60;border-color:#a9bbbd}
+[data-theme="light"] #themeSwitch .thumb{background:#fff8e9;transform:none}
+[data-theme="light"] .moon,[data-theme="dark"] .sun{display:none}
+@media(prefers-reduced-motion:no-preference){#themeSwitch .thumb{transition:transform .16s ease}}
+@media(max-width:600px){.theme-label{display:none}}
+h1,h2,h3,h4,p{margin:0}
+h1{font: bold 43px/1.1 var(--serif);letter-spacing:-1.6px}
+h2{font: bold 23px/1.3 var(--serif);letter-spacing:-.4px}
+button,input,textarea,select{color:inherit;font:inherit;border:1px solid var(--border);border-radius:8px;background:var(--field)}
+button{font-size:14px;justify-content:center;cursor:pointer;min-height:42px;padding:8px 15px;gap:7px;font-weight:600;background:var(--button)}
+button:disabled{opacity:.52;cursor:default}
+button:not(:disabled):hover{background:var(--hover);border-color:var(--teal);color:var(--teal)}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+header :focus-visible,.preview :focus-visible{outline-color:var(--gold)}
+input,textarea,select{display:block;width:100%;margin-top:6px;padding:10px 12px;font-size:15px;font-weight:400;line-height:1.42;min-height:44px}
+input:hover,textarea:hover,select:hover{border-color:var(--hover-border)}
+input::placeholder,textarea::placeholder{color:var(--placeholder);opacity:1}
+nav .cross-link{color:#8ce5cd;font-weight:600}
+@media(max-width:810px){
+    .brand{font-size:22px;gap:8px}header .bar{min-height:62px}nav{gap:14px}nav a{font-size:13px}
+}
+@media(max-width:660px){nav .quickstart{display:none}}
+@media(max-width:510px){nav .api{display:none}.brand svg{width:26px}}
+@media(max-width:380px){.brand{font-size:18px;gap:4px}nav{gap:8px}nav a{font-size:12px}.brand svg{width:22px}}
+main.wrap{padding:48px 0 20px}
+.intro{gap:20px;align-items:flex-end}
+h1{font-size:clamp(39px,5vw,56px);letter-spacing:-1.9px;margin:6px 0 10px}
+.intro p,.description,.guide p,details p,.meta,footer,footer a,#empty p,#count{color:var(--muted)}
+.intro p{font-size:16px}
+.intro .flavor,.category{font-size:11px;letter-spacing:1.55px;font-weight:700;text-transform:uppercase}
+.intro .flavor{display:flex;align-items:center;gap:7px;color:var(--fixed)}
+.flavor svg{width:15px;height:15px;fill:currentColor}
+.submit,.links a,.guide a,.status,.meta,.identity,.filters,.guide,summary,.command,footer{display:flex;align-items:center}
+.submit,.links a,.guide a{gap:7px;font-size:14px;font-weight:600;justify-content:center;text-decoration:none}
+.submit,.links a{min-height:44px;padding:8px 15px;border-radius:8px;border:1px solid var(--hair)}
+.submit{border-color:var(--border);color:var(--ink);margin-bottom:3px;white-space:nowrap;background:var(--button)}
+.submit:hover,.links .project:hover{border-color:var(--teal);color:var(--teal);background:var(--hover)}
+.filters{margin:30px 0 22px;gap:12px}
+.filters input,.filters select{margin:0;height:48px;border-color:var(--hair);background:var(--panel)}
+.filters input:hover,.filters select:hover{border-color:var(--hover-border)}
+.search{position:relative;flex:1}
+.search input{padding-left:45px}
+.search svg{position:absolute;left:15px;top:14px;width:20px;height:20px;color:var(--muted);pointer-events:none}
+select{width:auto;min-width:170px}
+#count{min-width:145px;text-align:right;font-size:14px;font-weight:550}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;align-items:start}
+article{min-width:0;background:var(--panel);border:1px solid var(--hair);padding:24px 23px 0;border-radius:16px;overflow-wrap:anywhere;box-shadow:0 6px 20px #05232806}
+article:target{outline:2px solid var(--gold);outline-offset:3px}
+.art{border-radius:12px;width:68px;height:68px;object-fit:contain;flex-shrink:0}
+.identity{gap:16px}
+.category{color:var(--muted);font-size:10px}
+h2{font-size:clamp(21px,2.1vw,26px);line-height:1.15;letter-spacing:-.75px}
+.identity h2{margin-top:4px}
+.description{min-height:3.1em;margin:19px 0 17px;line-height:1.55}
+.meta{gap:12px;margin-bottom:21px;font-size:13px;flex-wrap:wrap}
+time{margin-left:auto}
+.status{gap:5px;color:var(--new);font-weight:600}
+[data-status=review] .status{color:var(--fixed)}
+[data-status=archived] .status{color:var(--muted)}
+.links{display:flex;gap:10px;margin-bottom:21px;flex-wrap:wrap}
+.links a{flex:auto}
+.links .project{color:var(--ink);background:var(--button)}
+.project svg,.guide a svg{width:16px;height:16px}
+.links .download{background:var(--teal);color:var(--on-teal);border-color:transparent}
+.links .download:hover{background:var(--primary-hover)}
+details{font-size:14px;border-top:1px solid var(--hair)}
+summary{font-size:13px;color:var(--muted);cursor:pointer;list-style:none;justify-content:space-between;font-weight:550;padding:15px 0}
+summary::-webkit-details-marker{display:none}
+summary:hover{color:var(--teal)}
+details[open] summary svg{transform:rotate(180deg)}
+details[open]{padding-bottom:18px}
+details p{margin-bottom:7px}
+.command{background:var(--field);justify-content:space-between;border-radius:7px;padding:0 0 0 10px;margin-top:12px;min-height:42px}
+code{font:13px/1.5 monospace;color:var(--soft-ink);overflow-wrap:anywhere}
+.command button,.copy-badge{background:transparent;border-color:transparent;padding:5px 10px}
+.copy-badge{display:inline-flex;font-size:13px;color:var(--teal);margin:7px 8px 0 -10px;min-height:34px}
+details [role=status]{font-size:13px;color:var(--muted)}
+#empty{text-align:center;border:1px dashed var(--border);padding:40px 10px;border-radius:16px}
+#empty p{margin:10px 0 18px}
+#reset{margin:auto}
+.guide{background:var(--soft);border:1px solid var(--hair);border-radius:14px;gap:18px;padding:24px 28px;margin-top:28px}
+.guide>svg{width:38px;height:38px;color:var(--fixed);stroke-width:1.4}
+.guide h2{font-size:21px;letter-spacing:-.3px}
+.guide p{max-width:740px;font-size:14px;margin-top:5px;line-height:1.6}
+.guide a{margin-left:auto;white-space:nowrap}
+.guide a:hover,footer a:hover{text-decoration:underline;color:var(--teal)}
+footer{gap:16px;font-size:13px;justify-content:center;padding:32px 0}
+footer a{text-underline-offset:3px}
+@media(min-width:1001px) and (max-width:1150px){
+    article{padding:20px 17px 0}.identity{gap:12px}.description{min-height:4.65em}.links a{padding:8px}.art{width:56px;height:56px}
+}
+@media(max-width:1000px){
+    .cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+    #count{min-width:125px}.intro{align-items:center}
+}
+@media(max-width:820px){
+    .filters{flex-wrap:wrap}.search{flex-basis:100%}#count{margin-left:auto}
+    .cards{gap:14px}article{padding:18px 16px 0}.art{width:55px;height:55px}.links a{padding:8px}
+    .description{min-height:4.65em}.guide{padding:19px}
+}
+@media(max-width:680px){
+    main.wrap{padding-top:27px;width:min(93%,510px)}
+    .intro{align-items:flex-start;flex-direction:column;gap:16px}
+    .intro p{font-size:15px}.submit{min-height:40px}
+    .filters{margin:18px 0 15px;gap:9px}
+    .filters input,.filters select{height:44px;font-size:14px}
+    .search svg{top:12px}.filters select{min-width:0;flex:1}
+    .cards{grid-template-columns:minmax(0,1fr)}
+    .art{width:60px;height:60px}.identity h2{font-size:24px}
+    .description{min-height:0;margin:16px 0}
+    .meta,.links{margin-bottom:17px}
+    .guide{align-items:start;gap:12px;flex-direction:column}.guide>svg{display:none}.guide a{margin:0}
+    footer{flex-wrap:wrap;gap:14px}footer span{order:1;flex-basis:100%;text-align:center}
+}
+@media(max-width:380px){.identity{gap:10px}.art{width:50px;height:50px}.identity h2{font-size:21px}.links{gap:7px}.links a{font-size:13px;padding:6px}.meta{gap:8px}}
+</style>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" class="icons">
+  <symbol id="book" viewBox="0 0 32 32"><path d="M16 9Q10 4 2 6v20q8-2 14 2 6-4 14-2V6Q22 4 16 9v19M6 11l6 1.5M6 16l6 1.5M6 21l6 1.5M20 12.5l6-1.5M20 17.5l6-1.5M20 22.5l6-1.5"/></symbol>
+</svg>
+<header><div class="wrap bar">
+    <div class="brand"><svg><use href="#book"/></svg>Addon Gazette</div>
+    <nav aria-label="Main">
+        <a class="cross-link" href="../index.html">Provider Studio</a>
+        <a class="quickstart" href="https://github.com/simonjacknine/addongazette/blob/main/docs/QUICKSTART.md">Quickstart</a>
+        <a class="api" href="https://github.com/simonjacknine/addongazette/blob/main/docs/API.md">API v1</a>
+        <button type="button" id="themeSwitch" role="switch" aria-label="Dark mode" aria-checked="true">
+            <span class="theme-label">Dark mode</span>
+            <span class="track" aria-hidden="true">
+                <span class="thumb">
+                    <svg class="moon" viewBox="0 0 24 24"><path d="M20 14A9 9 0 0 1 10 4a8.5 8.5 0 1 0 10 10Z"/></svg>
+                    <svg class="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
+                </span>
+            </span>
+        </button>
+    </nav>
+</div></header>
+
+<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" class="icons">
+  <symbol id="star" viewBox="0 0 24 24"><path d="m12 2 2.8 7.2L22 12l-7.2 2.8L12 22l-2.8-7.2L2 12l7.2-2.8Z"/></symbol>
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+  <symbol id="external" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></symbol>
+  <symbol id="chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V3H4v13h1"/></symbol>
+  <symbol id="download-icon" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
+  <symbol id="search-icon" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></symbol>
+  <symbol id="status-verified" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></symbol>
+  <symbol id="status-review" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="status-archived" viewBox="0 0 24 24"><path d="M3 4h18v5H3zM5 9v11h14V9M10 13h4"/></symbol>
+</svg>
+
+<main class="wrap">
+    <div class="intro">
+        <div>
+            <p class="flavor"><svg aria-hidden="true"><use href="#star"/></svg>WoW Forever</p>
+            <h1>Addon directory</h1>
+            <p>Read patch notes for these addons in game with Addon Gazette.</p>
+        </div>
+        <a class="submit" href="https://github.com/simonjacknine/addongazette/issues/new?template=directory.yml"><svg aria-hidden="true"><use href="#plus"/></svg>List your addon</a>
+    </div>
+    <div class="filters" role="search" hidden>
+        <div class="search">
+            <svg aria-hidden="true"><use href="#search-icon"/></svg>
+            <input id="query" type="search" aria-label="Search addons" placeholder="Search by name, feature or folder">
+        </div>
+        <select id="category" aria-label="Category"><option value="">All categories</option><option>Interface</option><option>Quests</option></select>
+        <select id="state" aria-label="Listing status" hidden>
+            <option value="verified">Verified only</option>
+            <option value="review">Needs review</option>
+            <option value="archived">Archived</option>
+            <option value="">All statuses</option>
+        </select>
+        <p id="count" role="status">3 verified addons</p>
+    </div>
+    <section class="cards" aria-label="Listed addons">
+        <article id="addon-1867422" data-status="verified" data-category="Interface" data-folder="ForeverUIStudio" data-slug="forever-ui-studio">
+    <div class="identity">
+        <img class="art" src="images/1867422.png" alt="" width="68" height="68" hidden>
+        <div><span class="category">Interface</span><h2>Forever UI Studio</h2></div>
+    </div>
+    <p class="description">Inspect frames, measure UI elements and design your own layouts.</p>
+    <p class="meta">
+        <span class="status"><svg aria-hidden="true"><use href="#status-verified"/></svg>Verified</span>
+        <span>v1.0.1</span>
+        <time datetime="2026-12-12">12 Dec 2026</time>
+    </p>
+    <div class="links">
+        <a class="download" href="https://www.curseforge.com/wow/addons/forever-ui-studio/download/10243810" aria-label="Download Forever UI Studio 1.0.1 on CurseForge"><svg aria-hidden="true"><use href="#download-icon"/></svg>Download</a>
+        <a class="project" href="https://www.curseforge.com/wow/addons/forever-ui-studio">CurseForge <svg aria-hidden="true"><use href="#external"/></svg></a>
+    </div>
+    <details>
+        <summary>Integration details<svg aria-hidden="true"><use href="#chevron"/></svg></summary>
+        <p>Last checked on 12 Dec 2026 for WoW Forever.</p>
+        <p><a href="https://www.curseforge.com/wow/addons/forever-ui-studio/files/10243810">CurseForge file</a> · <a href="https://github.com/simonjacknine/ForeverUIStudio/releases/tag/v1.0.1">GitHub release</a></p>
+        <div class="command"><code>/gazette check ForeverUIStudio</code>
+            <button type="button" aria-label="Copy check command for Forever UI Studio" data-copy="/gazette check ForeverUIStudio" hidden><svg aria-hidden="true"><use href="#copy"/></svg></button>
+        </div>
+        <button type="button" class="copy-badge" data-copy="[![Addon Gazette](https://simonjacknine.github.io/addongazette/addons/badge.svg)](https://simonjacknine.github.io/addongazette/addons/#addon-1867422)" hidden>Copy README badge</button>
+        <span role="status"></span>
+    </details>
+</article>
+
+<article id="addon-1849454" data-status="verified" data-category="Interface" data-folder="InputMonitor" data-slug="inputmonitor">
+    <div class="identity">
+        <img class="art" src="images/1849454.png" alt="" width="68" height="68" hidden>
+        <div><span class="category">Interface</span><h2>Input Monitor</h2></div>
+    </div>
+    <p class="description">Show keystrokes, mouse clicks and controller input while you play.</p>
+    <p class="meta">
+        <span class="status"><svg aria-hidden="true"><use href="#status-verified"/></svg>Verified</span>
+        <span>v1.1.5</span>
+        <time datetime="2026-12-12">12 Dec 2026</time>
+    </p>
+    <div class="links">
+        <a class="download" href="https://www.curseforge.com/wow/addons/inputmonitor/download/10242520" aria-label="Download Input Monitor 1.1.5 on CurseForge"><svg aria-hidden="true"><use href="#download-icon"/></svg>Download</a>
+        <a class="project" href="https://www.curseforge.com/wow/addons/inputmonitor">CurseForge <svg aria-hidden="true"><use href="#external"/></svg></a>
+    </div>
+    <details>
+        <summary>Integration details<svg aria-hidden="true"><use href="#chevron"/></svg></summary>
+        <p>Last checked on 12 Dec 2026 for WoW Forever.</p>
+        <p><a href="https://www.curseforge.com/wow/addons/inputmonitor/files/10242520">CurseForge file</a> · <a href="https://github.com/simonjacknine/inputmonitor/releases/tag/v1.1.5">GitHub release</a></p>
+        <div class="command"><code>/gazette check InputMonitor</code>
+            <button type="button" aria-label="Copy check command for Input Monitor" data-copy="/gazette check InputMonitor" hidden><svg aria-hidden="true"><use href="#copy"/></svg></button>
+        </div>
+        <button type="button" class="copy-badge" data-copy="[![Addon Gazette](https://simonjacknine.github.io/addongazette/addons/badge.svg)](https://simonjacknine.github.io/addongazette/addons/#addon-1849454)" hidden>Copy README badge</button>
+        <span role="status"></span>
+    </details>
+</article>
+
+<article id="addon-1709717" data-status="verified" data-category="Quests" data-folder="QuestTargets" data-slug="next">
+    <div class="identity">
+        <img class="art" src="images/1709717.png" alt="" width="68" height="68" hidden>
+        <div><span class="category">Quests</span><h2>Next!</h2></div>
+    </div>
+    <p class="description">Target your next quest objective, nearby rare or guide step with one button.</p>
+    <p class="meta">
+        <span class="status"><svg aria-hidden="true"><use href="#status-verified"/></svg>Verified</span>
+        <span>v1.9.6</span>
+        <time datetime="2026-12-12">12 Dec 2026</time>
+    </p>
+    <div class="links">
+        <a class="download" href="https://www.curseforge.com/wow/addons/next/download/10222029" aria-label="Download Next! 1.9.6 on CurseForge"><svg aria-hidden="true"><use href="#download-icon"/></svg>Download</a>
+        <a class="project" href="https://www.curseforge.com/wow/addons/next">CurseForge <svg aria-hidden="true"><use href="#external"/></svg></a>
+    </div>
+    <details>
+        <summary>Integration details<svg aria-hidden="true"><use href="#chevron"/></svg></summary>
+        <p>Last checked on 12 Dec 2026 for WoW Forever.</p>
+        <p><a href="https://www.curseforge.com/wow/addons/next/files/10222029">CurseForge file</a> · <a href="https://github.com/simonjacknine/next/releases/tag/v1.9.6">GitHub release</a></p>
+        <div class="command"><code>/gazette check QuestTargets</code>
+            <button type="button" aria-label="Copy check command for Next!" data-copy="/gazette check QuestTargets" hidden><svg aria-hidden="true"><use href="#copy"/></svg></button>
+        </div>
+        <button type="button" class="copy-badge" data-copy="[![Addon Gazette](https://simonjacknine.github.io/addongazette/addons/badge.svg)](https://simonjacknine.github.io/addongazette/addons/#addon-1709717)" hidden>Copy README badge</button>
+        <span role="status"></span>
+    </details>
+</article>
+
+    </section>
+    <section id="empty" hidden>
+        <h2>No matching addons</h2>
+        <p>Try a different name or category.</p>
+        <button id="reset" type="button">Reset filters</button>
+    </section>
+    <section class="guide">
+        <svg aria-hidden="true"><use href="#book"/></svg>
+        <div><h2>Follow an addon in game</h2>
+        <p>Enable both addons, open <code>/gazette</code> and select the star next to the addon in the catalog.
+        New patch notes appear in <strong>Daily News</strong>.</p></div>
+        <a href="https://github.com/simonjacknine/addongazette#install">Install Gazette <svg aria-hidden="true"><use href="#external"/></svg></a>
+    </section>
+    <footer>
+        <a href="https://github.com/simonjacknine/addongazette/blob/main/docs/DIRECTORY.md#verification">How we verify releases</a>
+        <span>Addon Gazette 1.0.0 · API v1</span>
+        <a href="addons.json" download>Directory data</a>
+    </footer>
+</main>
+<script>
+"use strict";
+(() => {
+    // Display only successfully loaded original project artwork.
+    for (const image of document.querySelectorAll(".identity img")) {
+        const show = () => { image.hidden = !image.naturalWidth; };
+        image.addEventListener("load", show);
+        if (image.complete) show();
+    }
+    const byId = id => document.getElementById(id);
+    const query = byId("query"), category = byId("category"), state = byId("state");
+    const normalize = value => value.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
+    const cards = Array.from(document.querySelectorAll(".cards article"), node => ({
+        node,
+        keywords: normalize([node.id, node.dataset.folder, node.dataset.slug, node.dataset.category,
+            node.querySelector("h2").textContent, node.querySelector(".description").textContent,
+            node.querySelector(".meta").textContent].join(" "))
+    }));
+    function filter() {
+        const words = normalize(query.value.trim()).split(/\s+/);
+        let count = 0;
+        for (const {node, keywords} of cards) {
+            node.hidden = Boolean((category.value && node.dataset.category !== category.value) ||
+                (state.value && node.dataset.status !== state.value) ||
+                !words.every(word => keywords.includes(word)));
+            if (!node.hidden) count++;
+        }
+        const label = state.value === "verified" ? " verified" : "";
+        byId("count").textContent = count + label + (count === 1 ? " addon" : " addons");
+        byId("empty").hidden = count !== 0;
+    }
+    function reset(status = "verified") {
+        query.value = category.value = "";
+        state.value = status;
+        filter();
+    }
+    function followAnchor() {
+        const match = cards.find(({node}) => "#" + node.id === location.hash);
+        if (!match) return;
+        reset(match.node.dataset.status);
+        match.node.scrollIntoView({block: "center"});
+    }
+    for (const control of [query, category, state]) control.addEventListener("input", filter);
+    byId("reset").onclick = () => { reset(); query.focus(); };
+    document.querySelector(".filters").hidden = false;
+    filter();
+    window.addEventListener("hashchange", followAnchor);
+    followAnchor();
+
+    for (const button of document.querySelectorAll("[data-copy]")) {
+        button.hidden = false;
+        button.onclick = async () => {
+            const status = button.closest("details").querySelector('[role="status"]');
+            try {
+                await navigator.clipboard.writeText(button.dataset.copy);
+                status.textContent = "Copied.";
+            } catch {
+                const text = document.createElement("code");
+                text.textContent = button.dataset.copy;
+                status.replaceChildren("Select and copy ", text);
+                window.getSelection().selectAllChildren(text);
+            }
+        };
+    }
+})();
+
+</script>
+</body></html>

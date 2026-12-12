@@ -90,20 +90,30 @@ nav a:hover{text-decoration:underline}
 [data-theme="light"] .moon,[data-theme="dark"] .sun{display:none}
 @media(prefers-reduced-motion:no-preference){#themeSwitch .thumb{transition:transform .16s ease}}
 @media(max-width:600px){.theme-label{display:none}}
-.intro{margin:36px 0 27px;gap:14px;flex-wrap:wrap}
 h1,h2,h3,h4,p{margin:0}
 h1{font: bold 43px/1.1 var(--serif);letter-spacing:-1.6px}
-.intro p{color:var(--muted);margin-top:7px}
 h2{font: bold 23px/1.3 var(--serif);letter-spacing:-.4px}
-.buttons,.history{gap:9px}
-.buttons{flex-wrap:wrap}
 button,input,textarea,select{color:inherit;font:inherit;border:1px solid var(--border);border-radius:8px;background:var(--field)}
 button{font-size:14px;justify-content:center;cursor:pointer;min-height:42px;padding:8px 15px;gap:7px;font-weight:600;background:var(--button)}
 button:disabled{opacity:.52;cursor:default}
 button:not(:disabled):hover{background:var(--hover);border-color:var(--teal);color:var(--teal)}
-button.text,#fresh{background:none;border-color:transparent;color:var(--muted)}
 :focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 header :focus-visible,.preview :focus-visible{outline-color:var(--gold)}
+input,textarea,select{display:block;width:100%;margin-top:6px;padding:10px 12px;font-size:15px;font-weight:400;line-height:1.42;min-height:44px}
+input:hover,textarea:hover,select:hover{border-color:var(--hover-border)}
+input::placeholder,textarea::placeholder{color:var(--placeholder);opacity:1}
+nav .cross-link{color:#8ce5cd;font-weight:600}
+@media(max-width:810px){
+    .brand{font-size:22px;gap:8px}header .bar{min-height:62px}nav{gap:14px}nav a{font-size:13px}
+}
+@media(max-width:660px){nav .quickstart{display:none}}
+@media(max-width:510px){nav .api{display:none}.brand svg{width:26px}}
+@media(max-width:380px){.brand{font-size:18px;gap:4px}nav{gap:8px}nav a{font-size:12px}.brand svg{width:22px}}
+.intro{margin:36px 0 27px;gap:14px;flex-wrap:wrap}
+.intro p{color:var(--muted);margin-top:7px}
+.buttons,.history{gap:9px}
+.buttons{flex-wrap:wrap}
+button.text,#fresh{background:none;border-color:transparent;color:var(--muted)}
 .layout{display:grid;grid-template-columns:1.07fr 1fr;gap:28px;align-items:start}
 .editor,.install,.preview{border-radius:16px;box-shadow:0 3px 12px #112c3006,0 1px 3px #112c3008;min-width:0}
 .editor,.install{border:1px solid var(--hair);background:var(--panel);padding:25px 29px}
@@ -119,10 +129,7 @@ header :focus-visible,.preview :focus-visible{outline-color:var(--gold)}
 label{font-weight:620;font-size:14px;display:block;margin:0 0 16px}
 label span,.hint,small,.install p,footer{font-weight:400;color:var(--muted);font-size:13px}
 label span{float:right}
-input,textarea,select{display:block;width:100%;margin-top:6px;padding:10px 12px;font-size:15px;font-weight:400;line-height:1.42;min-height:44px}
 textarea{resize:vertical;min-height:68px}
-input:hover,textarea:hover,select:hover{border-color:var(--hover-border)}
-input::placeholder,textarea::placeholder{color:var(--placeholder);opacity:1}
 .hint{margin:-7px 0 22px}
 #profile .hint{margin:8px 0 22px}
 .new{--accent:var(--new)}.improved{--accent:var(--improved)}.fixed{--accent:var(--fixed)}.important{--accent:var(--important)}
@@ -163,8 +170,8 @@ footer{text-align:center;padding:32px 0}
 #notice{background:var(--notice);color:var(--notice-ink);padding:12px 16px;margin-bottom:14px;border:1px solid var(--notice-border);border-radius:9px}
 @media(max-height:870px){aside{position:static}}
 @media(max-width:980px){.layout{gap:16px}.editor,.preview,.install{padding:18px}.fields{grid-template-columns:1fr 1fr}.fields label:last-child{grid-column:span 2}article{padding:22px}.export button{flex:auto}}
-@media(max-width:810px){.wrap{width:min(620px,93%)}.layout{display:block}aside{margin-top:16px;position:static}.intro{margin:26px 0 19px}.brand{font-size:22px}header .bar{min-height:62px}nav{gap:10px}nav a{font-size:12px}h1{font-size:37px}.buttons button{padding:9px 11px;font-size:13px}.history{flex-wrap:wrap}.history select{flex-basis:100%}.history button{min-height:34px}.switch{gap:17px}.switch button{font-size:15px}#changes p{grid-template-columns:72px 1fr;gap:6px}#fresh{padding-left:0}article{max-height:600px}}
-@media(max-width:490px){nav a:first-child{display:none}.brand svg{width:26px}.buttons{gap:6px}.intro .buttons button{font-size:12px;padding:6px 7px}.intro .buttons button svg{display:none}.export button{flex-basis:100%}.sub h2{font-size:20px}.preview h2{font-size:18px}.toggle button{padding:5px 11px}}
+@media(max-width:810px){.wrap{width:min(620px,93%)}.layout{display:block}aside{margin-top:16px;position:static}.intro{margin:26px 0 19px}h1{font-size:37px}.buttons button{padding:9px 11px;font-size:13px}.history{flex-wrap:wrap}.history select{flex-basis:100%}.history button{min-height:34px}.switch{gap:17px}.switch button{font-size:15px}#changes p{grid-template-columns:72px 1fr;gap:6px}#fresh{padding-left:0}article{max-height:600px}}
+@media(max-width:490px){.buttons{gap:6px}.intro .buttons button{font-size:12px;padding:6px 7px}.intro .buttons button svg{display:none}.export button{flex-basis:100%}.sub h2{font-size:20px}.preview h2{font-size:18px}.toggle button{padding:5px 11px}}
 .tools{display:flex;gap:14px;margin:0 0 22px}
 .tools button{flex:1;background:var(--soft);border-color:var(--hair);color:var(--soft-ink);min-height:54px;gap:10px;padding:10px 20px}
 .tools svg{width:20px;height:20px}
@@ -192,7 +199,6 @@ input::file-selector-button{background:var(--soft);border:0;color:var(--soft-ink
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" class="icons">
-  <symbol id="book" viewBox="0 0 32 32"><path d="M16 9Q10 4 2 6v20q8-2 14 2 6-4 14-2V6Q22 4 16 9v19M6 11l6 1.5M6 16l6 1.5M6 21l6 1.5M20 12.5l6-1.5M20 17.5l6-1.5M20 22.5l6-1.5"/></symbol>
   <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
   <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V3H4v13h1"/></symbol>
   <symbol id="folder" viewBox="0 0 24 24"><path d="M3 19V5h7l2 3h9v3H6l-3 8h16l3-8"/></symbol>
@@ -200,11 +206,15 @@ input::file-selector-button{background:var(--soft);border:0;color:var(--soft-ink
   <symbol id="document" viewBox="0 0 24 24"><path d="M5 8V2h10l5 5v15H5v-6m10-14v6h5M2 12h11m-4-4 4 4-4 4"/></symbol>
   <symbol id="branch" viewBox="0 0 24 24"><circle cx="6" cy="5" r="3"/><circle cx="6" cy="19" r="3"/><circle cx="18" cy="7" r="3"/><path d="M6 8v8m12-6c0 5-12 1-12 6"/></symbol>
 </svg>
+<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" class="icons">
+  <symbol id="book" viewBox="0 0 32 32"><path d="M16 9Q10 4 2 6v20q8-2 14 2 6-4 14-2V6Q22 4 16 9v19M6 11l6 1.5M6 16l6 1.5M6 21l6 1.5M20 12.5l6-1.5M20 17.5l6-1.5M20 22.5l6-1.5"/></symbol>
+</svg>
 <header><div class="wrap bar">
     <div class="brand"><svg><use href="#book"/></svg>Addon Gazette</div>
-    <nav>
-        <a href="https://github.com/simonjacknine/addongazette/blob/main/docs/QUICKSTART.md">Quickstart</a>
-        <a href="https://github.com/simonjacknine/addongazette/blob/main/docs/API.md">API v1</a>
+    <nav aria-label="Main">
+        <a class="cross-link" href="addons/index.html" target="_blank" rel="noopener">Directory</a>
+        <a class="quickstart" href="https://github.com/simonjacknine/addongazette/blob/main/docs/QUICKSTART.md">Quickstart</a>
+        <a class="api" href="https://github.com/simonjacknine/addongazette/blob/main/docs/API.md">API v1</a>
         <button type="button" id="themeSwitch" role="switch" aria-label="Dark mode" aria-checked="true">
             <span class="theme-label">Dark mode</span>
             <span class="track" aria-hidden="true">
@@ -216,6 +226,7 @@ input::file-selector-button{background:var(--soft);border:0;color:var(--soft-ink
         </button>
     </nav>
 </div></header>
+
 <main class="wrap">
     <div class="intro">
         <div><h1>Provider studio</h1><p>Turn your patch notes into a ready-to-use WoW addon file.</p></div>
@@ -293,6 +304,7 @@ input::file-selector-button{background:var(--soft);border:0;color:var(--soft-ink
             <p>Save the Lua file beside your TOC. Add this line to its file list.</p>
             <div class="line"><code>GazetteProvider.lua</code><button id="toc" aria-label="Copy TOC line"><svg><use href="#copy"/></svg></button></div>
             <p>Reload and run <code>/gazette check MyAddon</code> with your folder name. Save the project JSON to keep your history for the next update.</p>
+            <p>Already published? <a href="https://github.com/simonjacknine/addongazette/issues/new?template=directory.yml" target="_blank" rel="noopener">List your addon</a> in the directory.</p>
         </section>
       </aside>
     </div>
@@ -330,6 +342,11 @@ input::file-selector-button{background:var(--soft);border:0;color:var(--soft-ink
         <label>Translations <span>One locale and file per line</span><textarea rows="2" id="workflowTranslations" placeholder="esES=CHANGELOG.es.md" spellcheck="false"></textarea></label>
         <label>Regional aliases <span>One client and content locale per line</span><textarea rows="2" id="workflowAliases" placeholder="esMX=esES" spellcheck="false"></textarea></label>
         <label>Tag suffix to remove <span>Optional</span><input id="workflowSuffix" placeholder="-hotfix" spellcheck="false"></label>
+    </details>
+    <details>
+        <summary>List your addon after publishing</summary>
+        <label>CurseForge project ID <span>Optional</span><input id="workflowProject" inputmode="numeric" placeholder="Your numeric project ID"></label>
+        <p>Get a prefilled directory link in your workflow summary. Review and submit it once your release is public.</p>
     </details>
     <p id="workflowTip" class="tip"></p>
     <details id="workflowDetails"><summary>Preview workflow</summary><pre id="yaml" tabindex="0"></pre></details>
@@ -645,8 +662,8 @@ if (typeof module !== "undefined") module.exports = GazetteGenerator;
 <script>
 // Download a read-only GitHub workflow. Only validated path components enter YAML.
 const GazetteWorkflow = (() => {
-    const action = "simonjacknine/addongazette@a076e07d2b8bcb146c5dfa6e9d4a46148e63b6c7";
-    function build({addon,source,changelog,locale,tagSuffix="",migrated=false,translations={},aliases={}}) {
+    const action = "simonjacknine/addongazette@dc74a3c6d63e806f241f1df4a2f6187af3eb2998";
+    function build({addon,source,changelog,locale,projectId="",tagSuffix="",migrated=false,translations={},aliases={}}) {
         if (!/^!*[A-Za-z0-9_][A-Za-z0-9_-]*$/.test(addon) || addon.length>128)
             throw Error("Enter a folder name such as QuestAtlas.");
         if (!/^[a-z]{2}[A-Z]{2}$/.test(locale))
@@ -672,6 +689,8 @@ const GazetteWorkflow = (() => {
         mappings("translations",translations,(_,path)=>/^(?:[\w-]+\/)*[\w-][\w.-]*\.md$/i.test(path));
         for (const language of Object.keys(translations)) languages.add(language);
         mappings("locale-aliases",aliases,(_,target)=>languages.has(target));
+        if (projectId && !/^[1-9][0-9]{0,9}$/.test(projectId))
+            throw Error("Use the numeric CurseForge project ID of your addon.");
         const trigger=source==="github" ? "  release:\n    types: [published]" : "  push:\n    tags: ['v*']";
         const input={
             changelog:"\n          changelog: '"+changelog+"'",
@@ -731,7 +750,7 @@ jobs:
       - name: Verify the provider and TOC in the ZIP
         uses: ${action}
         with:
-          mode: verify-zip
+          mode: verify-zip${projectId ? "\n          directory-registration: 'true'\n          curseforge-project-id: '"+projectId+"'" : ""}
           toc: '${toc}'
           archive: '${stage}${addon}.zip'
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
@@ -971,7 +990,8 @@ if (typeof module!=="undefined") {
         el("workflowPath").hidden=source!=="changelog";
         let yaml="";
         try {
-            yaml=GazetteWorkflow.build({addon,source,locale,changelog,tagSuffix:el("workflowSuffix").value.trim(),
+            yaml=GazetteWorkflow.build({addon,source,locale,changelog,projectId:el("workflowProject").value.trim(),
+                tagSuffix:el("workflowSuffix").value.trim(),
                 translations:mappings("workflowTranslations"),aliases:mappings("workflowAliases")});
             const trigger=source==="github" ? "Publish a GitHub release for vX.Y.Z."
                 : source==="tag" ? "Push an annotated vX.Y.Z tag with your notes." : "Push a vX.Y.Z tag.";

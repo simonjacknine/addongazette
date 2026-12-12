@@ -1,0 +1,51 @@
+# Check your provider before publishing
+
+The `gazette validate` command loads a **standalone Lua file** in a disposable
+Lua 5.1 environment. It uses the same provider validation, parser and archive
+code as the addon. It never writes to the game or SavedVariables.
+
+## Local check
+
+From a checkout of [Addon Gazette](https://github.com/simonjacknine/addongazette),
+install Python 3.10 or later and run the following in a POSIX shell.
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r tests/requirements.txt
+export PATH="$PWD/tools:$PWD/.venv/bin:$PATH"
+gazette validate examples/Basic/GazetteProvider.lua --toc examples/Basic/Basic.toc
+```
+
+You can now change to your own addon folder and run the short command.
+On Windows use `.venv\Scripts\python.exe tools\gazette validate path\to\GazetteProvider.lua`
+from the Gazette checkout after installing Lupa in the virtual environment.
+
+```sh
+gazette validate GazetteProvider.lua
+gazette validate GazetteProvider.lua --toc MyAddon.toc --locale deDE
+gazette validate GazetteProvider.lua --previous previous/GazetteProvider.lua
+```
+
+| Option | What it checks |
+| --- | --- |
+| `--toc MyAddon.toc` | File exists and lists the provider exactly once at the right relative path. A declared version must match exactly. Use the packaged TOC after replacing version tokens. |
+| `--name MyAddon` | Technical folder name. Defaults to the TOC stem or `MyAddon`. |
+| `--locale deDE` | Simulate `GetLocale()`. Default is `enUS`. Run once for each translation and fallback. |
+| `--previous path.lua` | Compare the previous published provider for the same locale. Reject changes or removal of archived content, including versions, and newly inserted IDs below the previous highest ID. Omit for an intentional history trim. |
+
+A zero exit status means both load orders produced identical archives and
+profiles. The validator checks the complete first import and compares
+incremental results at the first, middle and penultimate available IDs and
+the prior published ID where applicable. A field error such as
+`releases[2].changes[1].type` identifies an array position. See
+[limits](API.md#batch-limits) and [troubleshooting](TROUBLESHOOTING.md).
+
+## Scope
+
+Run this only on trusted project files. Validation executes provider code.
+It limits execution time, Lua memory and available globals. These limits
+help with mistakes and do not provide isolation against hostile code.
+A provider receives its addon name, an empty namespace, a small standard
+library, `GetLocale` and enabled-addon checks. A file that depends on other
+modules or the WoW UI needs a self-contained fixture or the
+[game checks](API.md#testing). Keep the validator outside your game ZIP.

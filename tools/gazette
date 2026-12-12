@@ -1,0 +1,80 @@
+#!/usr/bin/env python3
+"""Check a standalone Gazette provider with the addon's Lua 5.1 receiver."""
+import argparse
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+TOOLS = Path(__file__).resolve().parent
+CORE = TOOLS.parent / "AddonGazette" / "Core"
+
+
+def read_source(path):
+    if path.stat().st_size > 8 * 1024 * 1024:
+        raise ValueError(f"{path.name} exceeds 8 MiB")
+    return path.read_text(encoding="utf-8-sig")
+
+
+def check_toc(path, provider):
+    entries = read_source(path).splitlines()
+    files = [line.strip().replace("\\", "/") for line in entries
+             if line.strip() and not line.lstrip().startswith("#")]
+    relative = provider.resolve().relative_to(path.resolve().parent).as_posix()
+    if files.count(relative) != 1:
+        raise ValueError(f"TOC must list {relative} exactly once")
+    for line in entries:
+        match = re.fullmatch(r"##\s*Version:\s*(.+)", line.strip(), re.I)
+        if match:
+            return match.group(1).strip()
+    return None
+
+
+def validate(args):
+    from lupa.lua51 import LuaRuntime, LuaError
+    version = check_toc(args.toc, args.provider) if args.toc else None
+    name = args.name or (args.toc.stem if args.toc else "MyAddon")
+    if not re.fullmatch("[a-z]{2}[A-Z]{2}", args.locale):
+        raise ValueError("Invalid locale. Use enUS, deDE or another WoW locale.")
+    lua = LuaRuntime(register_eval=False, register_builtins=False, max_memory=64 * 1024 * 1024)
+    ns = lua.table()
+    for module in ("Database", "Provider", "Archive"):
+        lua.execute(read_source(CORE / (module + ".lua")), "AddonGazette", ns)
+    try:
+        return lua.execute(read_source(TOOLS / "validate.lua"), ns, name, args.locale,
+                           read_source(args.provider), read_source(args.previous) if args.previous else None,
+                           version)
+    except LuaError as exc:
+        raise ValueError(str(exc).split("\n")[0] or "Lua execution failed") from exc
+
+
+def main():
+    parser = argparse.ArgumentParser(prog="gazette", description=__doc__)
+    sub = parser.add_subparsers(required=True)
+    check = sub.add_parser("validate", help="test a trusted, standalone Lua provider")
+    check.add_argument("provider", type=Path)
+    check.add_argument("--toc", type=Path, help="check the provider entry and version in this manifest")
+    check.add_argument("--name", help="technical addon folder name (defaults to TOC stem or MyAddon)")
+    check.add_argument("--locale", default="enUS", help="simulated GetLocale() value")
+    check.add_argument("--previous", type=Path, help="compare IDs and content with a published provider")
+    args = parser.parse_args()
+    try:
+        result = validate(args)
+        print("OK · " + result)
+    except ImportError:
+        parser.exit(2, "Install Lupa with python3 -m pip install -r tests/requirements.txt\n")
+    except (OSError, ValueError, MemoryError) as exc:
+        message = str(exc) or "Lua memory limit exceeded"
+        parser.exit(1, "ERROR · " + re.sub(r"[\x00-\x1f\x7f]", " ", message[:512]) + "\n")
+
+
+if __name__ == "__main__":
+    if sys.argv[1:2] == ["--worker"]:
+        del sys.argv[1]
+        main()
+    else:
+        try:
+            process = subprocess.run([sys.executable, "-I", __file__, "--worker", *sys.argv[1:]], timeout=10)
+        except subprocess.TimeoutExpired:
+            sys.exit("ERROR · provider exceeded 10 seconds")
+        sys.exit(process.returncode if process.returncode >= 0 else 1)

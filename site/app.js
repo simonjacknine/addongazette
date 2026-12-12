@@ -28,15 +28,13 @@
         el("byline").textContent = [profile.author,profile.locale].filter(Boolean).join("  ·  ");
         el("previewHeadline").textContent = r.headline || "";
         el("changes").replaceChildren();
-        for (const kind of g.kinds) {
-            for (const text of g.lines(r[kind]).slice(0,192)) {
-                const p = document.createElement("p");
-                const b = document.createElement("b");
-                p.className = kind;
-                b.textContent = kind[0].toUpperCase()+kind.slice(1);
-                p.append(b, text);
-                el("changes").append(p);
-            }
+        for (const {kind,text} of g.items(r).slice(0,192)) {
+            const p = document.createElement("p");
+            const b = document.createElement("b");
+            p.className = kind;
+            b.textContent = kind==="lines" ? "Note" : kind[0].toUpperCase()+kind.slice(1);
+            p.append(b, text);
+            el("changes").append(p);
         }
         const {errors,lua} = g.build(project,GAZETTE_ADAPTER);
         const invalid = errors.length > 0;
@@ -51,6 +49,11 @@
         active = index;
         for (const key of g.profileKeys) input(key).value = project.profile[key] || (key==="category" ? "other" : "");
         for (const key of g.releaseKeys) input(key).value = project.releases[active][key] || "";
+        input("id").readOnly = project.idStrategy==="numeric";
+        el("idHint").textContent = input("id").readOnly
+            ? "Automatic ID from X.Y.Z. Use a higher version for each new release."
+            : "The highest ID is installed. Always give new updates a higher ID.";
+        el("plain").open = Boolean(project.releases[active].lines);
         render();
     }
     function selectPanel(panel) {
@@ -73,6 +76,9 @@
         input(key).oninput = event => {
             const row = g.profileKeys.includes(key) ? project.profile : project.releases[active];
             row[key] = event.target.value;
+            if (key==="version" && project.idStrategy==="numeric") {
+                row.id = input("id").value = g.autoId(row.version);
+            }
             notice("");
             dirty = true;
             render();
@@ -84,7 +90,7 @@
     el("history").onchange = e => edit(Number(e.target.value));
     el("add").onclick = () => {
         const highest = Math.max(0,...project.releases.map(r => Number(r.id)||0));
-        project.releases.push({id:String(highest+1)});
+        project.releases.push({id:project.idStrategy==="numeric" ? "" : String(highest+1)});
         dirty = true;
         edit(project.releases.length-1);
         input("version").focus();
@@ -104,6 +110,7 @@
         selectPanel("notes");
         showLua(false);
         edit(project.releases.length-1);
+        return true;
     }
     el("fresh").onclick = () => replace({profile:{},releases:[{id:"1"}]});
     el("open").onclick = () => el("upload").click();
@@ -132,17 +139,86 @@
         dirty = false;
     };
     el("download").onclick = () => download("GazetteProvider.lua",el("code").textContent);
-    async function copy(node) {
+    async function copy(node,report=notice) {
         try {
             await navigator.clipboard.writeText(node.textContent);
-            notice("Copied to clipboard.");
+            report("Copied to clipboard.");
         } catch {
             if (node === el("code")) showLua(true);
+            if (node === el("yaml")) el("workflowDetails").open=true;
             window.getSelection().selectAllChildren(node);
-            notice("Text selected. Use your device’s Copy command.");
+            report("Text selected. Use your device’s Copy command.");
         }
     }
     el("copy").onclick = () => copy(el("code"));
     el("toc").onclick = () => copy(document.querySelector(".line code"));
+    function feedback(id,message) {
+        el(id).textContent=message;
+        el(id).hidden=!message;
+    }
+    for (const button of document.querySelectorAll("dialog .close")) {
+        button.onclick=()=>button.closest("dialog").close();
+    }
+    el("importOpen").onclick=()=>{
+        feedback("importError","");
+        el("importLocale").value=project.profile.locale || "enUS";
+        el("importDialog").showModal();
+    };
+    el("markdownFile").onchange=async event=>{
+        const file=event.target.files[0];
+        if (!file) return;
+        el("importApply").disabled=true;
+        el("markdown").value="";
+        try {
+            if (file.size>8*1024*1024) throw Error();
+            el("markdown").value=new TextDecoder("utf-8",{fatal:true}).decode(await file.arrayBuffer());
+            feedback("importError","");
+        } catch {
+            feedback("importError","Choose a UTF-8 changelog up to 8 MiB.");
+        } finally {
+            el("importApply").disabled=false;
+        }
+    };
+    el("importApply").onclick=()=>{
+        try {
+            const result=g.fromChangelog(el("markdown").value,el("importTag").value,el("importLocale").value.trim());
+            if (result.trimmed && !confirm("Skip the "+result.trimmed+" oldest releases to fit the API limits?")) return;
+            if (!replace(result.project)) return;
+            dirty=true;
+            el("importDialog").close();
+            const count=project.releases.length;
+            notice("Imported "+count+(count===1 ? " release" : " releases")+". Check your addon profile before exporting.");
+        } catch (error) {
+            feedback("importError",error.message);
+        }
+    };
+    function workflow() {
+        const addon=el("workflowAddon").value.trim();
+        const source=el("workflowSource").value;
+        const locale=el("workflowLocale").value.trim();
+        const changelog=el("workflowLog").value.trim();
+        el("workflowPath").hidden=source!=="changelog";
+        let yaml="";
+        try {
+            yaml=GazetteWorkflow.build({addon,source,locale,changelog});
+            const trigger=source==="github" ? "Publish a GitHub release for vX.Y.Z."
+                : source==="tag" ? "Push an annotated vX.Y.Z tag with your notes." : "Push a vX.Y.Z tag.";
+            el("workflowTip").textContent="List GazetteProvider.lua once in "+addon+"/"+addon+".toc. Set its version to @project-version@ or the final version. "+trigger;
+            feedback("workflowStatus","");
+        } catch (error) {
+            el("workflowTip").textContent="";
+            feedback("workflowStatus",error.message);
+        }
+        el("yaml").textContent=yaml;
+        el("workflowSave").disabled=el("workflowCopy").disabled=!yaml;
+    }
+    el("workflowOpen").onclick=()=>{
+        el("workflowLocale").value=project.profile.locale || "enUS";
+        workflow();
+        el("workflowDialog").showModal();
+    };
+    el("workflowDialog").oninput=workflow;
+    el("workflowSave").onclick=()=>download("provider-generate.yml",el("yaml").textContent);
+    el("workflowCopy").onclick=()=>copy(el("yaml"),msg=>feedback("workflowStatus",msg));
     edit(0);
 })();

@@ -1,0 +1,58 @@
+name: Build MyAddon with Addon Gazette
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      ADDON: 'MyAddon'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+      - name: Stage the addon and expand the optional TOC version token
+        run: |
+          mkdir "$RUNNER_TEMP/gazette-build"
+          cp -R "./$ADDON" "$RUNNER_TEMP/gazette-build/"
+          cd "$RUNNER_TEMP/gazette-build/$ADDON"
+          python3 - <<'PY'
+          import os, pathlib, re
+          tag = os.environ["GITHUB_REF_NAME"]
+          if not re.fullmatch(r"v?[0-9]+[.][0-9]+[.][0-9]+", tag):
+              raise SystemExit("Expected an X.Y.Z release tag")
+          toc = pathlib.Path(os.environ["ADDON"] + ".toc")
+          toc.write_bytes(toc.read_bytes().replace(b"@project-version@", tag.removeprefix("v").encode()))
+          PY
+      - name: Generate and validate patch notes
+        uses: simonjacknine/addongazette@f592def4ff6ef4ae81dc661616c2d2fd21907d62
+        with:
+          mode: generate
+          source: changelog
+          changelog: 'CHANGELOG.md'
+          toc: '${{ runner.temp }}/gazette-build/MyAddon/MyAddon.toc'
+          content-locale: enUS
+      - name: Package the staged folder
+        working-directory: '${{ runner.temp }}/gazette-build/'
+        run: zip -qr "$ADDON.zip" "$ADDON"
+      - name: Verify the provider and TOC in the ZIP
+        uses: simonjacknine/addongazette@f592def4ff6ef4ae81dc661616c2d2fd21907d62
+        with:
+          mode: verify-zip
+          toc: '${{ runner.temp }}/gazette-build/MyAddon/MyAddon.toc'
+          archive: '${{ runner.temp }}/gazette-build/MyAddon.zip'
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: 'MyAddon-package'
+          path: '${{ runner.temp }}/gazette-build/MyAddon.zip'
+          if-no-files-found: error
+          compression-level: 0

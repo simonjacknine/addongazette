@@ -1,8 +1,9 @@
 // Pure data-to-Lua conversion. Never interpolate user input as Lua identifiers.
 const GazetteGenerator = (() => {
+    const markdown = typeof module === "undefined" ? GazetteChangelog : require("./changelog.js");
     const kinds = ["new", "improved", "fixed", "important"];
     const profileKeys = ["title", "author", "category", "locale", "logo", "description"];
-    const releaseKeys = ["id", "version", "headline", "date", ...kinds];
+    const releaseKeys = ["id", "version", "headline", "date", ...kinds, "lines"];
     const bytes = text => new TextEncoder().encode(text).length;
     const validId = text => /^[1-9][0-9]*$/.test(text) && Number(text) <= 2147483647;
     const quote = value => JSON.stringify(value);
@@ -12,12 +13,55 @@ const GazetteGenerator = (() => {
             && Object.entries(value).every(([key,v]) => fields.includes(key) && typeof v === "string");
         if (!row(data?.profile,profileKeys) || !Array.isArray(data.releases)
             || !data.releases.length || data.releases.length > 256
-            || !data.releases.every(r => row(r,releaseKeys))) throw Error("Invalid Gazette project");
-        return {profile:data.profile, releases:data.releases};
+            || !data.releases.every(r => row(r,[...releaseKeys,"order"]))) throw Error("Invalid Gazette project");
+        const project = {profile:data.profile, releases:data.releases};
+        if (data.idStrategy==="numeric") project.idStrategy="numeric";
+        return project;
+    }
+
+    function fromChangelog(text,target,locale) {
+        if (bytes(text)>8*1024*1024) throw Error("Choose a changelog up to 8 MiB.");
+        if (!/^[a-z]{2}[A-Z]{2}$/.test(locale)) throw Error("Choose a language such as enUS.");
+        const rows=markdown.select(markdown.parse(text),target.trim());
+        const releases=[];
+        let total=0;
+        for (const row of rows.slice().reverse()) {
+            const content=row.lines || row.changes.map(c=>c.text);
+            total+=content.reduce((n,line)=>n+bytes(line),0);
+            if (total>524288 || releases.length===256) break;
+            const release={id:String(row.id),version:row.version};
+            if (row.date) release.date=row.date;
+            if (row.lines) release.lines=row.lines.join("\n");
+            else {
+                release.order=row.changes.map(c=>c.type).join(" ");
+                for (const kind of kinds) {
+                    const group=row.changes.filter(c=>c.type===kind);
+                    if (group.length) release[kind]=group.map(c=>c.text).join("\n");
+                }
+            }
+            releases.push(release);
+        }
+        const project={profile:{locale},releases:releases.reverse(),idStrategy:"numeric"};
+        return {project,trimmed:rows.length-releases.length};
+    }
+
+    function autoId(version) {
+        try { return String(markdown.numericId(version || "")); } catch { return ""; }
     }
 
     function lines(text) {
         return (text || "").split(/\r\n?|\n/).map(x => x.trim()).filter(Boolean);
+    }
+
+    // Keep repeated categories in their source order. Regroup if the author
+    // adds or removes items after importing the file.
+    function items(row) {
+        const grouped=new Map([...kinds,"lines"].map(k=>[k,lines(row[k])]));
+        const all=[...grouped].flatMap(([kind,texts])=>texts.map(text=>({kind,text})));
+        const order=row.order?.split(" ");
+        if (order?.length!==all.length || all.length>192) return all;
+        const sorted=order.map(kind=>({kind,text:grouped.get(kind)?.shift()}));
+        return sorted.every(item=>item.text) ? sorted : all;
     }
 
     function build(data, adapter) {
@@ -48,6 +92,8 @@ const GazetteGenerator = (() => {
         const entries = data.releases.map((r,index) => {
             const id = (r.id || "").trim();
             const label = "Release " + (index+1) + " · ";
+            if (data.idStrategy==="numeric" && (!id || id!==autoId(r.version)))
+                errors.push(label+"use an X.Y.Z version for automatic IDs.");
             if (!validId(id)) errors.push(label+"ID must be an integer from 1 to 2147483647.");
             if (ids.has(id)) errors.push(label+"ID "+id+" is already used.");
             ids.add(id);
@@ -61,21 +107,23 @@ const GazetteGenerator = (() => {
                 fields.push("        " + key + " = " + quote(value) + ",");
             }
             const changes = [];
-            for (const kind of kinds) {
-                lines(r[kind]).forEach((text,i) => {
-                    field(label+kind+" line "+(i+1),text,2048);
-                    size += bytes(text);
-                    changes.push("            { type = " + quote(kind) + ", text = " + quote(text) + " },");
-                });
-            }
+            const plain=lines(r.lines).length>0;
+            if (plain && kinds.some(k=>lines(r[k]).length))
+                errors.push(label+"use either plain notes or categories for this release.");
+            items(r).forEach(({kind,text},i)=>{
+                field(label+kind+" line "+(i+1),text,2048);
+                size += bytes(text);
+                const item=plain ? quote(text) : "{ type = " + quote(kind) + ", text = " + quote(text) + " }";
+                changes.push("            "+item+",");
+            });
             if (!changes.length || changes.length>192) errors.push(label+"include 1–192 changes, one per line.");
-            return "    {\n"+fields.join("\n")+"\n        changes = {\n"+changes.join("\n")+"\n        },\n    },";
+            return "    {\n"+fields.join("\n")+"\n        "+(plain ? "lines" : "changes")+" = {\n"+changes.join("\n")+"\n        },\n    },";
         });
         if (size>524288) errors.push("Change text exceeds 512 KiB across all releases.");
         const lua = errors.length ? "" : "-- Generated by Addon Gazette · API v1\nlocal profile = {\n"+profile.join("\n")+
             "\n}\nlocal releases = {\n"+entries.join("\n")+"\n}\n\n"+adapter;
         return {errors,lua};
     }
-    return {build,openProject,lines,kinds,profileKeys,releaseKeys};
+    return {build,openProject,fromChangelog,autoId,items,lines,kinds,profileKeys,releaseKeys};
 })();
 if (typeof module !== "undefined") module.exports = GazetteGenerator;

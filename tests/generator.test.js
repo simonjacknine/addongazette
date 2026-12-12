@@ -52,3 +52,50 @@ test("reject lone surrogates that Lua 5.1 cannot read as JSON escapes", () => {
     data.releases[1].new="📚";
     assert.deepEqual(g.build(data,"").errors,[]);
 });
+
+const changelog = require("../site/changelog.js");
+test("import plain and grouped releases with numeric IDs and original category order", () => {
+    const source = "# Log\n## [Unreleased]\n- draft\n## [v1.10.0] - 2026-02-28\n### Fixed\n- First\n### Added\n- Neu\n### Fixed\n- Last\n## 1.9.9\n- Hello\n world";
+    const data = g.fromChangelog(source,"","deDE").project;
+    assert.equal(data.profile.locale,"deDE");
+    assert.equal(data.releases[1].id,"1010000");
+    assert.equal(data.releases[0].lines,"Hello world");
+    assert.equal(data.releases[1].fixed,"First\nLast");
+    assert.deepEqual(g.openProject(JSON.stringify(data)),data);
+    const {errors,lua}=g.build(data,"ADAPTER");
+    assert.deepEqual(errors,[]);
+    assert.ok(lua.includes("lines = {"));
+    assert.ok(lua.indexOf("First") < lua.indexOf("Neu") && lua.indexOf("Neu") < lua.indexOf("Last"));
+    assert.ok(!lua.includes("draft"));
+    assert.equal(g.fromChangelog(source,"v1.9.9","enUS").project.releases.length,1);
+    data.releases[0].new="Mixed";
+    assert.ok(g.build(data,"").errors.length);
+    assert.throws(()=>g.fromChangelog(source,"1.2.3","enUS"),/not found/);
+    assert.throws(()=>g.fromChangelog(source,"","unknown"),/language/);
+});
+
+test("numeric IDs have no overlapping fields and studio reports truncated history", () => {
+    assert.equal(changelog.numericId("v2146.999.999"),2146999999);
+    for (const bad of ["0.0.0","2147.0.0","1.1000.0","1.0.1000","1.00.0","1.2.3+build","1.2.3-rc"])
+        assert.throws(()=>changelog.numericId(bad));
+    const text=Array.from({length:257},(_,i)=>"## 1.0."+i+"\n- Hello").join("\n");
+    const {project,trimmed}=g.fromChangelog(text,"","enUS");
+    assert.equal(trimmed,1);
+    assert.equal(project.releases[0].id,"1000001");
+    assert.equal(project.releases.at(-1).id,"1000256");
+});
+
+test("workflow downloads are pinned, read-only and use checked paths", () => {
+    const workflow = require("../site/workflow.js");
+    const options={addon:"MyAddon",changelog:"CHANGELOG.md",locale:"enUS",source:"changelog"};
+    const yaml=workflow.build(options);
+    assert.equal(yaml,require("node:fs").readFileSync("docs/provider-generate.yml","utf8"));
+    assert.match(yaml,/contents: read/);
+    assert.equal(yaml.match(/simonjacknine\/addongazette@[a-f0-9]{40}/g).length,2);
+    assert.ok(yaml.indexOf("mode: generate")<yaml.indexOf("mode: verify-zip"));
+    assert.match(workflow.build({...options,source:"github"}),/types: \[published\]/);
+    assert.match(workflow.build({...options,source:"tag"}),/fetch-depth: 0/);
+    for (const edit of [{addon:"../test"},{addon:"abc\nrun: x"},{changelog:"../bad.md"},
+        {changelog:"x$"+"{{ content }}.md"},{source:"other"},{locale:"bad"}])
+        assert.throws(()=>workflow.build({...options,...edit}));
+});

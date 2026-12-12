@@ -86,3 +86,28 @@ footer{text-align:center;padding:32px 0}
 @media(max-width:980px){.layout{gap:16px}.editor,.preview,.install{padding:18px}.fields{grid-template-columns:1fr 1fr}.fields label:last-child{grid-column:span 2}article{padding:22px}.export button{flex:auto}}
 @media(max-width:810px){.wrap{width:min(620px,93%)}.layout{display:block}aside{margin-top:16px;position:static}.intro{margin:26px 0 19px}.brand{font-size:22px}header .bar{min-height:62px}nav{gap:10px}nav a{font-size:12px}h1{font-size:37px}.buttons button{padding:9px 11px;font-size:13px}.history{flex-wrap:wrap}.history select{flex-basis:100%}.history button{min-height:34px}.switch{gap:17px}.switch button{font-size:15px}#changes p{grid-template-columns:72px 1fr;gap:6px}#fresh{padding-left:0}article{max-height:600px}}
 @media(max-width:490px){nav a:first-child{display:none}.brand svg{width:26px}.buttons{gap:6px}.intro .buttons button{font-size:12px;padding:6px 7px}.intro .buttons button svg{display:none}.export button{flex-basis:100%}.sub h2{font-size:20px}.preview h2{font-size:18px}.toggle button{padding:5px 11px}}
+.tools{display:flex;gap:14px;margin:0 0 22px}
+.tools button{flex:1;background:#e6efeb;border-color:#cdded6;color:#105751;min-height:54px;gap:10px;padding:10px 20px}
+.tools svg{width:20px;height:20px}
+.tools span{font-weight:400;color:#496461;font-size:13px;border-left:1px solid #afc8bf;padding-left:13px;margin-left:4px}
+.tools button::after{content:"→";margin-left:auto;font-size:19px;font-weight:400}
+input:read-only:not([type=file]){color:var(--muted);background:#f3f5f1}
+details{border-top:1px solid var(--hair);padding-top:13px}
+summary{cursor:pointer;color:var(--teal);font-size:14px;font-weight:600}
+details label{margin:12px 0 0}
+dialog{background:white;color:var(--ink);border:1px solid var(--hair);border-radius:16px;box-shadow:0 15px 70px #112c3029;width:min(560px,94%);padding:24px 30px 29px;max-height:92dvh;overflow-wrap:anywhere}
+dialog::backdrop{background:#0b2429a6}
+dialog .bar button{font-size:22px;font-weight:400;width:38px;min-height:36px;padding:0;border-color:transparent}
+dialog h2{font-size:26px}
+dialog p{margin:8px 0 18px;font-size:14px;color:var(--muted)}
+dialog .pair{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+dialog .pair label{min-width:0}
+dialog .tip,.feedback{font-size:13px;padding:11px 14px;border-radius:8px;background:#edf5f2;margin:0 0 16px;color:#234843}
+dialog .feedback{background:#fff5da;color:#7a3a16}
+dialog .primary{background:var(--teal);color:white;border-color:var(--teal)}
+dialog .primary:hover:enabled{color:white;background:#04564f}
+dialog pre{min-height:0;max-height:250px;font-size:12px}
+#markdown{font:13px/1.5 monospace}
+input::file-selector-button{background:#e8f4ef;border:0;color:#105751;padding:7px 10px;border-radius:5px;margin-right:10px;cursor:pointer;font-weight:600}
+@media(max-width:980px){.tools span{display:none}.tools button{padding:9px 13px;min-height:44px}}
+@media(max-width:520px){.tools{gap:7px;margin-bottom:15px}.tools button{font-size:12px;padding:6px;gap:5px}.tools button::after{display:none}.tools svg{width:15px;height:15px}dialog{padding:16px}dialog .pair{gap:9px}dialog label{font-size:13px}dialog .buttons button{flex:auto}}

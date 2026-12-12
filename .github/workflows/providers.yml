@@ -55,11 +55,21 @@ jobs:
         run: |
           test "$RELEASE_ID" = 1000000
           zip -qr Atlas.zip Atlas
-      - uses: ./
+      - name: Check optional metadata in a trusted test package
+        id: example
+        uses: ./
         with:
           mode: verify-zip
+          gazette-curseforge-slug: test-gazette
           archive: dist/Atlas.zip
           toc: dist/Atlas/Atlas.toc
+      - name: Check the optional relation without submitting a listing
+        env:
+          RELATION: ${{ steps.example.outputs.curseforge-relation }}
+          DIRECTORY_URL: ${{ steps.example.outputs.directory-url }}
+        run: |
+          test "$RELATION" = '{"slug":"test-gazette","type":"optionalDependency"}'
+          test -z "$DIRECTORY_URL"
       - name: Run editor, archive and CLI tests
         run: |
           python3 -m pip install --only-binary=:all: -r tests/requirements.txt
@@ -72,3 +82,47 @@ jobs:
           mode: verify-zip
           archive: dist/AddonGazette-1.0.0.zip
           toc: AddonGazette/AddonGazette.toc
+      - name: Stage the verified Pages files
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'simonjacknine/addongazette'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: website
+          path: dist/pages/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 2
+
+  publish:
+    needs: verify
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'simonjacknine/addongazette'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency: addon-gazette-pages
+    permissions:
+      contents: write
+      pages: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: gh-pages
+          path: public
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: website
+          path: website
+      - name: Update the existing Pages branch after checks pass
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA" || exit 0
+          test -s website/addons/index.html && test -s website/index.html
+          cp website/.nojekyll website/index.html public/
+          rsync -r --delete website/addons/ public/addons/
+          cd public
+          git add -- .nojekyll index.html addons
+          git diff --cached --quiet && exit 0
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -m "Publish Studio and the addon directory from $GITHUB_SHA"
+          git push origin HEAD:gh-pages
+          # Push events using GITHUB_TOKEN do not start a legacy Pages build.
+          gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"

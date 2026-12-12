@@ -12,6 +12,11 @@
 - Search adds highlighted excerpts and filters for addon, category, type,
   subscriptions and unread status. Back navigation remembers page and scroll
   position across results, release history and the version overview.
+- Switching between the demo and live archive resets the visible search
+  filters. Search matches uppercase and lowercase Latin-1 letters while
+  preserving accents and highlighting the original text.
+- Action buttons wrap when they exceed the available width. Both ZIP
+  packages store Unix file permissions of `0644` with fixed timestamps.
 - The movable, scaled window uses Blizzard controls, parchment headings,
   wider cards and wrapped result rows. The minimap book offers a counter,
   glow, summary tooltip and a middle-click catalog shortcut.

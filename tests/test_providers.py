@@ -92,6 +92,7 @@ class ProviderExamples(unittest.TestCase):
         with ZipFile(EXAMPLES/"GazetteExamples.zip") as archive:
             self.assertCountEqual(archive.namelist(),expected.keys())
             for name, text in expected.items():
+                self.assertEqual((archive.getinfo(name).external_attr >> 16) & 0o777, 0o644, name)
                 self.assertEqual(archive.read(name).decode().replace("\r\n", "\n"), text)
 
     def test_examples_are_installable_and_share_the_adapter(self):

@@ -63,7 +63,7 @@ Already have a release workflow? Add this step after checkout and Python
 setup, before building or uploading the addon. A failed check stops the job.
 
 ```yaml
-- uses: simonjacknine/addongazette@24edce16dd03ff03870eecf924d714fceadeb584
+- uses: simonjacknine/addongazette@c66a089f24c39ee197f239cca356af005e049156
   with:
     provider: GazetteProvider.lua
     toc: MyAddon.toc

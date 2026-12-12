@@ -301,6 +301,7 @@ input::file-selector-button{background:var(--soft);border:0;color:var(--soft-ink
 <dialog id="importDialog" aria-labelledby="importTitle">
     <div class="bar"><h2 id="importTitle">Import changelog</h2><button class="close" aria-label="Close">×</button></div>
     <p>Start a new project from a Keep a Changelog file or a simple list. Each X.Y.Z version gets a numeric ID. Drafts are skipped.</p>
+    <p class="hint">For an optional title, put <code>headline: Your title</code> just below a version heading and before its changes.</p>
     <label class="file">Choose a Markdown file<input type="file" id="markdownFile" accept=".md,text/markdown,text/plain"></label>
     <label>Or paste your notes<textarea id="markdown" rows="7" spellcheck="false" placeholder="## [1.1.0] - 2026-12-12&#10;### Added&#10;- Mark nearby quests on the map.&#10;&#10;## 1.0.0&#10;- First release."></textarea></label>
     <div class="pair">
@@ -324,6 +325,12 @@ input::file-selector-button{background:var(--soft);border:0;color:var(--soft-ink
         <option value="github">Published GitHub release</option>
     </select></label>
     <label id="workflowPath">Changelog path<input id="workflowLog" value="CHANGELOG.md" spellcheck="false"></label>
+    <details>
+        <summary>Translations, regional aliases and hotfix tags</summary>
+        <label>Translations <span>One locale and file per line</span><textarea rows="2" id="workflowTranslations" placeholder="esES=CHANGELOG.es.md" spellcheck="false"></textarea></label>
+        <label>Regional aliases <span>One client and content locale per line</span><textarea rows="2" id="workflowAliases" placeholder="esMX=esES" spellcheck="false"></textarea></label>
+        <label>Tag suffix to remove <span>Optional</span><input id="workflowSuffix" placeholder="-hotfix" spellcheck="false"></label>
+    </details>
     <p id="workflowTip" class="tip"></p>
     <details id="workflowDetails"><summary>Preview workflow</summary><pre id="yaml" tabindex="0"></pre></details>
     <p>Save as <code>.github/workflows/provider-generate.yml</code>. The verified ZIP will appear in the run’s artifacts. <a href="https://github.com/simonjacknine/addongazette/blob/main/docs/GENERATION.md" target="_blank" rel="noopener">Setup guide</a></p>
@@ -365,7 +372,7 @@ const GazetteChangelog = (() => {
     }
 
     // A standalone release body (GitHub or annotated tag) already has a version.
-    function parse(source, {file="CHANGELOG.md", bodyVersion="", numeric=true}={}) {
+    function parse(source, {file="CHANGELOG.md", bodyVersion="", numeric=true, tagSuffix=""}={}) {
         const releases = [], seen = new Set();
         let row, section, pending, fence, comment=false, skipContributors=false;
         function fail(line, reason) { throw Error(file+":"+line+" · "+reason); }
@@ -397,7 +404,8 @@ const GazetteChangelog = (() => {
             if (!match) fail(line,"expected ## [version] - YYYY-MM-DD or ## version");
             const raw=match[1] || match[2];
             if (/^(unreleased|unveröffentlicht|draft|entwurf)$/i.test(raw)) return;
-            const version=canonical(raw);
+            let version=canonical(raw);
+            if (tagSuffix && version.endsWith(tagSuffix)) version=version.slice(0,-tagSuffix.length);
             if (!version || size(version)>80 || /[\s\x00-\x1f\x7f]/.test(version))
                 fail(line,"invalid release version");
             if (seen.has(version)) fail(line,"duplicate version "+version);
@@ -452,6 +460,15 @@ const GazetteChangelog = (() => {
                 continue;
             }
             if (!row || skipContributors || (bodyVersion && /^\*{0,2}full changelog\*{0,2}:/i.test(text))) continue;
+            const headline=text.match(/^headline:\s*(.*)$/i);
+            if (headline) {
+                if (row.headline || section || pending || row.lines || row.changes)
+                    fail(line,"put one headline before all changes");
+                row.headline=inline(headline[1]);
+                if (!row.headline || size(row.headline)>240 || /[\x00-\x1f\x7f]/.test(row.headline))
+                    fail(line,"headline must be 1–240 UTF-8 bytes of text");
+                continue;
+            }
             const bullet=text.match(/^(?:[-*+]|\d+\.)\s+(.+)$/);
             if (bullet) { flush(); text=bullet[1]; }
             if (!pending) pending={line,parts:[]};
@@ -526,6 +543,7 @@ const GazetteGenerator = (() => {
             if (total>524288 || releases.length===256) break;
             const release={id:String(row.id),version:row.version};
             if (row.date) release.date=row.date;
+            if (row.headline) release.headline=row.headline;
             if (row.lines) release.lines=row.lines.join("\n");
             else {
                 release.order=row.changes.map(c=>c.type).join(" ");
@@ -627,8 +645,8 @@ if (typeof module !== "undefined") module.exports = GazetteGenerator;
 <script>
 // Download a read-only GitHub workflow. Only validated path components enter YAML.
 const GazetteWorkflow = (() => {
-    const action = "simonjacknine/addongazette@f592def4ff6ef4ae81dc661616c2d2fd21907d62";
-    function build({addon,source,changelog,locale}) {
+    const action = "simonjacknine/addongazette@a076e07d2b8bcb146c5dfa6e9d4a46148e63b6c7";
+    function build({addon,source,changelog,locale,tagSuffix="",migrated=false,translations={},aliases={}}) {
         if (!/^!*[A-Za-z0-9_][A-Za-z0-9_-]*$/.test(addon) || addon.length>128)
             throw Error("Enter a folder name such as QuestAtlas.");
         if (!/^[a-z]{2}[A-Z]{2}$/.test(locale))
@@ -636,6 +654,24 @@ const GazetteWorkflow = (() => {
         if (!["changelog","github","tag"].includes(source)) throw Error("Unknown release source.");
         if (source==="changelog" && !/^(?:[\w-]+\/)*[\w-][\w.-]*\.md$/i.test(changelog))
             throw Error("Use a relative Markdown path such as docs/CHANGELOG.md.");
+        if (tagSuffix && !/^[-+][A-Za-z0-9][A-Za-z0-9.-]{0,62}$/.test(tagSuffix))
+            throw Error("Use a literal suffix such as -hotfix.");
+        const languages=new Set([locale]);
+        const extra=[];
+        function mappings(field, data, check) {
+            const keys=Object.keys(data).sort();
+            if (keys.length) extra.push("          "+field+": |");
+            for (const key of keys) {
+                if (!/^[a-z]{2}[A-Z]{2}$/.test(key) || languages.has(key) || !check(key,data[key]))
+                    throw Error("Invalid "+field+" entry.");
+                extra.push("            "+key+"="+data[key]);
+            }
+        }
+        if (tagSuffix) extra.push("          tag-suffix: '"+tagSuffix+"'");
+        if (migrated) extra.push("          id-strategy: sequence","          state: '.gazette/"+addon+".json'");
+        mappings("translations",translations,(_,path)=>/^(?:[\w-]+\/)*[\w-][\w.-]*\.md$/i.test(path));
+        for (const language of Object.keys(translations)) languages.add(language);
+        mappings("locale-aliases",aliases,(_,target)=>languages.has(target));
         const trigger=source==="github" ? "  release:\n    types: [published]" : "  push:\n    tags: ['v*']";
         const input={
             changelog:"\n          changelog: '"+changelog+"'",
@@ -672,9 +708,9 @@ jobs:
           cd "$RUNNER_TEMP/gazette-build/$ADDON"
           python3 - <<'PY'
           import os, pathlib, re
-          tag = os.environ["GITHUB_REF_NAME"]
-          if not re.fullmatch(r"v?[0-9]+[.][0-9]+[.][0-9]+", tag):
-              raise SystemExit("Expected an X.Y.Z release tag")
+          tag = os.environ["GITHUB_REF_NAME"]${tagSuffix ? '.removesuffix("'+tagSuffix+'")' : ""}
+          if not re.fullmatch(r"${migrated ? 'v[0-9][A-Za-z0-9.+_-]*' : 'v?[0-9]+[.][0-9]+[.][0-9]+'}", tag):
+              raise SystemExit("Invalid release tag")
           toc = pathlib.Path(os.environ["ADDON"] + ".toc")
           toc.write_bytes(toc.read_bytes().replace(b"@project-version@", tag.removeprefix("v").encode()))
           PY
@@ -684,7 +720,11 @@ jobs:
           mode: generate
           source: ${source}${input}
           toc: '${toc}'
-          content-locale: ${locale}
+          content-locale: ${locale}${extra.length ? "\n"+extra.join("\n") : ""}${migrated ? `
+      - name: Require the reviewed ledger and provider for this release
+        run: |
+          git diff --exit-code -- ".gazette/$ADDON.json"
+          cmp "./$ADDON/GazetteProvider.lua" "$RUNNER_TEMP/gazette-build/$ADDON/GazetteProvider.lua"` : ""}
       - name: Package the staged folder
         working-directory: '${stage}'
         run: zip -qr "$ADDON.zip" "$ADDON"
@@ -704,7 +744,18 @@ jobs:
     }
     return {build};
 })();
-if (typeof module!=="undefined") module.exports=GazetteWorkflow;
+if (typeof module!=="undefined") {
+    module.exports=GazetteWorkflow;
+    if (require.main===module) {
+        try {
+            const options=JSON.parse(require("node:fs").readFileSync(0,"utf8"));
+            process.stdout.write(GazetteWorkflow.build(options));
+        } catch (e) {
+            process.stderr.write(e.message+"\n");
+            process.exitCode=1;
+        }
+    }
+}
 
 </script>
 <script>
@@ -903,6 +954,16 @@ if (typeof module!=="undefined") module.exports=GazetteWorkflow;
         }
     };
     function workflow() {
+        function mappings(id) {
+            const result=Object.create(null);
+            for (const line of el(id).value.split("\n")) {
+                if (!line.trim()) continue;
+                const match=line.trim().match(/^([a-z]{2}[A-Z]{2})=(.+)$/);
+                if (!match || Object.hasOwn(result,match[1])) throw Error("Use one unique locale=value per line.");
+                result[match[1]]=match[2];
+            }
+            return result;
+        }
         const addon=el("workflowAddon").value.trim();
         const source=el("workflowSource").value;
         const locale=el("workflowLocale").value.trim();
@@ -910,7 +971,8 @@ if (typeof module!=="undefined") module.exports=GazetteWorkflow;
         el("workflowPath").hidden=source!=="changelog";
         let yaml="";
         try {
-            yaml=GazetteWorkflow.build({addon,source,locale,changelog});
+            yaml=GazetteWorkflow.build({addon,source,locale,changelog,tagSuffix:el("workflowSuffix").value.trim(),
+                translations:mappings("workflowTranslations"),aliases:mappings("workflowAliases")});
             const trigger=source==="github" ? "Publish a GitHub release for vX.Y.Z."
                 : source==="tag" ? "Push an annotated vX.Y.Z tag with your notes." : "Push a vX.Y.Z tag.";
             el("workflowTip").textContent="List GazetteProvider.lua once in "+addon+"/"+addon+".toc. Set its version to @project-version@ or the final version. "+trigger;

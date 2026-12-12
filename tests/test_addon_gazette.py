@@ -588,6 +588,8 @@ class GazetteTests(unittest.TestCase):
             report.registered=0
             assert(AddonGazette.GetQueueStatus().registered==2)
             assert(AddonGazette.GetStatus("Beyond").state=="unknown")
+            start({}, {[300]={"Sparse",source(1,{1})}})
+            assert(AddonGazette.GetQueueStatus().overflow, "sparse overflow went undetected")
         """)
 
     def test_release_locale_and_legacy_profile_only_registration(self):

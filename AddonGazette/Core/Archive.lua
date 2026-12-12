@@ -270,14 +270,21 @@ function NS.StartArchive(saved)
         features = {
             styledBlocks=true, markdown=true, addonProfiles=true,
             releaseLocale=true, localeRefresh=true, validation=true,
-            structuredChanges=true, providerMetadata=true, diagnostics=true, detailedIssues=true, importSummary=true, queueStatus=true,
+            structuredChanges=true, providerMetadata=true, diagnostics=true,
+            detailedIssues=true, importSummary=true, queueStatus=true,
         },
     }
 
     local pending = _G.AddonGazettePendingV1
     _G.AddonGazettePendingV1 = nil
     if P.plain(pending) then
-        queue.overflow = pending[257] ~= nil or #pending > 256
+        -- The length operator is undefined for sparse lists.
+        for index in pairs(pending) do
+            if type(index) == "number" and index > 256 and index % 1 == 0 then
+                queue.overflow = true
+                break
+            end
+        end
         for index = 1, 256 do
             local item = pending[index]
             if item ~= nil then

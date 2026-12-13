@@ -84,7 +84,7 @@ def main():
     files = list(example_files(args.sync))
     pack(EXAMPLES / "GazetteExamples.zip", files)
     runtime = [(p.relative_to(ROOT).as_posix(), p.read_bytes())
-               for p in sorted((ROOT / "AddonGazette").rglob("*")) if p.suffix in (".lua", ".toc")]
+               for p in sorted((ROOT / "AddonGazette").rglob("*")) if p.suffix in (".lua", ".toc", ".tga")]
     runtime.append(("AddonGazette/LICENSE", (ROOT / "LICENSE").read_bytes()))
     pack(ROOT / "dist/AddonGazette-1.0.0.zip", runtime)
     build_site()

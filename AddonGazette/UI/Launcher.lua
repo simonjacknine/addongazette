@@ -1,7 +1,6 @@
 -- Minimap launcher and Settings canvas. Both use account-wide preferences
 -- initialized by Startup.lua.
 local _, NS = ...
-local ICON = 133741
 local L = NS.L
 
 local function positionButton(button)
@@ -23,7 +22,7 @@ local function createMinimapButton(openSettings)
 
     -- MiniMapButtonTemplate uses the named Icon region for its pressed offset.
     local icon = button:CreateTexture("AddonGazetteMinimapButtonIcon", "ARTWORK")
-    icon:SetTexture(ICON)
+    icon:SetTexture(NS.UI.media .. "AddonGazette-Minimap.tga")
     icon:SetSize(24, 24)
     icon:SetPoint("CENTER", button, "CENTER")
     local mask = button:CreateMaskTexture()

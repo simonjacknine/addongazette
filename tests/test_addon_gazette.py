@@ -54,6 +54,7 @@ class GazetteTests(unittest.TestCase):
 
     def test_manifest_loads_all_runtime_files_in_order(self):
         manifest = (ADDON / "AddonGazette.toc").read_text(encoding="utf-8")
+        self.assertIn("## IconTexture: Interface/AddOns/AddonGazette/Media/AddonGazette.tga", manifest.splitlines())
         entries = [
             entry.strip().replace(chr(92), "/")
             for entry in manifest.splitlines()
@@ -84,11 +85,15 @@ class GazetteTests(unittest.TestCase):
             flush()
             SlashCmdList.ADDONGAZETTE("")
             local w=AddonGazetteWindow
+            assert(w.portrait=="Interface/AddOns/AddonGazette/Media/AddonGazette.tga")
+            assert(w.newsHeader:IsShown() and w.headline.text=="Welcome to Addon Gazette!")
+            assert(not w.latest:IsShown())
             assert(w.content.actions[1].text=="Subscribe to all")
             assert(w.content.actions[3].text=="Try the demo")
             assert(not NS.IsSubscribed("AddonGazette") and NS.NewsCount()==0)
             click(w.content.actions[3])
             assert(NS.IsDemo() and w.content.cardCount==20 and #NS.Search("preview")>0)
+            assert(not w.newsHeader:IsShown())
             assert(not NS.Status("AddonGazette") and AddonGazette.GetStatus("AddonGazette").state=="ready")
             NS.UI.tabs[3].frame.activate(nil,"LeftButton",true)
             choose(w.dropdowns.kind,"Fixed")
@@ -100,7 +105,7 @@ class GazetteTests(unittest.TestCase):
             local card=w.content.cards[1]
             assert(card.addon=="AddonGazette" and card.label.text=="Addon Gazette")
             assert(card.info.text:find(AddonGazette.GetStatus(card.addon).currentVersion,1,true))
-            assert(card.logo.asset==133741)
+            assert(card.logo.asset==w.portrait)
             click(card.star)
             assert(NS.IsSubscribed("AddonGazette") and NS.NewsCount()==1)
             click(card)
@@ -108,8 +113,10 @@ class GazetteTests(unittest.TestCase):
             assert(NS.IsMuted("AddonGazette") and not NS.AlertIds("AddonGazette"))
             NS.Open("news")
             assert(#w.displayedNews==1 and w.displayedNews[1].name=="AddonGazette")
+            assert(w.newsHeader:IsShown() and w.headline.text==NS.NewsCaption(1,1))
+            assert(w.latest:IsShown() and w.content.logos[1].asset==w.portrait)
             click(w.approve)
-            assert(NS.NewsCount()==0)
+            assert(NS.NewsCount()==0 and w.headline.text==NS.NewsCaption(0,0))
             assert(not NS.UI.state.filters.kind)
             dispatch("DISPLAY_SIZE_CHANGED")
             assert(w:GetWidth()==940 and w:GetHeight()==620)
@@ -140,10 +147,12 @@ class GazetteTests(unittest.TestCase):
             NS.SetSubscribed(name,true)
             NS.SetMuted(name,true)
             NS.SetUnread(name,s.current,false)
+            NS.DB.profiles[name].logo=133741 -- Existing profile from before the Gazette icon.
             for _,locale in ipairs({"deDE","frFR","enUS","deDE"}) do
                 function GetLocale() return locale end
                 start(NS.DB)
                 assert(NS.RegisterGazette())
+                assert(NS.Profile(name).logo=="Interface/AddOns/AddonGazette/Media/AddonGazette.tga")
                 local status=AddonGazette.GetStatus(name)
                 local expected=locale=="deDE" and "deDE" or "enUS"
                 assert(status.importedCount==0 and status.archivedLocale==expected)
@@ -1082,6 +1091,130 @@ class GazetteTests(unittest.TestCase):
             assert(NS.IsUnread("Next",40))
         """)
 
+    def test_unsupported_catalog_is_local_read_only_and_searchable(self):
+        self.open_ui()
+        self.lua.execute("""
+            local installed = {
+                {name="Next"}, {name="TOCOnly", ["X-AddonGazette"]="1"},
+                {name="QuestieDB", Group="Questie"},
+                {name="Questie", title="Questie|cFF00FF00 v12.19.1|r", Version="12.19.1",
+                    IconTexture="1234", notes="Quest helper |Htest"},
+                {name="AudioPack", ["X-Part-Of"]="Questie"},
+                {name="Internal", security="SECURE"}, {name="Blizzard_Test"},
+                {name="Broken"}, {name="Archive"}, {name="Extra", title="Zed", reason="DISABLED"},
+            }
+            C_AddOns = {
+                GetNumAddOns=function() return #installed end,
+                GetAddOnInfo=function(id)
+                    for i, a in ipairs(installed) do
+                        if id==i or id==a.name then
+                            return a.name, a.title or a.name, a.notes, not a.reason, a.reason, a.security
+                        end
+                    end
+                end,
+                GetAddOnMetadata=function(i,key) return installed[i][key] end,
+            }
+            assert(AddonGazette.Register("Archive",source(1,{1})))
+            start(NS.DB)
+            assert(AddonGazette.Register("Next",source(40,{40})))
+            assert(not AddonGazette.Register("Broken",source(1,{})))
+            NS.Open("catalog")
+            local c, tab = w.content, w.catalogTabs[8]
+            assert(c.cardCount==4 and tab:IsShown())
+            click(tab)
+            assert(w.catalogHeading.text=="Nicht unterstützte Add-ons" and c.cardCount==2)
+            assert(c.labelCount==1 and c.labels[1].text:find("Entwickler"))
+            local card = c.cards[1]
+            assert(card.addon=="Questie" and card.label.text=="Questie" and card.logo.asset==1234)
+            assert(card.info.text=="12.19.1" and c.cards[2].info.text=="Inaktiv")
+            assert(not card.star:IsShown() and not card.star:IsEnabled())
+            click(card)
+            assert(not NS.UI.state.addon and not NS.IsSubscribed("Questie"))
+            card.scripts.OnEnter(card)
+            assert(GameTooltip.description=="Quest helper ||Htest")
+            typeText(w.catalogSearch,"extra")
+            assert(c.cardCount==1 and card.label.text=="Zed" and not GameTooltip:IsOwned(card))
+            typeText(w.catalogSearch,"missing")
+            assert(c.cardCount==0 and c.labels[1].text=="Keine passenden Addons gefunden.")
+            typeText(w.catalogSearch,"quest")
+            assert(c.cardCount==1 and #NS.Catalog()==4)
+            assert(AddonGazette.Register("Questie",source(1,{1})))
+            NS.Refresh()
+            assert(c.cardCount==0)
+            click(w.catalogTabs[2])
+            assert(c.cardCount==1 and card.star:IsShown() and card.star:IsEnabled())
+            assert(card.logo.asset==133741 and card:IsEnabled())
+            click(card)
+            assert(NS.UI.state.addon=="Questie")
+            NS.Open("search")
+            w.dropdowns.category:GenerateMenu()
+            assert(not w.dropdowns.category.options["Nicht unterstützte Add-ons"])
+        """)
+
+    def test_unsupported_catalog_empty_and_hidden_in_demo(self):
+        self.open_account()
+        self.lua.execute("""
+            NS.Open("catalog")
+            click(w.catalogTabs[8])
+            assert(w.content.cardCount==0 and w.content.labelCount==1)
+            SlashCmdList.ADDONGAZETTE("demo")
+            assert(not w.catalogTabs[8]:IsShown() and w.content.cardCount==20)
+            click(w.exitDemo)
+            assert(w.catalogTabs[8]:IsShown())
+        """)
+
+    def test_unsupported_catalog_uses_character_state_and_native_atlas(self):
+        self.lua.execute('function GetLocale() return "enUS" end')
+        self.open_account()
+        self.lua.execute("""
+            function UnitGUID(unit) assert(unit=="player"); return "Character" end
+            C_AddOns = {
+                GetNumAddOns=function() return 1 end,
+                GetAddOnInfo=function() return "Tool4","Tool4" end,
+                GetAddOnMetadata=function(i,key)
+                    return ({Version="4",IconAtlas="QuestNormal",Group="Tool4"})[key]
+                end,
+                IsAddOnLoadable=function(i,character)
+                    assert(character=="Character")
+                    return false,"DISABLED"
+                end,
+            }
+            C_Texture={GetAtlasInfo=function(atlas) return atlas=="QuestNormal" end}
+            NS.Open("catalog")
+            local card=w.content.cards[1]
+            card.logo.SetAtlas=function(self,atlas) self.atlas=atlas end
+            click(w.unsupportedTab)
+            assert(w.catalogHeading.text=="Unsupported Addons")
+            assert(card.info.text=="4  ·  Inactive" and card.label.text=="Tool4")
+            assert(card.logo.atlas=="QuestNormal" and w.content.labels[1].text:find("developer"))
+        """)
+
+    def test_catalog_alignment_and_patch_note_columns(self):
+        self.open_ui()
+        self.lua.execute("""
+            NS.Open("catalog")
+            local ui, w = NS.UI, AddonGazetteWindow
+            local tab = w.catalogTabs[1]
+            local edge = tab.point[3] - tab:GetHeight()
+            assert(w.catalogSearch.point[5] == edge + tab:GetHeight()/2)
+            assert(w.scroll.point[3] <= edge - 20)
+            assert(w.catalogCount.point[2] == w.catalogHeading)
+
+            local c = w.content
+            ui.beginPage()
+            ui.release({version="1", lines={"First", "Second"}, kinds={"new", "improved"}})
+            local tag, body, nextTag, nextBody = unpack(c.labels, 2, 5)
+            assert(tag.text:find("Neu") and body.text == "First")
+            assert(nextTag.text:find("Verbessert") and nextBody.text == "Second")
+            assert(tag.point[5] == body.point[5] and nextTag.point[5] < body.point[5])
+            assert(body.point[4] > tag.width and nextBody.point[4] == body.point[4])
+            assert(body.width + body.point[4] == ui.contentWidth)
+            ui.beginPage()
+            ui.release({version="2", lines={"Plain"}})
+            ui.endPage()
+            assert(tag.width == ui.contentWidth and tag.point[4] == 0 and not body:IsShown())
+        """)
+
     def test_structured_changes_diagnostics_and_live_status(self):
         self.lua.execute("""
             local changes={{type="fixed",text="|Hliteral"}, {type="new",text="One tab"}}
@@ -1370,8 +1503,12 @@ class GazetteTests(unittest.TestCase):
                 'assert(loadstring(...))("QuestTargets", NextNS)',
                 (addon / file).read_text(encoding="utf-8-sig"),
             )
+            # Recent Next! versions register after loading their settings.
+            if file == "GazetteProvider.lua":
+                self.lua.execute("if NextNS.RegisterGazette then NextNS.RegisterGazette() end")
 
         self.lua.execute("""
+            date = os.date
             NextNS = {}
             installed = "1.8.5-preview.test"
             C_AddOns = {GetAddOnMetadata=function(_,field)
@@ -1739,6 +1876,9 @@ class GazetteTests(unittest.TestCase):
             NS.SetupLauncher()
             local button = AddonGazetteMinimapButton
             assert(button:IsShown() and button.template == "MiniMapButtonTemplate")
+            local icon = AddonGazetteMinimapButtonIcon
+            assert(icon.asset=="Interface/AddOns/AddonGazette/Media/AddonGazette-Minimap.tga")
+            assert(icon.width==24 and icon.height==24 and icon.mask.allPoints==icon)
             button.scripts.OnClick(button, "LeftButton")
             assert(openedGazette)
             button.scripts.OnClick(button, "RightButton")

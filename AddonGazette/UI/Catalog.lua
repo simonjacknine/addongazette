@@ -2,7 +2,81 @@ local _, NS = ...
 local UI, L, safe = NS.UI, NS.L, NS.SafeText
 local state = UI.state
 local inset, rowHeight, step = 38, 76, 84
+-- Align the tabs with the visible parchment edge below the portrait header.
+local tabTop, tabHeight = 75, 34
+UI.catalogContentTop = tabTop + tabHeight + 24
 local width = (UI.contentWidth - inset*2 - 24) / 2
+-- This last tab is a local view, never a provider category or archive filter.
+local tabs = {unpack(UI.categories)}
+tabs[#tabs+1] = {"unsupported", L("Unsupported Addons"), 1505925}
+
+local function plainText(value)
+    return (value or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+        :gsub("|T.-|t", ""):gsub("|A.-|a", ""):gsub("%s+", " "):match("^%s*(.-)%s*$")
+end
+
+local function matches(name, title, query)
+    return query == "" or NS.Fold(name):find(query,1,true) or NS.Fold(title):find(query,1,true)
+end
+
+-- Forever supplies Group for grouped modules in its own AddOnList.
+local function hasParent(index, name)
+    local parent = C_AddOns.GetAddOnMetadata(index, "Group")
+    if not parent or parent == name or parent == "" then
+        parent = C_AddOns.GetAddOnMetadata(index, "X-Part-Of")
+    end
+    return parent and parent ~= "" and parent ~= name and C_AddOns.GetAddOnInfo(parent)
+end
+
+-- Never load an addon or write its metadata to the archive.
+local function unsupportedAddons(query)
+    local entries = {}
+    if NS.IsDemo() or not C_AddOns or not C_AddOns.GetNumAddOns then return entries end
+    local known = {}
+    for _, name in ipairs(NS.Catalog()) do known[name] = true end
+    local metadata = C_AddOns.GetAddOnMetadata
+    local character = UnitGUID and UnitGUID("player")
+    for i = 1, C_AddOns.GetNumAddOns() do
+        local name, title, notes, _, reason, security = C_AddOns.GetAddOnInfo(i)
+        if name and not known[name] and not name:match("^Blizzard_")
+            and security ~= "SECURE" and security ~= "BANNED" and not hasParent(i, name) then
+            title = plainText(title)
+            local version = plainText(metadata(i, "Version"))
+            -- Some titles already end in " v1.2.3". Preserve digits in names like Bartender4.
+            if version ~= "" and title:sub(-#version) == version then
+                local prefix = title:sub(1, -#version-1)
+                if prefix:find(" [vV]?$") then title = prefix:gsub(" [vV]?$", "") end
+            end
+            if title == "" then title = name end
+            if matches(name, title, query) then
+                local info = version
+                -- GetAddOnInfo alone reports the account-wide load state.
+                if character and C_AddOns.IsAddOnLoadable then
+                    _, reason = C_AddOns.IsAddOnLoadable(i, character)
+                end
+                if reason == "DISABLED" then
+                    info = (version ~= "" and version .. "  ·  " or "") .. L("Inactive")
+                end
+                entries[#entries+1] = {name=name, title=title, sort=NS.Fold(title), info=info, notes=plainText(notes),
+                    icon=metadata(i, "IconTexture"), atlas=metadata(i, "IconAtlas")}
+            end
+        end
+    end
+    table.sort(entries, function(a, b)
+        if a.sort == b.sort then return a.name < b.name end
+        return a.sort < b.sort
+    end)
+    return entries
+end
+
+local function installedLogo(logo, icon, atlas)
+    if icon and icon ~= "" and logo:SetTexture(tonumber(icon) or icon) then return end
+    if atlas and atlas ~= "" and C_Texture and C_Texture.GetAtlasInfo(atlas) then
+        logo:SetAtlas(atlas, false)
+    else
+        logo:SetTexture(134400)
+    end
+end
 
 local function statusLine(name)
     local p = NS.Status(name)
@@ -20,7 +94,7 @@ local function hideTooltip(card)
     if GameTooltip:IsOwned(card) or GameTooltip:IsOwned(card.star) then GameTooltip:Hide() end
 end
 
-local function addCard(name)
+local function addCard(name, installed)
     local c = UI.window.content
     c.cardCount = c.cardCount + 1
     local index = c.cardCount
@@ -35,16 +109,6 @@ local function addCard(name)
         card.logo = card:CreateTexture(nil, "ARTWORK")
         card.logo:SetSize(UI.logoSize, UI.logoSize)
         card.logo:SetPoint("LEFT", 6, 0)
-        local rim = card:CreateTexture(nil, "OVERLAY")
-        local special = C_Texture and C_Texture.GetAtlasInfo("spellbook-item-iconframe-c60")
-        rim:SetAtlas(special and "spellbook-item-iconframe-c60" or "spellbook-item-iconframe")
-        rim:SetSize(UI.logoSize+8, UI.logoSize+8)
-        rim:SetPoint("CENTER", card.logo, "CENTER")
-        local hover = card:CreateTexture(nil, "HIGHLIGHT")
-        hover:SetAtlas("spellbook-item-iconframe-hover")
-        hover:SetBlendMode("ADD")
-        hover:SetAlpha(0.25)
-        hover:SetAllPoints(rim)
 
         card.label = card:CreateFontString(nil, "ARTWORK", "SystemFont_Large")
         card.label:SetJustifyH("LEFT")
@@ -78,8 +142,15 @@ local function addCard(name)
         end)
         card:SetScript("OnEnter", function(self)
             self.backplate:SetAlpha(1)
-            local profile = NS.Profile(self.addon)
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            if self.installed then
+                GameTooltip:SetText(safe(self.installed.title))
+                local notes = self.installed.notes
+                GameTooltip:AddLine(safe(notes ~= "" and notes or self.addon), 1, 1, 1, true)
+                GameTooltip:Show()
+                return
+            end
+            local profile = NS.Profile(self.addon)
             GameTooltip:SetText(safe(NS.Title(self.addon)))
             GameTooltip:AddLine(statusLine(self.addon), 1, 0.85, 0.5, true)
             if NS.IsSubscribed(self.addon) then GameTooltip:AddLine(L("Subscribed")) end
@@ -93,40 +164,58 @@ local function addCard(name)
     local column, row = (index-1) % 2, math.floor((index-1)/2)
     card:SetPoint("TOPLEFT", c, "TOPLEFT", inset + column*(width+24), -c.offset-row*step)
     if card.addon and card.addon ~= name then hideTooltip(card) end
-    card:SetEnabled(true)
-    card.star:SetEnabled(true)
-    card.addon = name
-    card.label:SetText(safe(NS.Title(name)))
-    card.info:SetText(statusLine(name))
+    card:SetEnabled(not installed)
+    card.star:SetShown(not installed)
+    card.star:SetEnabled(not installed)
+    card.addon, card.installed = name, installed
+    card.logo:SetTexCoord(0, 1, 0, 1)
+    if installed then
+        card.label:SetText(safe(installed.title))
+        card.info:SetText(safe(installed.info))
+        installedLogo(card.logo, installed.icon, installed.atlas)
+    else
+        card.label:SetText(safe(NS.Title(name)))
+        card.info:SetText(statusLine(name))
+        card.star:SetNormalAtlas(NS.IsSubscribed(name) and "auctionhouse-icon-favorite" or "auctionhouse-icon-favorite-off")
+        UI.setLogo(card.logo, name)
+    end
     local errorState = NS.Status(name) and NS.Status(name).error
     card.info:SetTextColor(errorState and 0.65 or 0.28, 0.13, 0.04)
-    card.star:SetNormalAtlas(NS.IsSubscribed(name) and "auctionhouse-icon-favorite" or "auctionhouse-icon-favorite-off")
-    UI.setLogo(card.logo, name)
     card:Show()
 end
 
 local function indexView()
     local w = UI.window
     local c = w.content
-    for index, category in ipairs(UI.categories) do
+    for index, category in ipairs(tabs) do
         local selected = state.category == category[1]
         w.catalogTabs[index]:SetTabSelected(selected)
         if selected then w.catalogHeading:SetText(category[2]) end
     end
-    c.offset = 62
+    c.offset = 68
     local query = NS.Query(state.catalogQuery)
-    for _, name in ipairs(NS.Catalog()) do
-        local profile = NS.Profile(name)
-        local category = profile and profile.category or "other"
-        local matches = query == "" or NS.Fold(name):find(query,1,true) or NS.Fold(NS.Title(name)):find(query,1,true)
-        if matches and (state.category == "all" or state.category == category
-            or (state.category == "subscribed" and NS.IsSubscribed(name))) then
-            addCard(name)
+    if state.category == "unsupported" then
+        local entries = unsupportedAddons(query)
+        if #entries > 0 then
+            UI.text(L("Missing patch notes here? You can ask the addon's developer to support Addon Gazette."),
+                {color="#573514", size=13}, inset, UI.contentWidth - 2*inset)
+            c.offset = c.offset + 6
+        end
+        for _, entry in ipairs(entries) do addCard(entry.name, entry) end
+    else
+        for _, name in ipairs(NS.Catalog()) do
+            local profile = NS.Profile(name)
+            local category = profile and profile.category or "other"
+            if matches(name, NS.Title(name), query) and (state.category == "all" or state.category == category
+                or (state.category == "subscribed" and NS.IsSubscribed(name))) then
+                addCard(name)
+            end
         end
     end
     w.catalogCount:SetText(L("Results: %d", c.cardCount))
     if c.cardCount == 0 then
         local reason = query ~= "" and "No matching addons."
+            or state.category == "unsupported" and "No unsupported addons found."
             or state.category == "subscribed" and "No subscribed addons." or "No addons in this category."
         UI.text(L(reason), {color="#43230B"}, inset)
     else
@@ -201,16 +290,25 @@ function UI.createCatalog(w)
     w.catalogPaper:SetPoint("TOPLEFT", 7, -65)
     w.catalogPaper:SetPoint("BOTTOMRIGHT", -7, 9)
     w.catalogTabs = {}
-    for index, category in ipairs(UI.categories) do
+    for index, category in ipairs(tabs) do
         local button = CreateFrame("Button", nil, w, "TabSystemTopButtonTemplate")
-        button:SetSize(44, 34)
+        button:SetSize(44, tabHeight)
         button:HandleRotation()
         button.Icon:SetTexture(category[3])
         button.Icon:Show()
         button.IconMask:Show()
         button:SetSquareMode(true)
         button:SetTooltipText(category[2])
-        button:SetPoint("TOPLEFT", 76+(index-1)*46+(index>1 and 12 or 0), -42)
+        local x = 76+(index-1)*46+(index>1 and 12 or 0)
+        if category[1] == "unsupported" then
+            w.unsupportedTab = button
+            x = x + 12
+            local divider = button:CreateTexture(nil, "ARTWORK")
+            divider:SetColorTexture(0.75,0.55,0.25,0.8)
+            divider:SetSize(2, 26)
+            divider:SetPoint("RIGHT", button, "LEFT", -5, -1)
+        end
+        button:SetPoint("TOPLEFT", x, -tabTop)
         button:SetScript("OnClick", function()
             state.category, state.page = category[1], 1
             UI.refresh(true)
@@ -227,14 +325,14 @@ function UI.createCatalog(w)
     w.catalogHeading:SetPoint("TOPLEFT", inset, -4)
     w.catalogHeading:SetTextColor(0.22,0.12,0.06)
     w.catalogCount = c:CreateFontString(nil, "ARTWORK", "GameFontBlack")
-    w.catalogCount:SetPoint("TOPRIGHT", -inset, -12)
+    w.catalogCount:SetPoint("RIGHT", w.catalogHeading, "LEFT", UI.contentWidth - 2*inset, 0)
     w.catalogDivider = c:CreateTexture(nil, "ARTWORK")
     w.catalogDivider:SetAtlas("spellbook-divider")
     w.catalogDivider:SetSize(UI.contentWidth - 36, 11)
-    w.catalogDivider:SetPoint("TOPLEFT", 18, -40)
+    w.catalogDivider:SetPoint("TOPLEFT", 18, -42)
 
     w.catalogSearch = UI.searchBox(w, "catalogQuery", 265)
-    w.catalogSearch:SetPoint("TOPRIGHT", -50, -41)
+    w.catalogSearch:SetPoint("RIGHT", w, "TOPRIGHT", -50, -tabTop - tabHeight / 2)
     w.back = UI.button(w, 90, UI.back, L("Back"))
     w.back:SetPoint("TOPLEFT", 70, -48)
     w.overview = UI.button(w, 165, UI.toggleVersions)

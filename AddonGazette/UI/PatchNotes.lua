@@ -5,7 +5,7 @@ local UI, L, safe = NS.UI, NS.L, NS.SafeText
 local width = UI.contentWidth
 local roles = {
     heading = {size=22, color="#FFD100"}, title = {size=19, color="#FFDF80"},
-    version = {size=16}, date = {size=12, color="#AAAAAA"},
+    version = {size=18, color="#FFDF80"}, date = {size=12, color="#AAAAAA"},
     warning = {color="#FF8080"}, unread = {color="#70DD70"},
 }
 
@@ -79,7 +79,7 @@ local function applyFont(label, style)
     return r, g, b, a
 end
 
-function UI.text(value, role, inset)
+function UI.text(value, role, inset, columnWidth)
     local c = UI.window.content
     c.labelCount = c.labelCount + 1
     local label = c.labels[c.labelCount]
@@ -92,7 +92,8 @@ function UI.text(value, role, inset)
     local style = roles[role] or role
     local align = style and NS.BlockAlignment[style.align] or "LEFT"
     label:SetJustifyH(align)
-    label:SetWidth(width - (inset or 0))
+    local available = columnWidth or (width - (inset or 0))
+    label:SetWidth(available)
     label:SetPoint("TOPLEFT", c, "TOPLEFT", inset or 0, -c.offset)
     local r, g, b, a = applyFont(label, style)
     label:SetText(value)
@@ -103,8 +104,8 @@ function UI.text(value, role, inset)
     if style and style.underline then
         local line = label.underline or c:CreateTexture(nil, "ARTWORK")
         label.underline = line
-        local wrapped = math.min(width, label:GetWrappedWidth())
-        local remaining = width - wrapped
+        local wrapped = math.min(available, label:GetWrappedWidth())
+        local remaining = available - wrapped
         local offset = align == "RIGHT" and remaining or (align == "CENTER" and remaining / 2 or 0)
         line:SetPoint("TOPLEFT", label, "BOTTOMLEFT", offset, -1)
         line:SetSize(math.max(1, wrapped), 1)
@@ -213,6 +214,17 @@ function UI.releaseTitle(release, query)
     return title
 end
 
+-- Both columns wrap independently. Advance by the taller of the two.
+local function changeRow(kind, value)
+    local c = UI.window.content
+    local top, tagWidth = c.offset, NS.DB.fontSize * 8
+    UI.text(kind.symbol .. " " .. L(kind.label), kind, 0, tagWidth)
+    local tagBottom = c.offset
+    c.offset = top
+    UI.text(value, nil, tagWidth + 12)
+    c.offset = math.max(tagBottom, c.offset) + 3
+end
+
 function UI.release(release, collapsed, query)
     UI.text(UI.releaseTitle(release, query), "version")
     local metadata = release.date and safe(release.date)
@@ -221,6 +233,8 @@ function UI.release(release, collapsed, query)
     end
     if metadata then UI.text(metadata, "date") end
     if collapsed then return end
+    local c = UI.window.content
+    c.offset = c.offset + 6
     for i, line in ipairs(release.lines) do
         local style = release.blocks and release.blocks[i]
         local value = NS.Highlight(line, query)
@@ -228,11 +242,10 @@ function UI.release(release, collapsed, query)
             value = NS.MarkdownText(style.markdown)
         end
         if release.kinds then
-            local kind = NS.Changes[release.kinds[i]]
-            value = kind.symbol .. " " .. L(kind.label) .. "  ·  " .. value
-            style = kind
+            changeRow(NS.Changes[release.kinds[i]], value)
+        else
+            UI.text(value, style)
         end
-        UI.text(value, style)
     end
-    UI.window.content.offset = UI.window.content.offset + 6
+    c.offset = c.offset + 8
 end

@@ -25,6 +25,10 @@ class PackageTests(unittest.TestCase):
             archives = [root / "dist/AddonGazette-1.0.0.zip", root / "examples/GazetteExamples.zip"]
             subprocess.run([sys.executable, script], check=True, stdout=subprocess.DEVNULL)
             first = [path.read_bytes() for path in archives]
+            with ZipFile(archives[0]) as package:
+                for icon in ("AddonGazette", "AddonGazette-Minimap"):
+                    asset = f"AddonGazette/Media/{icon}.tga"
+                    self.assertEqual(package.read(asset), (ROOT / asset).read_bytes())
             subprocess.run([sys.executable, script], check=True, stdout=subprocess.DEVNULL)
             for path, data in zip(archives, first):
                 self.assertEqual(path.read_bytes(), data, path.name)

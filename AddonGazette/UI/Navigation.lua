@@ -1,7 +1,8 @@
-local _, NS = ...
+local addonName, NS = ...
 local L = NS.L
 local UI = {
     width=940, height=620, contentWidth=860, logoSize=48,
+    media="Interface/AddOns/" .. addonName .. "/Media/",
     categories={
         {"subscribed", L("Subscribed"), 133471}, {"all", L("All"), 133741},
         {"quests", L("Quests & Leveling"), 134269}, {"combat", L("Combat"), 135274},

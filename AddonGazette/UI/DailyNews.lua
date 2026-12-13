@@ -4,7 +4,6 @@ local state = UI.state
 
 local function welcome()
     local names = NS.Catalog()
-    UI.text(L("Welcome to Addon Gazette!"), "heading")
     local actions = {}
     if #names > 0 then
         UI.text(L("Follow the addons you use and read their updates here."))
@@ -68,7 +67,7 @@ function UI.drawNews()
     local w = UI.window
     w.displayedNews = {}
     if not NS.IsDemo() and not NS.DB.welcomed and not next(NS.DB.subscriptions) then
-        w.headline:SetText("Addon Gazette")
+        w.headline:SetText(L("Welcome to Addon Gazette!"))
         return welcome()
     end
     local items, count, addons = NS.Feed()
@@ -88,19 +87,28 @@ function UI.drawNews()
 end
 
 function UI.createNews(w)
-    w.paper = w:CreateTexture(nil, "ARTWORK")
-    w.paper:SetAtlas("spellbook-Page-Right-C60")
-    w.paper:SetPoint("TOPLEFT", 72, -40)
-    w.paper:SetPoint("BOTTOMRIGHT", w, "TOPRIGHT", -35, -94)
-    w.headline = w:CreateFontString(nil, "OVERLAY", "SystemFont_Large")
-    w.headline:SetPoint("LEFT", w.paper, "LEFT", 22, 0)
-    w.headline:SetTextColor(0.21, 0.11, 0.05)
-    w.latest = UI.check(w, L("Latest only"), function(value)
+    local header = CreateFrame("Frame", nil, w)
+    w.newsHeader = header
+    header:SetSize(UI.contentWidth, 46)
+    header:SetPoint("TOPLEFT", 30, -30)
+    local divider = CreateFrame("Frame", nil, header, "BarDividerTemplate")
+    divider:SetWidth(UI.contentWidth)
+    divider:SetPoint("CENTER", header, "BOTTOM")
+    divider:SetMarginSpacing(0)
+
+    w.latest = UI.check(header, L("Latest only"), function(value)
         state.page = 1
         NS.SetOption("latestOnly",value)
     end)
-    w.latest:SetPoint("TOPLEFT", 562, -51)
-    w.latest.label:SetTextColor(0.2,0.12,0.06)
+    local labelWidth = w.latest.label:GetStringWidth() + 3
+    w.latest:SetPoint("RIGHT", header, "RIGHT", -labelWidth, 0)
+    w.latest:SetHitRectInsets(0, -labelWidth, 0, 0)
+
+    w.headline = header:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    w.headline:SetPoint("LEFT", 36, 0)
+    w.headline:SetPoint("RIGHT", w.latest, "LEFT", -16, 0)
+    w.headline:SetJustifyH("LEFT")
+
     w.auto = UI.check(w, L("Open at login"), function(value) NS.SetOption("autoOpen",value) end)
     w.auto:SetPoint("BOTTOMLEFT", 22, 15)
     w.approve = UI.button(w, 270, nil, L("Mark displayed as read"))

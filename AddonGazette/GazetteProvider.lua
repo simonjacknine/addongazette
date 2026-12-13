@@ -38,7 +38,7 @@ function NS.RegisterGazette()
     return AddonGazette.Register(addonName, {
         schemaVersion=1,
         profile={
-            title="Addon Gazette", author="SimonJackNine", category="utility", logo=133741,
+            title="Addon Gazette", author="SimonJackNine", category="utility", logo="Media/AddonGazette.tga",
             locale=german and "deDE" or "enUS", refreshLocale=true,
             description=german and "Lies und durchsuche die Patchnotes deiner Addons direkt im Spiel."
                 or "Read and search your addons' patch notes in game.",

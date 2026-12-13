@@ -11,7 +11,13 @@ function methods:SetScale(value) self.scale=value end
 function methods:SetAlpha(value) self.alpha=value end
 function methods:SetPoint(...) self.point={...} end
 function methods:CreateFontString() return object() end
-function methods:CreateTexture() return object() end
+function methods:CreateTexture(name)
+    local texture=object()
+    if name then _G[name]=texture end
+    return texture
+end
+function methods:SetPortraitTextureRaw(asset) self.portrait=asset end
+function methods:AddMaskTexture(mask) self.mask=mask end
 function methods:GetNormalTexture() return object() end
 function methods:GetPushedTexture() return object() end
 function methods:GetDisabledTexture() return object() end
@@ -42,6 +48,7 @@ function methods:GetChecked() return self.checked end
 function methods:SetVerticalScroll(n) self.scrollOffset=n end
 function methods:GetVerticalScroll() return self.scrollOffset or 0 end
 function methods:GetStringHeight() return self.size or 14 end
+function methods:GetStringWidth() return #self:GetText() * 7 end
 function methods:GetWrappedWidth() return 100 end
 function methods:SetJustifyH(v) self.align=v end
 function methods:SetFont(file,size) self.path,self.size=file,size; return true end

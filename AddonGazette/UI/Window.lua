@@ -91,7 +91,7 @@ local function createWindow()
     w:SetScript("OnDragStart", function(self) self.dragging = true; self:StartMoving() end)
     w:SetScript("OnDragStop", stopDrag)
     w:HookScript("OnHide", stopDrag)
-    w:SetPortraitTextureRaw(133741)
+    w:SetPortraitTextureRaw(UI.media .. "AddonGazette.tga")
     tinsert(UISpecialFrames, w:GetName())
     createTabs()
 
@@ -132,13 +132,13 @@ function UI.refresh(resetScroll)
     w.catalogDivider:SetShown(index)
     w.catalogSearch:SetShown(index)
     for _, button in ipairs(w.catalogTabs) do button:SetShown(index) end
+    w.unsupportedTab:SetShown(index and not NS.IsDemo())
     for _, control in ipairs(w.searchControls) do control:SetShown(state.view == "search") end
     for _, key in ipairs({"back","overview","subscribe","mute","retry","previous","next","page",
         "auto","latest","approve","undo"}) do w[key]:Hide() end
     w.exitDemo:SetShown(NS.IsDemo())
-    w.paper:SetShown(news)
-    w.headline:SetShown(news)
-    local top = state.view == "search" and 126 or news and 111 or index and 94 or 90
+    w.newsHeader:SetShown(news)
+    local top = state.view == "search" and 126 or index and UI.catalogContentTop or 90
     w.scroll:SetPoint("TOPLEFT", 30, -top)
     local count = NS.NewsCount()
     w.badge:SetShown(count > 0 and not NS.DB.hideCount)

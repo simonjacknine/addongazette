@@ -18,11 +18,15 @@ Open your addon repository in your coding assistant and paste this prompt.
 The [integration guide](docs/AI_START.md) covers existing builds, GitHub Actions and manual packaging.
 
 ```text
-Integrate Addon Gazette into this WoW Forever addon.
+Make this WoW Forever addon share its patch notes through Addon Gazette API v1.
 Follow https://raw.githubusercontent.com/simonjacknine/addongazette/main/docs/AI_START.md
-Reuse my patch notes and release process. Use GitHub Actions where appropriate.
-Keep Gazette optional. Implement and test locally, then show me the changes.
-Leave publishing to me.
+
+Reuse my release notes, translations and build process. Preserve published release IDs.
+Set up or update GazetteProvider.lua and its TOC entry. Keep Gazette optional.
+If I use GitHub Actions, adapt my workflow to generate or validate the provider
+and verify the packaged ZIP before upload.
+Test locally. Report the changes, checks and any remaining steps.
+Give me the exact /gazette check command for my addon. Leave publishing to me.
 ```
 
 ## Publish your first update

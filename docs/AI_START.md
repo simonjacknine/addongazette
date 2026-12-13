@@ -8,11 +8,15 @@ the prompt below. If the assistant cannot open links, attach this file and the
 relevant examples from the [Gazette repository](https://github.com/simonjacknine/addongazette).
 
 ```text
-Integrate Addon Gazette into this WoW Forever addon.
+Make this WoW Forever addon share its patch notes through Addon Gazette API v1.
 Follow https://raw.githubusercontent.com/simonjacknine/addongazette/main/docs/AI_START.md
-Reuse my patch notes and release process. Use GitHub Actions where appropriate.
-Keep Gazette optional. Implement and test locally, then show me the changes.
-Leave publishing to me.
+
+Reuse my release notes, translations and build process. Preserve published release IDs.
+Set up or update GazetteProvider.lua and its TOC entry. Keep Gazette optional.
+If I use GitHub Actions, adapt my workflow to generate or validate the provider
+and verify the packaged ZIP before upload.
+Test locally. Report the changes, checks and any remaining steps.
+Give me the exact /gazette check command for my addon. Leave publishing to me.
 ```
 
 ## 1. Inspect the target addon
@@ -69,10 +73,24 @@ Keep Gazette optional. Preserve normal startup when it is disabled or absent,
 and support either load order using the official adapter. Keep the existing UI
 and notification preferences intact.
 
-Use the installed folder name for registration. Match the current record's
-version to the final TOC and its ID to the installed release. Exclude drafts.
-Use the same IDs across translations. Preserve the [incremental release contract](API.md#registration)
-and check [format limits](API.md#batch-limits).
+Check these [API v1 requirements](API.md#registration) against the packaged provider.
+
+- Use the exact installed folder name for registration. The official adapter
+  calls `AddonGazette.Register(addonName, provider)` when Gazette is ready
+  and uses `AddonGazettePendingV1` when the publishing addon loads first.
+  Keep a working custom adapter in place and avoid duplicate registrations.
+- Set `schemaVersion = 1`. The installed record must appear exactly once in
+  the full batch. Its ID must equal `currentReleaseId` and its version must
+  exactly match `currentVersion` and the final TOC. Exclude drafts. Keep IDs
+  consistent across translations and give new updates higher IDs.
+- For a custom adapter, `getReleases(nil)` returns all bundled releases through
+  the installed ID. With an anchor, return only IDs above the anchor through
+  the installed ID. Return an empty array when the anchor is already current.
+  Check [batch limits](API.md#batch-limits).
+- Preserve the [catalog profile](API.md#addon-profile). Where the source supports
+  it, reuse the addon's title, author, description, category, locale and logo.
+  Check that any relative logo path points to a packaged TGA or BLP file.
+  Edit the source of generated data so the next build reproduces your changes.
 
 ## 4. Verify and hand back
 
@@ -94,4 +112,6 @@ Report changed files, the source of the notes, the next release step and the
 checks that passed or remain unverified. Give the author a ready-to-run
 `/gazette check MyAddon` command with their real folder name. With both addons
 enabled, reload, confirm `ready` and the installed version, then search for a
-specific phrase from the notes. Check startup with Gazette disabled as well.
+specific phrase from the notes. Find the addon in **Addon Catalog**, select
+its star and check **Daily News** for an eligible unread release. Check startup
+with Gazette disabled as well. Report in-game checks separately from CLI results.

@@ -2,11 +2,11 @@
 -- same combat-safe alert path, independent of the visible demo archive.
 local addonName, NS = ...
 local frame = CreateFrame("Frame")
-local loggedIn, autoOpened, refreshPending
+local ready, canAutoOpen, refreshPending
 local pending = {}
 
 local function announce()
-    if not loggedIn or not next(pending) or InCombatLockdown() then return end
+    if not ready or not next(pending) or InCombatLockdown() then return end
     local updates, addons = 0, 0
     for name, original in pairs(pending) do
         local count = 0
@@ -22,8 +22,8 @@ local function announce()
     if updates == 0 then return end
     if NS.DB.chat then print("|cffffd100Addon Gazette|r · " .. NS.NewsCaption(updates, addons)) end
     if NS.DB.sound then PlaySound(SOUNDKIT.MAP_PING) end
-    if NS.DB.autoOpen and not autoOpened and not NS.IsDemo() then
-        autoOpened = true
+    if canAutoOpen and NS.DB.autoOpen and not NS.IsDemo() then
+        canAutoOpen = false
         if not NS.IsOpen or not NS.IsOpen() then NS.Open("news") end
     end
 end
@@ -52,19 +52,21 @@ function NS.ToggleLive()
 end
 
 frame:RegisterEvent("ADDON_LOADED")
-frame:RegisterEvent("PLAYER_LOGIN")
+frame:RegisterEvent("PLAYER_ENTERING_WORLD")
 frame:RegisterEvent("PLAYER_REGEN_ENABLED")
 frame:RegisterEvent("DISPLAY_SIZE_CHANGED")
 frame:RegisterEvent("UI_SCALE_CHANGED")
-frame:SetScript("OnEvent", function(self, event, loaded)
-    if event == "ADDON_LOADED" and loaded == addonName then
+frame:SetScript("OnEvent", function(self, event, first, isReloadingUi)
+    if event == "ADDON_LOADED" and first == addonName then
         self:UnregisterEvent("ADDON_LOADED")
         if type(AddonGazetteDB) ~= "table" then AddonGazetteDB = {} end
         NS.StartArchive(AddonGazetteDB)
         NS.RegisterGazette()
         NS.SetupLauncher()
         if IsLoggedIn() then
-            loggedIn = true
+            -- When loaded mid-session we may have missed world entry.
+            -- Allow normal notifications without assuming a fresh login.
+            ready = true
             NS.OnArchiveChanged()
         end
         SLASH_ADDONGAZETTE1 = "/gazette"
@@ -79,8 +81,13 @@ frame:SetScript("OnEvent", function(self, event, loaded)
                 NS.ToggleLive()
             end
         end
-    elseif event == "PLAYER_LOGIN" then
-        loggedIn = true
+    elseif event == "PLAYER_ENTERING_WORLD" then
+        -- PLAYER_LOGIN fires on /reload too. Only the first world entry
+        -- decides whether this UI session may open the window automatically.
+        local isInitialLogin = first
+        self:UnregisterEvent("PLAYER_ENTERING_WORLD")
+        ready = true
+        canAutoOpen = isInitialLogin == true and not isReloadingUi
         NS.OnArchiveChanged()
     elseif event == "PLAYER_REGEN_ENABLED" then
         announce()

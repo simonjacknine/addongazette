@@ -122,8 +122,11 @@ if __name__ == "__main__":
     else:
         try:
             timeout = 10 if sys.argv[1:2] == ["validate"] else 180
+            # Isolated mode ignores PYTHONUTF8. Keep the parent process's
+            # encoding for localized provider output on Windows.
             process = subprocess.run(
-                [sys.executable, "-I", __file__, "--worker", *sys.argv[1:]], timeout=timeout
+                [sys.executable, "-I", "-X", f"utf8={sys.flags.utf8_mode}",
+                 __file__, "--worker", *sys.argv[1:]], timeout=timeout
             )
         except subprocess.TimeoutExpired:
             sys.exit(f"ERROR · command exceeded {timeout} seconds")

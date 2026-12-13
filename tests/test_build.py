@@ -22,7 +22,7 @@ class PackageTests(unittest.TestCase):
             script = root / "tools/build.py"
             for name in ("build.py", "directory.py", "registration.py"):
                 shutil.copyfile(ROOT / "tools" / name, script.with_name(name))
-            archives = [root / "dist/AddonGazette-1.0.0.zip", root / "examples/GazetteExamples.zip"]
+            archives = [root / "dist/AddonGazette-1.1.0.zip", root / "examples/GazetteExamples.zip"]
             subprocess.run([sys.executable, script], check=True, stdout=subprocess.DEVNULL)
             first = [path.read_bytes() for path in archives]
             with ZipFile(archives[0]) as package:

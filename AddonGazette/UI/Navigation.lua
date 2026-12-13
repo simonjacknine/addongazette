@@ -14,7 +14,7 @@ local UI = {
         {key="catalog", label=L("Addon Catalog"), icon=133741},
         {key="search", label=L("Search"), icon=134441},
     },
-    state={view="news", page=1, category="all", filters={}, expanded={}},
+    state={view="news", page=1, category="all", filters={}},
 }
 NS.UI = UI
 
@@ -40,7 +40,7 @@ function UI.navigate(view, addon, release, versions)
 end
 
 function UI.reset()
-    state.category, state.expanded = "all", {}
+    state.category, state.news = "all", nil
     state.highlight, state.catalogQuery = nil, nil
     UI.window.catalogSearch:SetText("")
     UI.resetSearch()
@@ -56,7 +56,7 @@ function UI.back()
     for key in pairs(state) do state[key] = nil end
     for key, value in pairs(previous) do state[key] = value end
     UI.refresh()
-    UI.window.scroll:SetVerticalScroll(state.scroll or 0)
+    if state.view ~= "news" then UI.window.scroll:SetVerticalScroll(state.scroll or 0) end
     state.scroll = nil
 end
 

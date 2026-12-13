@@ -1,5 +1,24 @@
 # Addon Gazette changes
 
+## 1.1.0
+
+- Daily News groups unread updates by addon in one scrollable list. Expand
+  any group to read the latest version and open earlier releases inline.
+- Automatic layout adapts to your backlog. You can choose a fixed layout
+  in Settings or expand and collapse the list for one visit.
+- Mark one release, a whole addon or all listed updates as read. The last
+  option asks for confirmation and includes collapsed entries. Undo restores
+  the last selection and your reading position.
+- Long lists render nearby notes as you scroll. The demo includes 60
+  releases for 20 addons with distinct versions and dates. Explore 30
+  unread updates across 15 subscriptions in English or German.
+- **Open at login** keeps Daily News closed after `/reload`. New patch notes
+  still import and update the unread count.
+- Localized settings tooltips explain each control, including when archive
+  cleanup runs and why an addon may keep more than 20 versions.
+- On Windows, the isolated provider tools inherit the calling Python
+  process's UTF-8 mode when validating localized notes.
+
 ## 1.0.0
 
 - The [addon directory](https://simonjacknine.github.io/addongazette/addons/)

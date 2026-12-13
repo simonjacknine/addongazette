@@ -10,6 +10,24 @@ function NS.RegisterGazette()
     -- Add new releases first. Keep published IDs and translations together.
     local releases = {
         {
+            id=1001000, version="1.1.0",
+            headline=german and "Alle Updates eines Addons an einem Ort" or "All your updates grouped by addon",
+            changes={
+                change("new",
+                    "Daily News now groups unread updates by addon in one scrolling list. Open an addon to read its latest update and expand earlier versions right there.",
+                    "Die Tagesmeldungen gruppieren alle ungelesenen Updates nach Addon. Öffne ein Addon, um das neueste Update zu lesen und frühere Versionen direkt darunter aufzuklappen."),
+                change("improved",
+                    "Automatic opens fewer groups when you have more to catch up on. You can also choose which updates start expanded in Settings.",
+                    "Automatisch öffnet bei vielen ungelesenen Updates weniger Gruppen. In den Einstellungen kannst du auch eine feste Startansicht wählen."),
+                change("improved",
+                    "Mark one update, one addon or the entire list as read. Gazette asks before marking the entire list. Undo restores the last selection.",
+                    "Markiere einzelne Updates, ein Addon oder die gesamte Liste als gelesen. Gazette fragt bei der gesamten Liste nach. Mit Rückgängig stellst du die letzte Auswahl wieder her."),
+                change("improved",
+                    "Long lists load as you scroll. Return from version history to pick up where you left off.",
+                    "Lange Listen laden beim Scrollen nach. Aus dem Versionsverlauf kehrst du an deine Lesestelle zurück."),
+            },
+        },
+        {
             id=1000000, version="1.0.0",
             headline=german and "Deine Addon-Updates im Spiel" or "Your addon updates in game",
             changes={

@@ -102,7 +102,8 @@ test("workflow downloads are pinned, read-only and use checked paths", () => {
     const workflow = require("../site/workflow.js");
     const options={addon:"MyAddon",changelog:"CHANGELOG.md",locale:"enUS",source:"changelog"};
     const yaml=workflow.build(options);
-    assert.equal(yaml,require("node:fs").readFileSync("docs/provider-generate.yml","utf8"));
+    const example = require("node:fs").readFileSync("docs/provider-generate.yml","utf8");
+    assert.equal(yaml, example.replace(/\r\n/g, "\n"));
     assert.match(yaml,/contents: read/);
     assert.equal(yaml.match(/simonjacknine\/addongazette@[a-f0-9]{40}/g).length,2);
     assert.ok(yaml.indexOf("mode: generate")<yaml.indexOf("mode: verify-zip"));

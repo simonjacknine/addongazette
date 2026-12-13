@@ -43,15 +43,16 @@ end
 
 local switches = {
     hideMinimap=true, hideCount=true, hideGlow=true, autoOpen=true, chat=true,
-    sound=true, collapse=true, latestOnly=true, forgetPosition=true,
+    sound=true, forgetPosition=true,
     autoClean=true, welcomed=true,
 }
 local choices = {
+    newsLayout = {"automatic", "latest", "collapsed", "all"},
     pageSize = {1, 3, 5, 10},
     fontSize = {14, 16, 18},
     scale = {0.8, 0.9, 1, 1.1, 1.2},
 }
-local defaults = {pageSize=5, fontSize=14, scale=1}
+local defaults = {newsLayout="automatic", pageSize=5, fontSize=14, scale=1}
 
 local function optionValue(key, value)
     if switches[key] then return value == true or nil end
@@ -62,6 +63,10 @@ local function optionValue(key, value)
 end
 
 function NS.PrepareOptions(db)
+    -- Every open group now leads with the latest release. Preserve an
+    -- explicit preference for a compact list when upgrading from 1.0.
+    if db.newsLayout == nil and db.collapse == true then db.newsLayout = "collapsed" end
+    db.collapse, db.latestOnly = nil, nil
     for key in pairs(switches) do db[key] = optionValue(key, db[key]) end
     for key in pairs(choices) do db[key] = optionValue(key, db[key]) end
     for _, key in ipairs({"windowX", "windowY"}) do

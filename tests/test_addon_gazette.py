@@ -82,12 +82,13 @@ class GazetteTests(unittest.TestCase):
             assert(type(NS.ToggleLive) == "function")
             dispatch("ADDON_LOADED","AddonGazette")
             dispatch("PLAYER_LOGIN")
+            dispatch("PLAYER_ENTERING_WORLD",true,false)
             flush()
             SlashCmdList.ADDONGAZETTE("")
             local w=AddonGazetteWindow
             assert(w.portrait=="Interface/AddOns/AddonGazette/Media/AddonGazette.tga")
             assert(w.newsHeader:IsShown() and w.headline.text=="Welcome to Addon Gazette!")
-            assert(not w.latest:IsShown())
+            assert(not w.expandAll:IsShown() and not w.approve:IsShown())
             assert(w.content.actions[1].text=="Subscribe to all")
             assert(w.content.actions[3].text=="Try the demo")
             assert(not NS.IsSubscribed("AddonGazette") and NS.NewsCount()==0)
@@ -97,7 +98,8 @@ class GazetteTests(unittest.TestCase):
             assert(not NS.Status("AddonGazette") and AddonGazette.GetStatus("AddonGazette").state=="ready")
             NS.UI.tabs[3].frame.activate(nil,"LeftButton",true)
             choose(w.dropdowns.kind,"Fixed")
-            assert(w.content.buttonCount==5)
+            local fixes=NS.Search("",{kind="fixed"})
+            assert(#fixes>0 and w.content.buttonCount==math.min(20,#fixes))
             click(w.content.buttons[1])
             assert(w.content.labels[1].text:len()>0)
             click(w.exitDemo)
@@ -112,10 +114,10 @@ class GazetteTests(unittest.TestCase):
             click(w.mute)
             assert(NS.IsMuted("AddonGazette") and not NS.AlertIds("AddonGazette"))
             NS.Open("news")
-            assert(#w.displayedNews==1 and w.displayedNews[1].name=="AddonGazette")
+            assert(w.content.foldCount==1 and w.content.folds[1].title.text=="Addon Gazette")
             assert(w.newsHeader:IsShown() and w.headline.text==NS.NewsCaption(1,1))
-            assert(w.latest:IsShown() and w.content.logos[1].asset==w.portrait)
-            click(w.approve)
+            assert(w.collapseAll:IsShown() and w.content.folds[1].logo.asset==w.portrait)
+            markAll(w)
             assert(NS.NewsCount()==0 and w.headline.text==NS.NewsCaption(0,0))
             assert(not NS.UI.state.filters.kind)
             dispatch("DISPLAY_SIZE_CHANGED")
@@ -162,6 +164,27 @@ class GazetteTests(unittest.TestCase):
             end
         """, version, release_id)
 
+    def test_gazette_upgrade_keeps_the_read_first_release_and_announces_grouped_news(self):
+        self.open_account()
+        self.lua.execute("""
+            local name="AddonGazette"
+            local saved={subscriptions={[name]=true},latestOnly=true,pageSize=10}
+            start(saved)
+            local old=source(1000000,function()
+                return {{id=1000000,version="1.0.0",locale="deDE",lines={"Published 1.0.0"}}}
+            end)
+            old.currentVersion="1.0.0"
+            assert(AddonGazette.Register(name,old))
+            NS.SetUnread(name,1000000,false)
+            start(saved)
+            assert(NS.RegisterGazette())
+            assert(NS.UnreadCount(name)==1 and not NS.IsUnread(name,1000000),
+                "an existing 1.0.0 installation did not receive new release notes")
+            assert(NS.Releases(name,true)[1].version=="1.1.0" and NS.DB.newsLayout=="automatic")
+            assert(NS.GetRelease(name,1000000).lines[1]=="Published 1.0.0")
+            assert(NS.DB.pageSize==10 and AddonGazette.apiVersion==1)
+        """)
+
     def test_gazette_keeps_all_external_queue_slots_and_one_catalog_entry(self):
         self.lua.execute("""
             AddonGazettePendingV1 = {}
@@ -188,7 +211,8 @@ class GazetteTests(unittest.TestCase):
         """)
 
     def load_window(self):
-        for module in ("Navigation", "PatchNotes", "Catalog", "DailyNews", "Search", "Window"):
+        self.load(ADDON / "Core/SettingsText.lua", "AddonGazette")
+        for module in ("Navigation", "PatchNotes", "Catalog", "NewsList", "DailyNews", "Search", "Window"):
             self.load(ADDON / f"UI/{module}.lua", "AddonGazette")
 
     def open_ui(self):
@@ -204,7 +228,7 @@ class GazetteTests(unittest.TestCase):
         self.load_window()
         self.lua.execute('NS.Open("news"); w=AddonGazetteWindow')
 
-    def open_account(self):
+    def load_account(self):
         self.lua.execute((ROOT / "tests/wow_mock.lua").read_text())
         self.lua.execute("""
             NS = {}
@@ -224,9 +248,13 @@ class GazetteTests(unittest.TestCase):
         for entry in (ADDON / "AddonGazette.toc").read_text().splitlines():
             if entry.endswith(".lua"):
                 self.load(ADDON / entry, "AddonGazette")
+
+    def open_account(self):
+        self.load_account()
         self.lua.execute("""
             dispatch("ADDON_LOADED","AddonGazette")
             dispatch("PLAYER_LOGIN")
+            dispatch("PLAYER_ENTERING_WORLD",true,false)
             assert(AddonGazette.Register("One",versions(24)))
             flush()
             NS.Open("news")
@@ -276,6 +304,107 @@ class GazetteTests(unittest.TestCase):
             assert(not NS.IsDemo() and menus.addon.options.One and not menus.addon.options["Quest Atlas"])
         """)
 
+    def test_every_setting_and_layout_choice_explains_itself_in_the_client_language(self):
+        labels = {
+            "enUS": "Archive", "enGB": "Archive", "deDE": "Archiv",
+            "esES": "Archivo", "esMX": "Archivo", "frFR": "Archives",
+            "itIT": "Archivio", "ptBR": "Arquivo", "ptPT": "Arquivo",
+            "ruRU": "Архив", "koKR": "보관함", "jaJP": "アーカイブ",
+            "zhCN": "存档", "zhTW": "封存", "trTR": "Arşiv", "xxXX": "Archive",
+        }
+        for locale, heading in labels.items():
+            with self.subTest(locale=locale):
+                self.lua.execute("local lc=...; function GetLocale() return lc end", locale)
+                self.open_account()
+                self.lua.execute("""
+                    local locale,heading=...
+                    local function hover(button)
+                        assert(button.scripts.OnEnter and button.scripts.OnLeave, "missing option help")
+                        button.scripts.OnEnter(button)
+                        assert(GameTooltip:IsOwned(button) and #GameTooltip.title>0)
+                        local text=table.concat(GameTooltip.lines," ")
+                        assert(#text>0 and not text:find("%%d"))
+                        button.scripts.OnLeave(button)
+                        assert(not GameTooltip:IsOwned(button))
+                        return text
+                    end
+                    local found=false
+                    for _,label in ipairs(panel.fontStrings) do
+                        if label.text==heading then found=true end
+                    end
+                    assert(found,locale.." archive heading")
+                    local described,checks,choices={},0,0
+                    for _,button in ipairs(panel.children) do
+                        local text=hover(button)
+                        assert(not described[text], "duplicate explanation")
+                        described[text]=true
+                        if button.label then
+                            checks=checks+1
+                            assert(button.hitInsets and button.hitInsets[2]<-5,"label cannot be hovered")
+                        end
+                    end
+                    assert(#panel.children==15 and checks==8)
+                    local archive=hover(panel.clean)
+                    assert(archive:find("20",1,true), locale.." manual retention")
+                    local automatic=assert(NS.SettingsText.autoClean)
+                    assert(automatic.tip:find("/reload",1,true) and NS.SettingsText.retention:find("20",1,true))
+                    click(panel.clean)
+                    assert(panel.preview==4 and panel.clean.text:find("4",1,true))
+                    local confirm=hover(panel.clean)
+                    assert(confirm~=archive and confirm:find("20",1,true), locale.." confirmation help")
+                    click(panel.cancel)
+                    assert(panel.preview==nil and #NS.Releases("One")==24)
+                    for label in pairs(panel.newsLayout.options) do
+                        local describe=assert(panel.newsLayout.tooltips[label],label)
+                        describe(GameTooltip)
+                        assert(GameTooltip.title==label and #GameTooltip.description>0)
+                        assert(not described[GameTooltip.description])
+                        described[GameTooltip.description]=true
+                        choices=choices+1
+                    end
+                    assert(choices==4 and hover(w.auto):find("/reload",1,true))
+                    if locale=="enUS" then englishHelp=described
+                    else
+                        for text in pairs(described) do
+                            local fallback=locale=="enGB" or locale=="xxXX"
+                            assert((englishHelp[text]==true)==fallback,locale.." unexpected language: "..text)
+                        end
+                    end
+                """, locale, heading)
+
+    def test_archive_tooltip_covers_deferred_cleanup_protected_notes_and_confirmation(self):
+        self.open_account()
+        self.lua.execute("""
+            local auto
+            for _,button in ipairs(panel.children) do
+                if button.label and button.label.text:find("20") then auto=button end
+            end
+            assert(auto and auto.scripts.OnEnter, "missing retention explanation")
+            auto.scripts.OnEnter(auto)
+            local text=table.concat(GameTooltip.lines," ")
+            for _,term in ipairs({"20","/reload","dauerhaft","installierte","ungelesene","Rückgängig"}) do
+                assert(text:find(term,1,true),term)
+            end
+            auto:SetChecked(true)
+            click(auto)
+            assert(NS.DB.autoClean and #NS.Releases("One")==24,"enabling must not delete immediately")
+            auto.scripts.OnLeave(auto)
+            panel.clean.scripts.OnEnter(panel.clean)
+            local preview=GameTooltip.title
+            click(panel.clean)
+            assert(panel.preview==4 and GameTooltip.title~=preview and GameTooltip.title:find("4"))
+            assert(#NS.Releases("One")==24)
+            panel.cancel.scripts.OnEnter(panel.cancel)
+            panel.clean.scripts.OnLeave(panel.clean)
+            assert(GameTooltip:IsOwned(panel.cancel),"hid another control's tooltip")
+            click(panel.cancel)
+            assert(not GameTooltip:IsOwned(panel.cancel) and #NS.Releases("One")==24)
+            NS.ShowDemo(true)
+            assert(auto.motionWhenDisabled and panel.clean.motionWhenDisabled)
+            auto.scripts.OnEnter(auto)
+            assert(table.concat(GameTooltip.lines," "):find("Demo"))
+        """)
+
     def test_demo_cancels_and_blocks_live_cleanup(self):
         self.open_account()
         self.lua.execute("""
@@ -314,15 +443,15 @@ class GazetteTests(unittest.TestCase):
         self.lua.execute("""
             NS.SetUnread("One",1,true)
             NS.Open("news")
-            click(w.approve)
+            markAll(w)
             clean()
             click(w.undo)
             assert(NS.IsUnread("One",1) and NS.IsUnread("One",24), "partial undo")
             assert(#NS.Releases("One")==21)
-            click(w.approve)
+            markAll(w)
             NS.SetUnread("One",24,true)
             NS.Open("news")
-            click(w.approve)
+            markAll(w)
             clean()
             assert(not NS.DB.addons.One.releases[1], "replaced undo still protected")
             click(w.undo)
@@ -355,6 +484,73 @@ class GazetteTests(unittest.TestCase):
             click(w.back)
             assert(w.search:IsShown() and w.content.buttonCount==20, "history restored a removed hit")
             assert(not w.next:IsShown())
+        """)
+
+    def test_auto_open_waits_for_real_login_and_only_opens_once(self):
+        self.load_account()
+        self.lua.execute("""
+            AddonGazetteDB.autoOpen=true
+            AddonGazettePendingV1={{"One",versions(1)}}
+            dispatch("ADDON_LOADED","AddonGazette")
+            dispatch("PLAYER_LOGIN")
+            flush()
+            assert(not NS.IsOpen(), "PLAYER_LOGIN alone cannot distinguish a reload")
+            dispatch("PLAYER_ENTERING_WORLD",true,false)
+            flush()
+            assert(NS.IsOpen() and NS.UI.state.view=="news" and NS.NewsCount()==1)
+            NS.Toggle()
+            dispatch("PLAYER_ENTERING_WORLD",false,false)
+            NS.SetSubscribed("Late",true)
+            assert(AddonGazette.Register("Late",versions(1)))
+            flush()
+            assert(not NS.IsOpen() and NS.NewsCount()==2)
+        """)
+
+    def test_reload_imports_new_releases_without_opening_and_keeps_alerts(self):
+        self.load_account()
+        self.lua.execute("""
+            local db=AddonGazetteDB
+            db.autoOpen,db.chat,db.sound=true,true,true
+            Minimap=CreateFrame("Frame")
+            db.addons={One={releases={[1]={id=1,version="1",lines={"read"}}},unread={}}}
+            AddonGazettePendingV1={{"One",source(3,{2,3})}}
+            local sounds,messages=0,0
+            SOUNDKIT={MAP_PING=1}
+            function PlaySound() sounds=sounds+1 end
+            function print(line) messages=messages+1 end
+            dispatch("ADDON_LOADED","AddonGazette")
+            dispatch("PLAYER_LOGIN")
+            dispatch("PLAYER_ENTERING_WORLD",false,true)
+            flush()
+            assert(not NS.IsOpen() and db.autoOpen, "reload reopened Gazette or changed the preference")
+            assert(calls[1]==1 and AddonGazette.GetStatus("One").importedCount==2)
+            assert(NS.NewsCount()==2 and not NS.IsUnread("One",1))
+            assert(NS.IsUnread("One",2) and NS.IsUnread("One",3))
+            assert(AddonGazetteMinimapButton.badge.text=="2" and sounds==1 and messages==1)
+            SlashCmdList.ADDONGAZETTE("")
+            assert(NS.IsOpen() and NS.Feed()[1].release.version=="3")
+        """)
+
+    def test_reload_with_cached_unread_and_late_import_stays_closed_after_combat(self):
+        self.load_account()
+        self.lua.execute("""
+            combat=true
+            AddonGazetteDB.autoOpen=true
+            AddonGazetteDB.addons={One={releases={[1]={id=1,version="1",lines={"cached"}}},unread={[1]=true}}}
+            dispatch("ADDON_LOADED","AddonGazette")
+            dispatch("PLAYER_LOGIN")
+            assert(AddonGazette.Register("One",versions(1)))
+            flush()
+            dispatch("PLAYER_ENTERING_WORLD",false,true)
+            flush()
+            combat=false
+            dispatch("PLAYER_REGEN_ENABLED")
+            assert(not NS.IsOpen() and NS.NewsCount()==1 and #calls==0, "cached news reopened after reload")
+            dispatch("PLAYER_ENTERING_WORLD",false,false)
+            NS.SetSubscribed("Late",true)
+            assert(AddonGazette.Register("Late",versions(1)))
+            flush()
+            assert(not NS.IsOpen() and NS.NewsCount()==2 and AddonGazetteDB.autoOpen)
         """)
 
     def test_combat_end_does_not_announce_a_manual_subscription(self):
@@ -494,7 +690,7 @@ class GazetteTests(unittest.TestCase):
     def test_rebound_news_buttons_cannot_acknowledge_new_arrivals(self):
         self.open_account()
         self.lua.execute("""
-            local action=w.content.actions[3]
+            local action=w.content.actions[1]
             for _,button in ipairs({action,w.approve}) do
                 if button.scripts.OnMouseDown then button.scripts.OnMouseDown(button,"LeftButton") end
             end
@@ -503,7 +699,7 @@ class GazetteTests(unittest.TestCase):
             flush()
             click(action)
             click(w.approve)
-            assert(NS.NewsCount()==2, "click acknowledged a different release")
+            assert(not popup and NS.NewsCount()==2, "click acknowledged a different release")
             click(action)
             assert(NS.NewsCount()==1 and NS.IsUnread("One",24))
         """)
@@ -885,12 +1081,230 @@ class GazetteTests(unittest.TestCase):
             assert(not AddonGazette.Validate("Demo",setmetatable({},mt),{}))
         """)
 
+    def test_daily_news_groups_all_unread_even_with_history_page_size_one(self):
+        self.open_ui()
+        self.lua.execute("""
+            NS.SetSubscribed("Next",false)
+            NS.SetOption("pageSize",1)
+            for name,n in pairs({Atlas=5, Bags=3, Craft=8, Duel=7, Events=7}) do
+                local ids={}
+                for id=1,n do ids[id]=id end
+                assert(AddonGazette.Register(name,source(n,ids)))
+                NS.SetSubscribed(name,true)
+                for id=1,n do NS.SetUnread(name,id,true) end
+            end
+            NS.Open("news")
+            local c=w.content
+            assert(w.headline.text==NS.NewsCaption(30,5))
+            assert(not w.page:IsShown() and not w.next:IsShown() and not w.previous:IsShown(),
+                "Daily News still uses archive pagination")
+            assert(c.foldCount==5 and c.actionCount==0 and c.folds[1].title.text=="Atlas")
+            assert(c.folds[1].count.text=="5 ungelesen")
+            click(c.folds[1])
+            assert(c.labels[1].text=="Change 5" and c.folds[2].title.text:find("4"))
+            click(c.folds[2])
+            assert(c.folds[3].title.text=="4" and c.folds[6].title.text=="1")
+            click(c.folds[4])
+            assert(c.labels[2].text=="Change 3" and NS.NewsCount()==30)
+            click(c.actions[4])
+            assert(not NS.IsUnread("Atlas",3) and NS.UnreadCount("Atlas")==4)
+            click(w.undo)
+            assert(NS.IsUnread("Atlas",3) and c.labels[2].text=="Change 3")
+            click(c.actions[1])
+            assert(not NS.IsUnread("Atlas",5) and c.labels[1].text=="Change 4")
+            click(c.actions[3])
+            assert(NS.UnreadCount("Atlas")==0 and NS.NewsCount()==25)
+            click(w.undo)
+            assert(NS.UnreadCount("Atlas")==4 and NS.NewsCount()==29)
+            click(w.collapseAll)
+            assert(c.actionCount==0 and c.foldCount==5)
+        """)
+
+    def test_news_layout_migrates_and_keeps_notifications_independent(self):
+        self.lua.execute("""
+            local old={latestOnly=true,pageSize=10,chat=true,autoOpen=true}
+            start(old)
+            assert(old.newsLayout=="automatic" and old.pageSize==10, "missing automatic layout")
+            assert(not old.latestOnly and old.chat and old.autoOpen and not old.sound)
+            start({collapse=true, latestOnly=true})
+            assert(NS.DB.newsLayout=="collapsed" and not NS.DB.collapse)
+            start({newsLayout="all",collapse=true})
+            assert(NS.DB.newsLayout=="all")
+            start({newsLayout="bogus",collapse="bad"})
+            assert(NS.DB.newsLayout=="automatic")
+        """)
+
+    def test_group_order_uses_latest_eligible_id_then_date_and_import_fallback(self):
+        self.lua.execute("""
+            start({})
+            for name,stamp in pairs({A="12.12.2026",B="unknown",C="Dec 11, 2026"}) do
+                assert(AddonGazette.Register(name,source(2,function()
+                    return {{id=1,version="1",date="2027-01-01",lines={"old"}},
+                        {id=2,version="2",date=stamp,lines={"new"}}}
+                end)))
+                NS.SetSubscribed(name,true)
+                NS.GetRelease(name,2).importedOn="2026-12-13"
+                NS.SetUnread(name,1,true)
+            end
+            local groups,n=NS.Feed()
+            assert(#groups==3 and n==6, "each addon needs just one group")
+            assert(groups[1].name=="B" and groups[2].name=="A" and groups[3].name=="C")
+            assert(groups[1].releases[1].id==2 and groups[1].releases[2].id==1)
+            NS.SetUnread("C",2,false)
+            assert(NS.Feed()[1].name=="C")
+        """)
+
+    def test_automatic_news_opens_only_the_expected_groups_at_each_boundary(self):
+        self.open_ui()
+        self.lua.execute("""
+            assert(AddonGazette.Register("Atlas",source(1,{1})))
+            for _,case in ipairs({{1,1},{2,2},{5,2},{6,1},{15,1},{16,0},{30,0}}) do
+                local total,open=unpack(case)
+                NS.SetSubscribed("Atlas",total>1)
+                for id=1,40 do NS.SetUnread("Next",id,id<=math.max(1,total-1)) end
+                NS.Open("news")
+                local c=w.content
+                assert(c.labelCount==open, "wrong open groups at "..total)
+                if open>0 then assert(c.labels[1].text=="Change 1") end
+                assert(NS.NewsCount()==total and not w.page:IsShown())
+            end
+        """)
+
+    def test_news_layout_dropdown_controls_opening_and_manual_expansion_is_temporary(self):
+        self.open_account()
+        self.lua.execute("""
+            NS.SetUnread("One",23,true)
+            assert(panel.newsLayout and panel.newsLayout.text=="Automatisch")
+            for _,label in ipairs(panel.fontStrings) do
+                if label.text=="Tagesmeldungen" then
+                    assert(math.abs(label.point[2]-panel.newsLayout.point[2])<10, "layout heading overlaps unread toggle")
+                end
+            end
+            local tooltip=assert(panel.newsLayout.tooltips["Automatisch"])
+            tooltip(GameTooltip)
+            assert(GameTooltip.description:find("5") and GameTooltip.description:find("15"))
+            local c=w.content
+            choose(panel.newsLayout,"Alles ausklappen")
+            assert(c.labelCount==2 and c.labels[2].text=="Change 23")
+            choose(panel.newsLayout,"Alles einklappen")
+            assert(c.actionCount==0)
+            click(w.expandAll)
+            assert(c.labelCount==2 and NS.DB.newsLayout=="collapsed")
+            NS.Toggle()
+            NS.Toggle()
+            assert(c.actionCount==0)
+            choose(panel.newsLayout,"Neueste Updates ausklappen")
+            assert(c.labelCount==1 and c.labels[1].text=="Change 24")
+            click(c.folds[1])
+            NS.Refresh()
+            assert(c.labelCount==0 and NS.NewsCount()==2)
+            assert(not NS.DB.chat and not NS.DB.autoOpen and not NS.DB.sound)
+        """)
+
+    def test_global_confirmation_covers_hidden_items_and_undo_but_never_other_archives(self):
+        self.open_account()
+        self.lua.execute("""
+            NS.SetUnread("One",17,true)
+            assert(AddonGazette.Register("Other",versions(1)))
+            NS.SetSubscribed("Other",true)
+            flush()
+            assert(w.collapseAll, "no grouped controls")
+            click(w.collapseAll)
+            click(w.approve)
+            assert(popup and popup.text:find("3") and popup.text:find("2") and NS.NewsCount()==3)
+            answerPopup(false)
+            assert(NS.NewsCount()==3 and not NS.CanUndo())
+            markAll(w)
+            assert(NS.NewsCount()==0 and w.undo:IsShown() and not w.approve:IsShown())
+            assert(NS.UnreadCount("AddonGazette")==1)
+            click(w.undo)
+            assert(NS.NewsCount()==3 and w.content.actionCount==0)
+            click(w.approve)
+            SlashCmdList.ADDONGAZETTE("demo")
+            NS.Open("news")
+            assert(not popup and NS.NewsCount(true)==3 and NS.NewsCount()==30)
+            markAll(w)
+            assert(NS.NewsCount(true)==3 and NS.NewsCount()==0)
+        """)
+
     def test_only_confirm_rendered_news(self):
         self.open_ui()
         self.lua.execute("""
             assert(AddonGazette.Register("Late",source(1,{1})))
-            click(w.approve)
+            markAll(w)
             assert(#NS.News()==1 and NS.News()[1].name=="Late")
+        """)
+
+    def test_pending_confirmation_is_cancelled_on_import_and_hiding(self):
+        self.open_account()
+        self.lua.execute("""
+            click(w.approve)
+            local old=assert(popup)
+            NS.SetSubscribed("Late",true)
+            assert(AddonGazette.Register("Late",versions(1)))
+            flush()
+            assert(not popup and NS.NewsCount()==2)
+            click(w.approve)
+            StaticPopupDialogs[old.key].OnAccept(old,old.data)
+            assert(NS.NewsCount()==2)
+            NS.Toggle()
+            assert(not popup and NS.NewsCount()==2)
+        """)
+
+    def test_scrolled_older_version_advances_in_place_and_undo_restores_it(self):
+        self.open_ui()
+        self.lua.execute("""
+            for id=1,40 do NS.SetUnread("Next",id,true) end
+            NS.Open("news")
+            click(w.expandAll)
+            local c=w.content
+            local function find(items, text)
+                for _,item in ipairs(items) do
+                    if item:IsShown() and (item.title or item).text==text then return item end
+                end
+            end
+            w.scroll:SetVerticalScroll(1840)
+            local body=assert(find(c.labels,"Change 24"))
+            local offset=-body.point[5]
+            w.scroll:SetVerticalScroll(offset)
+            for _,button in ipairs(c.actions) do
+                if button:IsShown() and -button.point[5]>offset then click(button); break end
+            end
+            assert(not NS.IsUnread("Next",24) and NS.NewsCount()==39)
+            assert(w.scroll:GetVerticalScroll()>1600 and find(c.labels,"Change 23"),
+                "reading a past update jumped back to the addon header")
+            click(w.undo)
+            assert(w.scroll:GetVerticalScroll()==offset and find(c.labels,"Change 24"))
+            NS.SetOption("fontSize",18)
+            assert(find(c.labels,"Change 24").size==18)
+        """)
+
+    def test_drag_to_bottom_renders_final_wrapped_release_and_clears_styles(self):
+        self.open_ui()
+        self.lua.execute("""
+            mockWrap=true
+            NS.SetSubscribed("Next",false)
+            local batch={}
+            for id=1,60 do
+                batch[id]={id=id,version=tostring(id),blocks={
+                    {text="Note "..id.." "..string.rep("words ",300),align="right",size=22,underline=true}
+                }}
+            end
+            assert(AddonGazette.Register("Wide",source(60,function() return batch end)))
+            NS.SetSubscribed("Wide",true)
+            for id=1,60 do NS.SetUnread("Wide",id,true) end
+            NS.Open("news")
+            click(w.expandAll)
+            local c=w.content
+            w.scroll:SetVerticalScroll(c:GetHeight()-472)
+            local last=c.labels[c.labelCount]
+            assert(last.text:find("^Note 1 "), "scroll thumb reached the end without the oldest update")
+            assert(last.align=="RIGHT" and last.size==22 and last.underline:IsShown())
+            assert(w.scroll:GetVerticalScroll()==c:GetHeight()-472)
+            assert(-last.point[5]+last:GetStringHeight() < -c.actions[c.actionCount].point[5])
+            assert(NS.NewsCount()==60)
+            click(w.collapseAll)
+            assert(not last.underline:IsShown() and c.labelCount==0 and w.scroll:GetVerticalScroll()==0)
         """)
 
     def test_return_to_search_and_versions(self):
@@ -1031,13 +1445,13 @@ class GazetteTests(unittest.TestCase):
             assert(c:GetHeight()==15+42 and not c.actions[6]:IsShown() and not c.actions[6].activate)
         """)
 
-    def test_paginated_history_and_news_bound_widgets(self):
+    def test_paginated_history_and_continuous_news_bound_widgets(self):
         self.open_ui()
         self.lua.execute("""
             local batch = {}
             for i=1,256 do
                 local blocks={}
-                for j=1,100 do blocks[j]={text="Note "..j} end
+                for j=1,100 do blocks[j]={text="Note "..i.."."..j} end
                 batch[i]={id=i,version=tostring(i),blocks=blocks}
             end
             assert(AddonGazette.Register("Big",source(256,function() return batch end)))
@@ -1050,21 +1464,37 @@ class GazetteTests(unittest.TestCase):
             NS.SetSubscribed("Big",true)
             for i=1,256 do NS.SetUnread("Big",i,true) end
             NS.Open("news")
-            assert(#w.displayedNews==5 and #w.content.labels<530)
-            click(w.approve)
-            assert(NS.UnreadCount("Big")==251 and NS.UnreadCount("Next")==1)
+            local c=w.content
+            assert(not w.page:IsShown() and c.labelCount==0 and c.foldCount==2)
+            local rendered,original=0,NS.Highlight
+            NS.Highlight=function(...) rendered=rendered+1; return original(...) end
+            click(w.expandAll)
+            assert(rendered<400 and c.labels[1].text=="Note 256.1", "formatted offscreen notes")
+            local height=c:GetHeight()
+            assert(height>500000)
+            for n=1,150 do
+                w.scroll:SetVerticalScroll(math.floor((height-472)*n/150))
+                assert(c.labelCount<=301 and #c.labels<520 and #c.folds<12, "unbounded widget pool")
+            end
+            assert(c.labels[c.labelCount].text=="Change 40" and NS.NewsCount()==257)
+            assert(c.labels[c.labelCount-1].text=="Note 1.100")
+            local offset=w.scroll:GetVerticalScroll()
+            click(c.actions[c.actionCount])
+            assert(w.back:IsShown())
+            click(w.back)
+            assert(w.scroll:GetVerticalScroll()==offset and c.labels[c.labelCount].text=="Change 40")
+            click(c.actions[c.actionCount-1])
+            assert(NS.UnreadCount("Big")==256 and NS.UnreadCount("Next")==0)
+            assert(w.scroll:GetVerticalScroll()>500000)
             click(w.undo)
-            assert(NS.UnreadCount("Big")==256)
-            click(w.content.actions[1])
-            assert(#w.displayedNews==4)
-            click(w.approve)
-            assert(NS.IsUnread("Big",256))
-            NS.SetOption("latestOnly",true)
-            assert(#NS.Feed()==2)
-            click(w.content.actions[4])
-            assert(NS.UnreadCount("Big")==0 and NS.UnreadCount("Next")==1)
+            assert(NS.NewsCount()==257 and w.scroll:GetVerticalScroll()==offset)
+            markAll(w)
+            assert(NS.NewsCount()==0 and c.labelCount==1)
+            assert(w.scroll:GetVerticalScroll()==0, "empty state is above the viewport")
             click(w.undo)
-            assert(NS.UnreadCount("Big")==252)
+            assert(NS.NewsCount()==257 and w.scroll:GetVerticalScroll()==offset)
+            click(w.collapseAll)
+            assert(c.foldCount==2 and c.labelCount==0 and w.scroll:GetVerticalScroll()==0)
         """)
 
     def test_welcome_catalog_filter_and_star(self):
@@ -1373,7 +1803,7 @@ class GazetteTests(unittest.TestCase):
             button.scripts.OnClick(button,"MiddleButton")
             assert(NS.UI.state.view=="catalog" and NS.IsOpen())
             NS.Open("news")
-            click(AddonGazetteWindow.approve)
+            markAll(AddonGazetteWindow)
             assert(not button.badge:IsShown() and not button.glow:IsShown())
         """)
 
@@ -1602,6 +2032,7 @@ class GazetteTests(unittest.TestCase):
             local frame = frames[1]
             frame:handler("ADDON_LOADED", "AddonGazette")
             frame:handler("PLAYER_LOGIN")
+            frame:handler("PLAYER_ENTERING_WORLD", true, false)
             flush()
             assert(AddonGazette.Register("Next", source(1, {1})))
             flush()
@@ -1683,7 +2114,7 @@ class GazetteTests(unittest.TestCase):
             assert(textPosition("Change 3") and textPosition("Change 1"))
             NS.SetSubscribed("Next", true)
             NS.Open("news")
-            assert(window.content.logos[1]:IsShown() and window.content.logos[1].asset == 1234)
+            assert(window.content.folds[1].logo:IsShown() and window.content.folds[1].logo.asset == 1234)
 
             NS.ShowDemo(true)
             NS.Open("catalog")
@@ -1812,6 +2243,91 @@ class GazetteTests(unittest.TestCase):
             assert(NS.Profile("Next").logo == "Interface/AddOns/Next/Textures/QuestCompassUp.tga")
         """)
 
+    def test_demo_histories_are_distinct_and_localized_in_both_languages(self):
+        self.load(ADDON / "Dev/Demo.lua", "AddonGazette")
+        self.lua.execute("""
+            start({})
+            local english={}
+            for _,locale in ipairs({"enUS","deDE"}) do
+                function GetLocale() return locale end
+                NS.ShowDemo(true)
+                local versions, headlines, bodies, dates = {}, {}, {}, {}
+                local total, dateCount = 0, 0
+                for _,name in ipairs(NS.Catalog()) do
+                    local profile, status, releases = NS.Profile(name), NS.Status(name), NS.Releases(name)
+                    assert(profile.locale==locale and status.ready)
+                    assert(status.version==releases[1].version and status.current==releases[1].id)
+                    assert(not versions[status.version],"shared installed version "..status.version)
+                    versions[status.version]=true
+                    if not dates[releases[1].date] then dateCount=dateCount+1 end
+                    dates[releases[1].date]=true
+                    local seen={}
+                    for i,r in ipairs(releases) do
+                        assert(r.locale==locale and not seen[r.version])
+                        seen[r.version]=true
+                        assert(i==1 or (r.id < releases[i-1].id and r.date < releases[i-1].date))
+                        local body=table.concat(r.lines," ")
+                        assert(r.headline and not headlines[r.headline],"missing or repeated demo headline")
+                        assert(not bodies[body] and body~=r.headline,"repeated demo text")
+                        headlines[r.headline],bodies[body]=true,true
+                        local key=name.."/"..r.version
+                        if locale=="enUS" then
+                            english[key]={date=r.date,headline=r.headline,body=body}
+                        else
+                            local en=assert(english[key])
+                            assert(en.date==r.date and en.headline~=r.headline and en.body~=body,key)
+                        end
+                        total=total+1
+                    end
+                end
+                assert(total==60 and dateCount>=10)
+                local groups, unread = NS.Feed()
+                assert(#groups==15 and unread==30)
+                local sizes,formats,kinds={},{},{}
+                for _,group in ipairs(groups) do
+                    sizes[#group.releases]=true
+                    local r=group.release
+                    if r.kinds then
+                        for _,kind in ipairs(r.kinds) do kinds[kind]=true end
+                    elseif not r.blocks then formats.lines=true
+                    elseif r.blocks[1].markdown then formats.markdown=true
+                    else formats.blocks=true end
+                end
+                for i=1,5 do assert(sizes[i],"missing group size "..i) end
+                assert(kinds.new and kinds.improved and kinds.fixed and kinds.important)
+                assert(formats.lines and formats.markdown and formats.blocks)
+                NS.ShowDemo(false)
+            end
+        """)
+
+    def test_demo_daily_news_separates_earlier_updates_from_read_history(self):
+        self.open_account()
+        self.lua.execute("""
+            local live=NS.NewsCount(true)
+            SlashCmdList.ADDONGAZETTE("demo")
+            NS.Open("news")
+            local c=w.content
+            assert(w.headline.text==NS.NewsCaption(30,15) and c.actionCount==0)
+            local group=NS.Feed()[1]
+            assert(NS.Title(group.name)=="Quest Atlas" and #group.releases==5)
+            local history=NS.Releases(group.name)
+            assert(#history==6 and not NS.IsUnread(group.name,history[6].id))
+            assert(c.folds[1].detail.text:find(history[1].version,1,true))
+            click(c.folds[1])
+            assert(c.labels[1].text==history[1].headline and c.folds[2].title.text:find("4"))
+            click(c.folds[2])
+            assert(c.folds[3].title.text:find(history[2].version,1,true))
+            click(c.folds[3])
+            assert(NS.NewsCount()==30 and c.actions[4]:IsShown())
+            click(c.actions[4])
+            assert(NS.NewsCount()==29 and not NS.IsUnread(group.name,history[2].id))
+            click(w.undo)
+            assert(NS.NewsCount()==30 and NS.IsUnread(group.name,history[2].id))
+            assert(#NS.Search("Quest",{addon=group.name,kind="fixed",unread=true})>0)
+            click(w.exitDemo)
+            assert(NS.NewsCount()==live)
+        """)
+
     def test_demo_has_twenty_addons_and_keeps_live_data_separate(self):
         demo = ADDON / "Dev/Demo.lua"
         self.assertTrue(demo.is_file(), "Gazette demo fixture is missing")
@@ -1828,7 +2344,7 @@ class GazetteTests(unittest.TestCase):
                 local category = NS.Profile(addon).category
                 categories[category] = (categories[category] or 0) + 1
                 local releases = NS.Releases(addon)
-                assert(#releases == 3)
+                assert(#releases >= 2)
                 for _, release in ipairs(releases) do
                     if not release.blocks then plain = true
                     elseif release.blocks[1].markdown then markdown = true

@@ -306,7 +306,7 @@ function NS.ShowDemo(enabled)
         local demoDB, demoParticipants = { addons = {}, subscriptions = {}, profiles = {}, muted = {} }, {}
         NS.PopulateDemo(function(name, provider)
             return register(demoDB, demoParticipants, name, provider)
-        end, demoDB.subscriptions)
+        end, demoDB.subscriptions, demoDB.addons)
         db, participants = demoDB, demoParticipants
     else
         db, participants = liveDB, liveParticipants
@@ -442,7 +442,7 @@ function NS.NewsCount(live)
     return count
 end
 
-function NS.News(live)
+local function collectNews(live)
     local storage = live and liveDB or db
     local active = live and liveParticipants or participants
     local result, total = {}, 0
@@ -450,11 +450,16 @@ function NS.News(live)
         for name in pairs(storage.subscriptions) do
             local releases = eligible(storage.addons[name], active[name])
             if #releases > 0 then
-                result[#result + 1] = { name = name, releases = releases, muted = storage.muted[name] }
+                result[#result + 1] = {name=name, release=releases[1], releases=releases, muted=storage.muted[name]}
                 total = total + #releases
             end
         end
     end
+    return result, total
+end
+
+function NS.News(live)
+    local result, total = collectNews(live)
     table.sort(result, function(a, b) return a.name < b.name end)
     return result, total
 end
@@ -517,14 +522,9 @@ function NS.SortByDate(items)
 end
 
 function NS.Feed()
-    local items = {}
-    local news, total = NS.News()
-    for _, post in ipairs(news) do
-        for _, release in ipairs(post.releases) do
-            items[#items + 1] = {name=post.name, release=release, group=post}
-            if NS.DB.latestOnly then break end
-        end
-    end
-    NS.SortByDate(items)
-    return items, total, #news
+    -- Release IDs order the versions within one addon. Only the newest
+    -- unread version contributes a date when comparing different addons.
+    local groups, total = collectNews()
+    NS.SortByDate(groups)
+    return groups, total
 end

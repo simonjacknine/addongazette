@@ -1,6 +1,7 @@
 """Build reproducible addon and example archives using only the standard library."""
 import argparse
 import json
+import re
 import zipfile
 from pathlib import Path
 
@@ -86,7 +87,11 @@ def main():
     runtime = [(p.relative_to(ROOT).as_posix(), p.read_bytes())
                for p in sorted((ROOT / "AddonGazette").rglob("*")) if p.suffix in (".lua", ".toc", ".tga")]
     runtime.append(("AddonGazette/LICENSE", (ROOT / "LICENSE").read_bytes()))
-    pack(ROOT / "dist/AddonGazette-1.0.0.zip", runtime)
+    manifest = (ROOT / "AddonGazette/AddonGazette.toc").read_text(encoding="utf-8")
+    version = re.search(r"^## Version: (\d+\.\d+\.\d+)$", manifest, re.MULTILINE)
+    if not version:
+        raise ValueError("Missing or invalid Gazette version in AddonGazette.toc")
+    pack(ROOT / f"dist/AddonGazette-{version[1]}.zip", runtime)
     build_site()
 
 

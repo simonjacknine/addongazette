@@ -1,6 +1,6 @@
 # Generate patch notes at release time
 
-**Addon Gazette 1.0.0 · API v1** · [Provider studio](https://simonjacknine.github.io/addongazette/) · [Ready-to-use workflow](provider-generate.yml) · [Action inputs](../action.yml)
+**Addon Gazette 1.1.0 · API v1** · [Provider studio](https://simonjacknine.github.io/addongazette/) · [Ready-to-use workflow](provider-generate.yml) · [Action inputs](../action.yml)
 
 Keep writing your existing release notes. The build turns them into a standalone
 `GazetteProvider.lua` with the API v1 adapter, text fallbacks and MIT notice.

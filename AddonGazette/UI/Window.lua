@@ -13,11 +13,48 @@ function UI.button(parent, width, handler, label)
     return button
 end
 
-function UI.check(parent, text, onClick)
+function UI.fillHelp(tooltip, title, description, detail)
+    tooltip:SetText(title, 1, 0.82, 0, true)
+    tooltip:AddLine(description, 1, 1, 1, true)
+    if detail then tooltip:AddLine(detail, 1, 0.82, 0, true) end
+end
+
+local function showHelp(control)
+    GameTooltip:SetOwner(control, "ANCHOR_RIGHT")
+    local help = control.gazetteHelp
+    UI.fillHelp(GameTooltip, help.title, help.text, help.detail)
+    GameTooltip:Show()
+end
+
+local function hideHelp(control)
+    if GameTooltip:IsOwned(control) then GameTooltip:Hide() end
+end
+
+-- A button can change its action while the cursor is still over it.
+-- Install hooks once and refresh only the tooltip that belongs to it.
+function UI.setHelp(control, title, description, detail)
+    if not control.gazetteHelp then
+        control.gazetteHelp = {}
+        control:HookScript("OnEnter", showHelp)
+        control:HookScript("OnLeave", hideHelp)
+        control:HookScript("OnHide", hideHelp)
+    end
+    local help = control.gazetteHelp
+    help.title, help.text, help.detail = title, description, detail
+    if GameTooltip:IsOwned(control) then showHelp(control) end
+end
+
+function UI.check(parent, text, onClick, labelLimit)
     local check = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
     check.label = check:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
     check.label:SetPoint("LEFT", check, "RIGHT", 3, 0)
     check.label:SetText(text)
+    if labelLimit then
+        local width = math.min(check.label:GetStringWidth(), labelLimit)
+        check.label:SetJustifyH("LEFT")
+        check.label:SetWidth(width + 1)
+        check:SetHitRectInsets(0, -width - 4, 0, 0)
+    end
     check:SetScript("OnClick", function(self) onClick(self:GetChecked() == true) end)
     return check
 end
@@ -102,7 +139,7 @@ local function createWindow()
     scroll:EnableMouseWheel(true)
     local c = CreateFrame("Frame", nil, scroll)
     c:SetSize(UI.contentWidth, 1)
-    c.labels, c.buttons, c.cards, c.logos, c.actions, c.rules = {}, {}, {}, {}, {}, {}
+    c.labels, c.buttons, c.cards, c.logos, c.actions, c.rules, c.folds = {}, {}, {}, {}, {}, {}, {}
     scroll:SetScrollChild(c)
     w.scroll, w.content = scroll, c
     UI.createCatalog(w)
@@ -124,6 +161,7 @@ function UI.refresh(resetScroll)
     if state.releaseId and not NS.GetRelease(state.addon, state.releaseId) then return UI.back() end
     local index = state.view == "catalog" and not state.addon
     local news = state.view == "news"
+    UI.detachNews()
     UI.beginPage()
     w.catalogPaper:SetShown(index)
     w.subscriptionDivider:SetShown(index)
@@ -135,7 +173,7 @@ function UI.refresh(resetScroll)
     w.unsupportedTab:SetShown(index and not NS.IsDemo())
     for _, control in ipairs(w.searchControls) do control:SetShown(state.view == "search") end
     for _, key in ipairs({"back","overview","subscribe","mute","retry","previous","next","page",
-        "auto","latest","approve","undo"}) do w[key]:Hide() end
+        "auto","expandAll","collapseAll","approve","undo"}) do w[key]:Hide() end
     w.exitDemo:SetShown(NS.IsDemo())
     w.newsHeader:SetShown(news)
     local top = state.view == "search" and 126 or index and UI.catalogContentTop or 90
@@ -154,8 +192,10 @@ function UI.refresh(resetScroll)
     if news then UI.drawNews()
     elseif state.view == "catalog" then UI.drawCatalog()
     else UI.drawSearch() end
-    UI.endPage()
-    if resetScroll then w.scroll:SetVerticalScroll(0) end
+    if not w.newsList then
+        UI.endPage()
+        if resetScroll or news then w.scroll:SetVerticalScroll(0) end
+    end
     if NS.UpdateLauncher then NS.UpdateLauncher() end
 end
 
@@ -172,6 +212,7 @@ end
 
 function NS.Open(view)
     if not w then createWindow() end
+    if view == "news" or (not w:IsShown() and state.view == "news") then state.news = nil end
     if not w:IsShown() then
         offsetX, offsetY = NS.DB.windowX, NS.DB.windowY
         position()

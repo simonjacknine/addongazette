@@ -174,6 +174,7 @@ def validate_file(path, name, locale, previous=None, trim=False, snapshot=False)
     cmd = [
         sys.executable,
         "-I",
+        "-X", f"utf8={sys.flags.utf8_mode}",
         TOOLS / "gazette",
         "--worker",
         "validate",

@@ -10,6 +10,8 @@ function methods:SetText(text) self.text=text end
 function methods:SetScale(value) self.scale=value end
 function methods:SetAlpha(value) self.alpha=value end
 function methods:SetPoint(...) self.point={...} end
+function methods:SetHitRectInsets(...) self.hitInsets={...} end
+function methods:SetMotionScriptsWhileDisabled(value) self.motionWhenDisabled=value end
 function methods:CreateFontString() return object() end
 function methods:CreateTexture(name)
     local texture=object()
@@ -23,7 +25,11 @@ function methods:GetPushedTexture() return object() end
 function methods:GetDisabledTexture() return object() end
 function methods:SetEnabled(value) assert(type(value)=='boolean'); self.enabled=value end
 function methods:Show() self.shown=true end
-function methods:Hide() self.shown=false end
+function methods:Hide()
+    if not self.shown then return end
+    self.shown=false
+    if self.scripts.OnHide then self.scripts.OnHide(self) end
+end
 function methods:SetShown(value) self.shown=value end
 function methods:IsShown() return self.shown end
 function methods:IsEnabled() return self.enabled end
@@ -45,9 +51,16 @@ function methods:SetSize(w,h) self.width,self.height=w,h end
 function methods:GetText() return self.text or "" end
 function methods:SetChecked(v) self.checked=v end
 function methods:GetChecked() return self.checked end
-function methods:SetVerticalScroll(n) self.scrollOffset=n end
+function methods:SetVerticalScroll(n)
+    if self.scrollOffset==n then return end
+    self.scrollOffset=n
+    if self.scripts.OnVerticalScroll then self.scripts.OnVerticalScroll(self,n) end
+end
 function methods:GetVerticalScroll() return self.scrollOffset or 0 end
-function methods:GetStringHeight() return self.size or 14 end
+function methods:GetStringHeight()
+    local lines = mockWrap and self.width and math.max(1,math.ceil(self:GetStringWidth()/self.width)) or 1
+    return (self.size or 14)*lines
+end
 function methods:GetStringWidth() return #self:GetText() * 7 end
 function methods:GetWrappedWidth() return 100 end
 function methods:SetJustifyH(v) self.align=v end
@@ -58,6 +71,8 @@ function methods:SetAllPoints(target) self.allPoints=target end
 function methods:CreateFontString(_,_,font)
     local f=object()
     f.font=font
+    self.fontStrings=self.fontStrings or {}
+    self.fontStrings[#self.fontStrings+1]=f
     return f
 end
 function methods:CreateMaskTexture() return object() end
@@ -74,9 +89,15 @@ local create=CreateFrame
 function CreateFrame(kind,name,parent,template)
     local f=create(kind,name,parent,template)
     f.name=name
+    if parent then
+        parent.children=parent.children or {}
+        parent.children[#parent.children+1]=f
+    end
     if template=="TabSystemTopButtonTemplate" then f.IconMask=object() end
+    if template=="ExpandBarTemplate" then f.ExpandButton=object() end
     if template=="TabSystemTopButtonTemplate" or template=="LargeSideTabButtonTemplate" then f.Icon=object() end
     if template=="ScrollFrameTemplate" then
+        f.height=472
         f.ScrollBar={SetHideIfUnscrollable=function(self,v) self.hideIfUnscrollable=v end}
     end
     return f
@@ -90,8 +111,11 @@ GameFontBlack, QuestFont, ChatFontNormal=gameFont,gameFont,gameFont
 GameTooltip={
     SetOwner=function(self,owner) self.owner=owner end,
     IsOwned=function(self,owner) return self.owner==owner end,
-    SetText=function(self,text) self.title=text end,
-    AddLine=function(self,text) self.description=text end,
+    SetText=function(self,text) self.title=text; self.lines={} end,
+    AddLine=function(self,text)
+        self.description=text
+        self.lines[#self.lines+1]=text
+    end,
     Show=function() end,
     Hide=function(self) self.owner=nil end,
 }
@@ -117,16 +141,21 @@ function methods:RegisterEvent(event)
     events = events or {}
     events[event] = self
 end
+function methods:UnregisterEvent(event)
+    if events[event] == self then events[event] = nil end
+end
 function dispatch(event, ...)
     local frame = events[event]
-    frame.scripts.OnEvent(frame,event,...)
+    if frame then frame.scripts.OnEvent(frame,event,...) end
 end
 function methods:GenerateMenu()
     local options = {}
+    self.tooltips={}
     local root = {
         CreateRadio=function(_,label,selected,action)
             options[label]=action
             if selected() then self:SetText(label) end
+            return {SetTooltip=function(_,fn) self.tooltips[label]=fn end}
         end,
         SetScrollMode=function() end,
     }
@@ -139,3 +168,25 @@ function choose(menu,text)
     menu:GenerateMenu()
 end
 function GameTooltip:AddDoubleLine(left,right) self.lastRow={left,right} end
+
+StaticPopupDialogs={}
+ACCEPT,CANCEL="Accept","Cancel"
+function StaticPopup_Show(key,first,second,data)
+    local info=assert(StaticPopupDialogs[key])
+    popup={key=key,text=info.text:format(first,second),data=data}
+    return popup
+end
+function StaticPopup_Hide(key)
+    if popup and popup.key==key then popup=nil end
+end
+function answerPopup(accept)
+    local dialog=assert(popup,"missing confirmation")
+    popup=nil
+    local info=StaticPopupDialogs[dialog.key]
+    if accept then info.OnAccept(dialog,dialog.data)
+    elseif info.OnCancel then info.OnCancel(dialog,dialog.data) end
+end
+function markAll(window)
+    click(window.approve)
+    answerPopup(true)
+end

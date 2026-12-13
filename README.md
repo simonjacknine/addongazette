@@ -1,4 +1,4 @@
-# Addon Gazette 1.0.0&ensp;[![Verified addons in the directory](https://simonjacknine.github.io/addongazette/addons/count.svg)](https://simonjacknine.github.io/addongazette/addons/)
+# Addon Gazette 1.1.0&ensp;[![Verified addons in the directory](https://simonjacknine.github.io/addongazette/addons/count.svg)](https://simonjacknine.github.io/addongazette/addons/)
 
 **In-game patch notes for WoW Forever.** Players can follow your addon and search past updates locally.
 Publish with **one Lua file and one TOC entry**. Gazette stays optional for your players.
@@ -107,12 +107,21 @@ Copy the [`AddonGazette/` folder](AddonGazette/) into
    account-wide archive. Search by name, version, headline or text.
 
 <details>
-<summary>Filters, reading controls and Undo</summary>
+<summary>Daily News, reading controls and Undo</summary>
 
-In **Daily News**, expand individual entries or show only the latest unread
-version per addon. Mark a release, all eligible updates for an addon or the
-expanded entries on the current page as read. **Undo** restores the last
-confirmation, including after archive cleanup. Entering or leaving the demo clears Undo.
+**Daily News** groups unread releases by addon in one scrolling list. Click
+an addon to read its newest unread release. Select **Show earlier updates**
+and open any older version in place. **Version history** also includes read
+notes. **Back** returns to your reading position.
+
+Opening and scrolling leave notes unread. Mark one update, all updates for
+an addon or the entire list as read. The last option asks for confirmation
+and includes collapsed updates. **Undo** restores the last selection even
+after archive cleanup. Entering or leaving the demo clears Undo.
+
+Run `/gazette demo` and select **Daily News** to explore 30 unread updates
+across 15 subscriptions. Open **Quest Atlas** to try five unread updates,
+then select **Version history** to find a sixth, already read release.
 
 Combine search filters for addon, category, change type, subscriptions and
 unread status. Open a result and press **Back** to return to the same page.
@@ -122,30 +131,47 @@ unread status. Open a result and press **Back** to return to the same page.
 ## Settings
 
 Open **Settings → AddOns → Addon Gazette** for display, notifications and
-archive cleanup. The interface and demo support English and German.
-Each provider chooses the language of its notes.
-**Removing older read notes can be permanent.** Automatic cleanup starts disabled.
+archive cleanup. Hover over a control, its checkbox label or a Daily News
+layout to see how it works. Settings and tooltips follow your client language
+and fall back to English. The rest of the interface and the demo support
+English and German. Each provider chooses the language of its notes.
 
 <details>
 <summary>Window position, text size and alerts</summary>
 
-Drag the window to move it. Adjust scale, text size and page size in settings.
-The default page shows five releases. With **Remember window position** off,
+**Automatic** adapts Daily News when you open it. With up to five unread
+updates, each addon shows its latest. With six to fifteen, the first addon
+opens. Larger backlogs start collapsed. Choose **Expand latest updates**,
+**Collapse all** or **Expand all** for a fixed starting layout. The two
+buttons above the list only affect the current visit.
+
+Drag the window to move it. Adjust scale and text size in settings. Version
+history shows five releases per page by default. With **Remember window position** off,
 the window stays where you drag it until you close it or choose **Center window**.
 
-Chat, sound and opening at login start disabled. You can mute any addon while
-keeping it in the feed. After combat, Gazette only delivers alerts that were
-waiting and still apply.
+Chat, sound and opening at login start disabled. **Open at login** opens
+Daily News at most once after a character login. A UI reload keeps the window
+closed. Once your addon manager has finished installing an update, `/reload`
+lets Gazette import the notes when the addon registers its new release ID.
+Your minimap count, chat alerts and sound still follow your settings.
+You can mute any addon while keeping it in the feed. After combat, Gazette
+only delivers alerts that were waiting and still apply.
 
 </details>
 
 <details>
 <summary>Archive cleanup and protected releases</summary>
 
-Manual cleanup asks for confirmation again if the list changes.
+**Automatic cleanup is off by default.** Turning it on deletes nothing immediately.
+When an addon registers with Gazette, usually at login or after `/reload`,
+Gazette permanently removes that addon's eligible older read notes.
+Manual cleanup previews the affected addons across your account before
+you confirm. If the selection changes, Gazette asks for confirmation again.
+
 Both modes pause during the demo and protect the 20 newest versions per addon,
-the installed version, unread notes and any notes covered by Undo. If you
-install a missing older version later, Gazette can recover its notes as read.
+the installed version, unread notes and any notes covered by Undo. An addon
+can therefore keep more than 20 versions. If you install a missing older
+version later, Gazette can recover its notes as read.
 See [retention details](docs/API.md#reading-display-and-retention).
 
 </details>

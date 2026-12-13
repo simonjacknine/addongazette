@@ -1,4 +1,4 @@
-# Addon Gazette 1.0.0 · Provider API v1
+# Addon Gazette 1.1.0 · Provider API v1
 
 Publish patch notes with the addon you already ship. Gazette reads them locally
 on WoW Forever and gives players a searchable archive and an opt-in news feed.
@@ -182,11 +182,15 @@ still has searchable patch notes.
 - The catalog opens five releases at a time by default. Page size changes
   presentation only. The version overview and search provide direct access
   to every retained release.
-- Daily News shows eligible unread releases from subscribed, registered
-  providers. Its optional latest-only view selects the highest unread ID
-  per addon. The displayed-page action acknowledges only expanded entries
-  on that page. A separate addon-wide action includes all eligible unread
-  releases for that addon at render time. Both use a snapshot and support undo.
+- Daily News groups eligible unread releases from subscribed, registered
+  providers in one scrollable list. The highest eligible unread ID leads
+  each group. Its date determines group order. Earlier releases expand
+  inline in descending ID order. Keep using the same API v1 callback.
+- Opening or scrolling leaves read state unchanged. Players can mark one
+  release, a whole addon or the entire list as read. The last action asks
+  for confirmation and includes collapsed entries. A refreshed feed cancels
+  the pending dialog so a late import cannot be marked by an earlier click.
+  Undo restores the releases changed by the last action.
 - News and date-sorted search prefer `YYYY-MM-DD` and also recognize
   `DD.MM.YYYY` and English dates such as `Dec 11, 2026`. They use the import
   day when the supplied date is missing or invalid. Older notes with neither
@@ -198,9 +202,14 @@ still has searchable patch notes.
 - Demo subscriptions and read actions live in memory. Public registrations
   and diagnostics always use the live account archive. Both cleanup modes
   pause during the demo. Closing the demo clears its navigation and Undo.
+- A UI reload starts a fresh registration session with the saved archive.
+  When your updated provider loads and reports a higher ID, Gazette imports
+  the new releases even if the player keeps the window closed. Reusing an
+  ID for a different build does not create an unread update.
 - Alerts are queued once per successful provider registration per session.
-  At login or after combat, only originally queued IDs that are still unread,
-  subscribed and unmuted can trigger chat, sound or automatic opening.
+  Only originally queued IDs that are still unread, subscribed and unmuted
+  can trigger alerts. Chat and sound remain available after a reload.
+  Automatic opening requires a character login and waits for combat to end.
 
 ## Content formats
 

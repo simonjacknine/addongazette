@@ -12,35 +12,42 @@ local roles = {
 -- A frame may represent another addon or release by mouse-up. Only accept
 -- a press from the same rendering. Keyboard clicks have no mouse-down.
 local revision = 0
+local pools = {"label", "button", "card", "logo", "action", "rule", "fold"}
 function UI.setPageClick(button, handler)
     button:HookScript("OnMouseDown", function(self) self.pressRevision = revision end)
     button:SetScript("OnClick", function(self, ...)
         local pressed = self.pressRevision
         self.pressRevision = nil
         if pressed and pressed ~= revision then return end
-        if self:IsEnabled() ~= false then handler(self, ...) end
+        if self:IsShown() and self:IsEnabled() ~= false then handler(self, ...) end
     end)
 end
 
 function UI.beginPage()
     revision = revision + 1
     local c = UI.window.content
-    c.ruleCount = 0
-    c.offset, c.labelCount, c.buttonCount, c.cardCount, c.logoCount, c.actionCount = 0, 0, 0, 0, 0, 0
+    c.offset = 0
+    for _, key in ipairs(pools) do
+        local count = key .. "Count"
+        c[key .. "Previous"] = c[count] or 0
+        c[count] = 0
+    end
 end
 
 function UI.endPage()
     local c = UI.window.content
-    for _, key in ipairs({"label", "button", "card", "logo", "action", "rule"}) do
+    for _, key in ipairs(pools) do
         local pool = c[key .. "s"]
-        for index = c[key .. "Count"] + 1, #pool do
+        for index = c[key .. "Count"] + 1, c[key .. "Previous"] do
             local item = pool[index]
             item.activate = nil
+            if key == "fold" and GameTooltip:IsOwned(item) then GameTooltip:Hide() end
             item:Hide()
             if item.underline then item.underline:Hide() end
         end
     end
-    c:SetHeight(math.max(1, c.offset))
+    local height = math.max(1, c.offset)
+    if c:GetHeight() ~= height then c:SetHeight(height) end
 end
 
 function UI.divider()
@@ -190,7 +197,7 @@ function UI.setLogo(texture, name)
     if not profile or not profile.logo or not texture:SetTexture(profile.logo) then texture:SetTexture(133741) end
 end
 
-function UI.heading(name, isNew)
+function UI.heading(name)
     local c = UI.window.content
     c.logoCount = c.logoCount + 1
     local logo = c.logos[c.logoCount]
@@ -204,7 +211,7 @@ function UI.heading(name, isNew)
     UI.setLogo(logo, name)
     logo:Show()
     c.offset = top + 10
-    UI.text(safe(NS.Title(name)) .. (isNew and "   |cff70dd70" .. L("New") .. "|r" or ""), "title", UI.logoSize+12)
+    UI.text(safe(NS.Title(name)), "title", UI.logoSize+12)
     c.offset = math.max(c.offset, top + UI.logoSize + 8)
 end
 
@@ -225,14 +232,7 @@ local function changeRow(kind, value)
     c.offset = math.max(tagBottom, c.offset) + 3
 end
 
-function UI.release(release, collapsed, query)
-    UI.text(UI.releaseTitle(release, query), "version")
-    local metadata = release.date and safe(release.date)
-    if release.locale then
-        metadata = metadata and metadata .. "  ·  " .. release.locale or release.locale
-    end
-    if metadata then UI.text(metadata, "date") end
-    if collapsed then return end
+function UI.releaseBody(release, query)
     local c = UI.window.content
     c.offset = c.offset + 6
     for i, line in ipairs(release.lines) do
@@ -248,4 +248,14 @@ function UI.release(release, collapsed, query)
         end
     end
     c.offset = c.offset + 8
+end
+
+function UI.release(release, collapsed, query)
+    UI.text(UI.releaseTitle(release, query), "version")
+    local metadata = release.date and safe(release.date)
+    if release.locale then
+        metadata = metadata and metadata .. "  ·  " .. release.locale or release.locale
+    end
+    if metadata then UI.text(metadata, "date") end
+    if not collapsed then UI.releaseBody(release, query) end
 end

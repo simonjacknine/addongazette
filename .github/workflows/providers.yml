@@ -80,7 +80,7 @@ jobs:
         uses: ./
         with:
           mode: verify-zip
-          archive: dist/AddonGazette-1.0.0.zip
+          archive: dist/AddonGazette-1.1.0.zip
           toc: AddonGazette/AddonGazette.toc
       - name: Stage the verified Pages files
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'simonjacknine/addongazette'

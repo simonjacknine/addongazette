@@ -191,9 +191,12 @@ class Generation(unittest.TestCase):
     def test_real_changelog(self):
         self.cli("generate", "--changelog", ROOT / "CHANGELOG.md")
         p = self.provider()
-        self.assertEqual(p.currentReleaseId, 1000000)
+        releases = p.getReleases(None)
+        self.assertEqual(p.currentReleaseId, 1001000)
+        self.assertCountEqual([row.id for row in releases.values()], [1001000, 1000000])
+        self.assertEqual(len(p.getReleases(1000000)), 1)
         self.assertEqual(
-            len(p.getReleases(None)[1].lines),
+            sum(len(row.lines) for row in releases.values()),
             sum(line.startswith("- ") for line in (ROOT / "CHANGELOG.md").read_text().splitlines()),
         )
 

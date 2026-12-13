@@ -8,14 +8,16 @@ the account-wide `AddonGazetteDB` variable and the Lua load order.
 
 | Module | Responsibility |
 | --- | --- |
-| `Core/Localization.lua` | English keys and German translations for UI and sample data |
+| `Core/Localization.lua` | English keys and German translations for the main UI |
+| `Core/SettingsText.lua` | Settings labels, tooltips and archive prompts for the current client locale, with an English fallback |
 | `Core/Database.lua` | Repair of saved fields, database version and shared option defaults |
 | `Core/Provider.lua` | Provider validation, parsing, text escaping and normalization |
 | `Core/Archive.lua` | Registration, diagnostics, archive cache, subscriptions, unread state, cleanup and news |
 | `Core/Search.lua` | Text matching, type and status filters, UTF-8 snippet boundaries and highlighting |
-| `Dev/Demo.lua` | Twenty localized providers registered against an in-memory archive |
+| `Dev/Demo.lua` | Twenty sample providers with English and German release histories built on demand in an in-memory archive |
 | `UI/Navigation.lua` | Page state, view history and shared dimensions |
 | `UI/PatchNotes.lua` | Pooled labels, rows, actions, logos and formatted release bodies |
+| `UI/NewsList.lua` | Visible rows, measured release heights and reading position in Daily News |
 | `UI/Catalog.lua`, `UI/DailyNews.lua`, `UI/Search.lua` | View-specific controls and drawing |
 | `UI/Window.lua` | Window creation, screen bounds, dragging, shared controls and refresh |
 | `UI/Settings.lua`, `UI/Launcher.lua` | Native settings and minimap book |
@@ -41,13 +43,28 @@ Cleanup compares the exact archived records at preview and confirmation.
 The session's Undo set protects records from both cleanup paths. History
 stores IDs so navigation skips deleted details.
 
+Daily News keeps the native scroll frame. The list stores lightweight
+headers and expanded releases, estimates the height of unmeasured notes
+and draws only the viewport plus a small buffer. A binary search locates
+the first row. Measurements use the same formatted text as version history.
+Heights are cached by release and invalidated on a scale or font change.
+Stable row keys restore the reading position after a refresh or Back.
+
+Automatic chooses a layout once per opening, based on unread releases
+across subscribed addons. A saved 1.0 collapse preference becomes
+**Collapse all**. The former latest-only filter becomes **Automatic**.
+History retains its page size. The public provider contract is unchanged.
+
 The demo has its own subscriptions, read state, profiles and participants.
 The public receiver, diagnostic snapshots and minimap always refer to the
 live archive. Entering or leaving the demo clears view history and undo state.
 Settings apply to the live account. Cleanup and its settings pause during
 the demo. The first successful registration queues eligible live IDs.
-Alert summaries wait until login and the end of combat. Delivery checks
-the subscription, mute and read state of queued items again.
+The first `PLAYER_ENTERING_WORLD` distinguishes a character login from a
+UI reload. Only a character login allows automatic opening, including for
+a late provider. Reloads still import notes, update the badge and honor
+chat and sound preferences. Delivery after combat rechecks the subscription,
+mute and read state of queued items.
 
 For each release, prepend a player-facing entry in
 [GazetteProvider.lua](../AddonGazette/GazetteProvider.lua) with English and
@@ -116,8 +133,20 @@ The frame mock exercises logic. Check rendering and interaction in the game.
   window. Check scrollbars, dropdowns, wrapped titles and footer spacing.
 - Subscribe with a star, search by type, open a result and go back. Switch
   pages and verify the previous position. Check collapse, read and undo.
+- In demo Daily News, verify 30 unread updates across 15 groups. Expand
+  **Quest Atlas** and its four earlier updates. A sixth, already read
+  release is available through version history. Use Back, scroll by
+  wheel and drag to the end. Cancel and accept the global confirmation, then use Undo.
+  Check all four layouts and verify history page size has no effect here.
 - Return with `/gazette` and check that demo actions left live data alone.
   Verify minimap clicks, drag, settings, combat deferral and a late import.
+- Hover over checkboxes and labels, the four Daily News layouts and the
+  archive controls. Check that the cleanup tooltip changes on preview
+  without moving the cursor and explains disabled controls during the demo.
+- Enable **Open at login** with an unread subscription. Log in, close
+  Gazette and run `/reload`. Verify it stays closed. Update the provider
+  to a higher release ID, reload and check the new badge and notes. Repeat
+  the reload with the same ID and verify the count stays unchanged.
 - Use disposable data for cleanup. Check cancellation, changes between
   preview and confirmation, Undo, and Back from a removed search hit.
 - While hovering or pressing a star, load an addon that sorts before it.

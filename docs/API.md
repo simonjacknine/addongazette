@@ -3,6 +3,9 @@
 Publish patch notes with the addon you already ship. Gazette reads them locally
 on WoW Forever and gives players a searchable archive and an opt-in news feed.
 
+**Using a coding assistant?** [AI – Start here](AI_START.md) includes a copyable
+prompt and steps for integrating and testing this API in your addon.
+
 **Upgrading an existing provider?** Keep `schemaVersion = 1` and your current
 ID sequence. Existing `lines`, `markdown` and `blocks` providers keep working.
 Version 1.0.0 adds [structured changes](#structured-changes), author and

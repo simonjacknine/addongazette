@@ -12,6 +12,19 @@ Publish with **one Lua file and one TOC entry**. Gazette stays optional for your
 
 <a name="for-addon-developers"></a>
 
+## AI – Start here
+
+Open your addon repository in your coding assistant and paste this prompt.
+The [integration guide](docs/AI_START.md) covers existing builds, GitHub Actions and manual packaging.
+
+```text
+Integrate Addon Gazette into this WoW Forever addon.
+Follow https://raw.githubusercontent.com/simonjacknine/addongazette/main/docs/AI_START.md
+Reuse my patch notes and release process. Use GitHub Actions where appropriate.
+Keep Gazette optional. Implement and test locally, then show me the changes.
+Leave publishing to me.
+```
+
 ## Publish your first update
 
 1. **Create your notes.** In Provider Studio, choose **Start fresh** to clear the sample.

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Write and preview WoW Forever patch notes. Build a local Addon Gazette API v1.1 provider.">
+<meta name="description" content="Write and preview WoW patch notes for Retail, Classic and Forever. Build a local Addon Gazette API v1.1 provider.">
 <link rel="icon" href="data:,">
 <title>Provider studio · Addon Gazette</title>
 <script>
@@ -324,12 +324,13 @@ input::file-selector-button{background:var(--soft);border:0;color:var(--soft-ink
         <section class="install"><h2>Install in your addon</h2>
             <p>Save <code>GazetteProvider.lua</code> beside your TOC. Add this line to its file list.</p>
             <div class="line"><code>GazetteProvider.lua</code><button id="toc" aria-label="Copy TOC line"><svg><use href="#copy"/></svg></button></div>
+            <p>Gazette targets <a href="https://github.com/simonjacknine/addongazette#install" target="_blank" rel="noopener">five live clients</a>. Keep your own Interface values and list the file once in each supported TOC.</p>
             <p>Reload and run <code>/gazette check MyAddon</code> with your folder name. Save the project JSON to keep your history for the next update.</p>
             <p>Already published? <a href="https://github.com/simonjacknine/addongazette/issues/new?template=directory.yml" target="_blank" rel="noopener">List your addon</a> in the directory.</p>
         </section>
       </aside>
     </div>
-    <footer>Addon Gazette 1.1.1 &nbsp;·&nbsp; API v1.1 &nbsp;·&nbsp; Everything runs in this browser. Download your project before closing the page.</footer>
+    <footer>Addon Gazette 1.2.0 &nbsp;·&nbsp; API v1.1 &nbsp;·&nbsp; Everything runs in this browser. Download your project before closing the page.</footer>
 </main>
 <dialog id="importDialog" aria-labelledby="importTitle">
     <div class="bar"><h2 id="importTitle">Import changelog</h2><button class="close" aria-label="Close">×</button></div>

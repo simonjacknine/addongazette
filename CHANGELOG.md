@@ -7,7 +7,7 @@ Addon versions use three numeric components. The provider API has its own versio
 
 ## [Unreleased]
 
-## [1.2.0] - 2026-12-14
+## [1.1.1] - 2026-12-14
 
 ### Added
 
@@ -128,7 +128,7 @@ Addon versions use three numeric components. The provider API has its own versio
   temporary window positions and cancel pending clicks on refreshed rows.
   Search disables outdated results while typing.
 
-[unreleased]: https://github.com/simonjacknine/addongazette/compare/v1.2.0...HEAD
-[1.2.0]: https://github.com/simonjacknine/addongazette/compare/v1.1.0...v1.2.0
+[unreleased]: https://github.com/simonjacknine/addongazette/compare/v1.1.1...HEAD
+[1.1.1]: https://github.com/simonjacknine/addongazette/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/simonjacknine/addongazette/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/simonjacknine/addongazette/releases/tag/v1.0.0

@@ -193,8 +193,8 @@ class Generation(unittest.TestCase):
         p = self.provider()
         releases = p.getReleases(None)
         self.assertEqual(p.schemaVersion, 1.1)
-        self.assertGreaterEqual(p.currentReleaseId, 1002000)
-        self.assertTrue({1000000, 1001000, 1002000} <= {row.id for row in releases.values()})
+        self.assertGreaterEqual(p.currentReleaseId, 1001001)
+        self.assertTrue({1000000, 1001000, 1001001} <= {row.id for row in releases.values()})
         self.assertEqual(len(p.getReleases(1000000)), len(releases) - 1)
         self.assertTrue(all(row.date and row.changes for row in releases.values()))
         published = (ROOT / "CHANGELOG.md").read_text().split("## [", 2)[2]

@@ -1,4 +1,4 @@
-# Addon Gazette 1.2.0 · Provider API v1.1
+# Addon Gazette 1.1.1 · Provider API v1.1
 
 Publish patch notes with the addon you already ship. Gazette reads them locally
 on WoW Forever and gives players a searchable archive and an opt-in news feed.
@@ -103,8 +103,8 @@ one feature. Older receivers may omit `features`.
 
 | Flag | First supported build | Capability |
 | --- | --- | --- |
-| `features.keepAChangelog` | 1.2.0 | Six independent change types with localized labels and filters |
-| `features.yankedReleases` | 1.2.0 | Withdrawals in full batches and cached archives |
+| `features.keepAChangelog` | 1.1.1 | Six independent change types with localized labels and filters |
+| `features.yankedReleases` | 1.1.1 | Withdrawals in full batches and cached archives |
 | `features.styledBlocks` | 0.1.2 | Formatted blocks |
 | `features.markdown` | 0.1.3 | Markdown subset |
 | `features.addonProfiles` | 0.1.4 | Catalog profile and logo |
@@ -118,7 +118,7 @@ one feature. Older receivers may omit `features`.
 | `features.queueStatus` | 1.0.0 | `AddonGazette.GetQueueStatus()` |
 | `features.detailedIssues` | 1.0.0 | Structured diagnostics with field paths |
 
-The v1.1 starter requires Addon Gazette 1.2.0 or later. A text fallback
+The v1.1 starter requires Addon Gazette 1.1.1 or later. A text fallback
 can supply a different presentation to a receiver that accepts your schema.
 The v1.1 receiver also accepts published v1 providers. Their `new` and
 `improved` entries map to `added` and `changed` in the archive.

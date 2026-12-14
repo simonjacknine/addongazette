@@ -12,7 +12,7 @@ function NS.RegisterGazette()
     -- Add new releases first. Keep published IDs and translations together.
     local releases = {
         {
-            id=1002000, version="1.2.0", date="2026-12-14",
+            id=1001001, version="1.1.1", date="2026-12-14",
             headline=german and "Änderungen gezielter finden" or "Find the changes you need",
             changes={
                 change("added",

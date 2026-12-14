@@ -185,7 +185,8 @@ def run(tag, publish=False):
     match = re.fullmatch(r"v([0-9]+\.[0-9]+\.[0-9]+)(?:-hotfix)?", tag)
     require(match, "Expected vMAJOR.MINOR.PATCH with an optional -hotfix suffix.")
     env = os.environ
-    enabled = env.get("CURSEFORGE_ENABLED") == "true"
+    # Match the case-insensitive comparison in the GitHub Actions job condition.
+    enabled = env.get("CURSEFORGE_ENABLED", "").lower() == "true"
     if publish:
         require(tag not in MANUAL_RELEASES, "This version is managed manually on CurseForge.")
         require(enabled, "Publishing requires CURSEFORGE_ENABLED=true.")

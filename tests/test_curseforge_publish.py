@@ -139,6 +139,16 @@ class PublisherTests(unittest.TestCase):
             pub.run(self.tag, publish=True)
         self.assertFalse(self.reserved)
 
+    def test_enable_flag_matches_github_actions_case_insensitive_comparison(self):
+        os.environ["CURSEFORGE_ENABLED"] = "TRUE"
+        pub.run(self.tag)
+        pub.report.assert_called_with(
+            "Dry run only. No reservation or upload. Automatic publishing enabled: True."
+        )
+        self.assertFalse(self.reserved)
+        pub.run(self.tag, publish=True)
+        self.assertEqual(len(self.writes), 1)
+
     def test_manual_history_and_unsafe_inputs_are_not_published(self):
         for tag in ("v1.0.0", "v1.1.0", "v1.2.3-rc1", "v1.2.3\n", "--help", "../v1.2.3"):
             with self.subTest(tag=tag), self.assertRaises(pub.PublishError):

@@ -7,6 +7,22 @@ Addon versions use three numeric components. The provider API has its own versio
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-14
+
+### Added
+
+- One ZIP for Retail, Classic Era (including Hardcore), Burning Crusade
+  Classic Anniversary, Mists of Pandaria Classic and WoW Forever.
+- Classic clients can use the catalog, search and Daily News even when
+  Blizzard's newer tabs, graphics or expand buttons are unavailable.
+
+### Changed
+
+- The minimap book can now open Gazette without Blizzard's minimap button
+  template. Your archive, subscriptions and settings stay local to each client.
+- The example addons target all five clients. Each participating addon
+  determines which clients it supports. Provider schemas 1 and 1.1 still work.
+
 ## [1.1.1] - 2026-12-14
 
 ### Added
@@ -128,7 +144,8 @@ Addon versions use three numeric components. The provider API has its own versio
   temporary window positions and cancel pending clicks on refreshed rows.
   Search disables outdated results while typing.
 
-[unreleased]: https://github.com/simonjacknine/addongazette/compare/v1.1.1...HEAD
+[unreleased]: https://github.com/simonjacknine/addongazette/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/simonjacknine/addongazette/compare/v1.1.1...v1.2.0
 [1.1.1]: https://github.com/simonjacknine/addongazette/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/simonjacknine/addongazette/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/simonjacknine/addongazette/releases/tag/v1.0.0

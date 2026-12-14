@@ -6,12 +6,13 @@ even during the demo. It never imports, subscribes or marks anything read.
 
 | Symptom | What to check |
 | --- | --- |
-| No slash command | Enable Addon Gazette on WoW Forever. Check for a nested addon folder. |
+| No slash command | Enable Addon Gazette in the [correct client folder](../README.md#install). Check for a nested addon folder and verify that the version matches this client. |
+| Missing history after switching clients | Each WoW installation keeps its own archive. Install and enable a compatible version of the provider addon in the same client. |
 | `unknown` or only a TOC marker | The marker advertises the addon. Make sure the provider file exists in your ZIP, is listed in the TOC and has loaded. Check the name and any startup queue failures. |
 | `archived` | Saved notes are available. Load the providing addon in this session to activate news. |
 | `ready` but old text | Compare the reported ID and version with the archive. A new string alone keeps the existing record. Publish a higher ID. |
 | Wrong language | Compare the profile language with the archived language. Select translations before registration and enable [translation refresh](API.md#localized-releases) if needed. |
-| Ready but no news | Check the subscription star, unread state and installed ID. Expand the addon in Daily News to find earlier unread updates. Search includes retained history. |
+| Ready but no news | Check the subscription star or button, unread state and installed ID. Expand the addon in Daily News to find earlier unread updates. Search includes retained history. |
 | `invalid_profile` | Check the indicated field. Category keys are lowercase. Logos accept a file ID or a relative BLP/TGA path. |
 | `invalid_batch` | Follow the one-based path into the response. `releases[2].changes[1].type` points to the first change of the second returned release. Use `fixed` instead of `fix`. |
 | `missing_current` or `version_mismatch` | Include the installed ID once. Its version must match exactly, including any suffix. |

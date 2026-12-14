@@ -2,6 +2,10 @@
 
 [Browse WoW Forever addons](https://simonjacknine.github.io/addongazette/addons/) · [List your addon](https://github.com/simonjacknine/addongazette/issues/new?template=directory.yml) · [Provider Studio](https://simonjacknine.github.io/addongazette/)
 
+The [reader targets five clients](../README.md#install). Directory entries
+currently document verified WoW Forever releases only. Check each addon's
+own release page for other supported clients.
+
 ## List your addon
 
 1. Publish a WoW Forever build that includes your [provider](QUICKSTART.md). Enable both addons in game and run `/gazette check MyAddon` with the actual folder name. Look for `ready` and your version.

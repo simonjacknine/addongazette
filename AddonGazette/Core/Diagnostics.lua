@@ -48,7 +48,7 @@ function NS.CheckProvider(name)
     if queue.overflow then output(L("Registration queue exceeded 256 entries.")) end
     if queue.failed > 0 then output(L("Failed queue entries: %d", queue.failed)) end
     if status.state == "archived" or status.state == "unknown" then
-        if C_AddOns and C_AddOns.GetNumAddOns and C_AddOns.GetAddOnMetadata then
+        if NS.CanListAddOns() then
             for i = 1, C_AddOns.GetNumAddOns() do
                 if C_AddOns.GetAddOnInfo(i) == name and C_AddOns.GetAddOnMetadata(i, "X-AddonGazette") == "1" then
                     return output("X-AddonGazette  ·  " .. L("TOC marker only. Load the addon to import notes."))

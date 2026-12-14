@@ -1,4 +1,4 @@
-## Interface: 16001
+## Interface: 11509, 20506, 50504, 16001, 120107
 ## Title: Gazette Example – ExistingChangelog
 ## Version: 1.2.0
 ## X-AddonGazette: 1

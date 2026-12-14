@@ -1,6 +1,6 @@
-# Addon Gazette 1.1.1&ensp;[![Verified addons in the directory](https://simonjacknine.github.io/addongazette/addons/count.svg)](https://simonjacknine.github.io/addongazette/addons/)
+# Addon Gazette 1.2.0&ensp;[![Verified addons in the directory](https://simonjacknine.github.io/addongazette/addons/count.svg)](https://simonjacknine.github.io/addongazette/addons/)
 
-**In-game patch notes for WoW Forever.** Players can follow your addon and search past updates locally.
+**In-game patch notes for [five live WoW clients](#install).** Players can follow your addon and search past updates locally.
 Publish with **one Lua file and one TOC entry**. Gazette stays optional for your players.
 
 [![Open Provider Studio](docs/images/open-studio.svg)](https://simonjacknine.github.io/addongazette/)
@@ -18,7 +18,8 @@ Open your addon repository in your coding assistant and paste this prompt.
 The [integration guide](docs/AI_START.md) covers existing builds, GitHub Actions and manual packaging.
 
 ```text
-Make this WoW Forever addon share its patch notes through Addon Gazette API v1.1.
+Make this WoW addon share its patch notes through Addon Gazette API v1.1.
+Keep my existing client support. Load the provider once in each applicable TOC.
 Follow https://raw.githubusercontent.com/simonjacknine/addongazette/main/docs/AI_START.md
 
 Reuse my release notes, translations and build process. Preserve published release IDs.
@@ -65,7 +66,7 @@ work in `[Unreleased]`. Move it under a dated version when you ship.
 
 > [!TIP]
 > **Look for `ready` and your version.** Open `/gazette`, find your addon in the
-> catalog and select its star to see unread updates in **Daily News**.
+> catalog and select the star or **Subscribe** to see unread updates in **Daily News**.
 
 Seeing `unknown`? Check the folder name, TOC entry and Lua file in your ZIP.
 [Diagnose other results](docs/TROUBLESHOOTING.md)
@@ -100,9 +101,23 @@ Replace the Lua file and save your project again. The TOC stays the same.
 
 ## Install
 
-Copy the [`AddonGazette/` folder](AddonGazette/) into
-`World of Warcraft/_forever_/Interface/AddOns/`. Check that you have
-`AddonGazette/AddonGazette.toc`. Enable Addon Gazette and run `/reload`.
+**One ZIP for all five clients.** Close the game and extract the 1.2.0 ZIP into
+`Interface/AddOns/` in each client folder you use. For example, on Retail you should have
+`World of Warcraft/_retail_/Interface/AddOns/AddonGazette/AddonGazette.toc`.
+Start the game, enable Addon Gazette and type `/gazette`.
+
+| Live client | Folder under World of Warcraft | Game version | Interface |
+| --- | --- | --- | --- |
+| Retail | `_retail_` | 12.1.7 | 120107 |
+| Classic Era including Hardcore | `_classic_era_` | 1.15.9 | 11509 |
+| Burning Crusade Classic Anniversary | `_anniversary_` | 2.5.6 | 20506 |
+| Mists of Pandaria Classic | `_classic_` | 5.5.4 | 50504 |
+| WoW Forever | `_forever_` | 1.60.1 | 16001 |
+
+These are the [1.2.0 test targets](docs/DEVELOPMENT.md#live-clients). In-game checks are pending.
+Gazette works on its own and includes its own patch notes. Each client stores its own
+archive, settings and subscriptions. Each provider addon has its own client support.
+The [directory](docs/DIRECTORY.md) currently verifies integrations on WoW Forever.
 
 | Open | What you get |
 | --- | --- |
@@ -115,7 +130,7 @@ Copy the [`AddonGazette/` folder](AddonGazette/) into
 
 1. Open `/gazette` and select **Choose addons** or **Subscribe to all**.
    You can always find **Addon Gazette** under **Utilities**.
-2. Select a star to subscribe or pause. Open a card to browse versions,
+2. Select the star or the **Subscribe** / **Subscribed** button to follow or pause an addon. Open a card to browse versions,
    mute alerts or mark an older release unread.
 3. Open **Daily News** for unread updates. Use **Search** for your local,
    account-wide archive. Search by name, version, headline or text.

@@ -6,15 +6,15 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Existing published GitHub release tag to validate (no upload)
-        required: true
+        description: Leave blank to check all live version IDs, or validate an existing stable release tag (no upload)
+        required: false
         type: string
 
 permissions:
   contents: read
 
 concurrency:
-  group: curseforge-${{ inputs.tag || github.event.release.tag_name }}
+  group: curseforge-${{ inputs.tag || github.event.release.tag_name || 'versions' }}
   cancel-in-progress: false
 
 jobs:
@@ -35,7 +35,7 @@ jobs:
           persist-credentials: false
       - name: Test publisher without external uploads
         run: python3 -m unittest discover -s tests -p 'test_curseforge_publish.py'
-      - name: Validate or publish the existing release ZIP
+      - name: Check client versions or process one universal release ZIP
         env:
           GH_TOKEN: ${{ github.token }}
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}

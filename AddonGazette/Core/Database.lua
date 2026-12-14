@@ -11,6 +11,18 @@ local function repairArchive(name, entry, validRelease)
     if type(entry) ~= "table" then return false end
     local releases = ensureTable(entry, "releases")
     local unread = ensureTable(entry, "unread")
+    -- The local API preview used the future 1.2.0 ID for notes published
+    -- as 1.1.1. Preserve their read state before rebuilding the archive anchor.
+    local preview = releases[1002000]
+    if name == "AddonGazette" and type(preview) == "table" and preview.version == "1.2.0"
+        and preview.date == "2026-12-14" and validRelease(name, 1002000, preview)
+        and (preview.headline == "Find the changes you need" or preview.headline == "Änderungen gezielter finden") then
+        if not validRelease(name, 1001001, releases[1001001]) then
+            preview.id, preview.version = 1001001, "1.1.1"
+            releases[1001001], unread[1001001] = preview, unread[1002000]
+        end
+        releases[1002000], unread[1002000] = nil, nil
+    end
     local highest
     for id, release in pairs(releases) do
         if validRelease(name, id, release) then

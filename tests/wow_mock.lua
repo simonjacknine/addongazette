@@ -1,9 +1,16 @@
 -- Minimal WoW frame surface for the Gazette Lua integration tests.
 UISpecialFrames = {}
 SlashCmdList = {}
+-- Most tests use the full set of templates. Client tests restrict this to
+-- the templates loaded by the relevant Blizzard manifests.
+C_XMLUtil = {GetTemplateInfo=function() return {} end}
+C_Texture = {GetAtlasInfo=function() return {} end}
 tinsert = table.insert
 local methods={}
-local mt={__index=function(_,key) return methods[key] or (key:match('^[A-Z]') and function() end) or nil end}
+local mt={__index=function(_,key)
+    if key=="ExpandButton" or key=="Icon" or key=="IconMask" or key=="ScrollBar" then return nil end
+    return methods[key] or (key:match('^[A-Z]') and function() end) or nil
+end}
 local function object() return setmetatable({scripts={},shown=true},mt) end
 function methods:SetScript(event,fn) self.scripts[event]=fn end
 function methods:SetText(text) self.text=text end
@@ -67,6 +74,12 @@ function methods:SetJustifyH(v) self.align=v end
 function methods:SetFont(file,size) self.path,self.size=file,size; return true end
 function methods:SetTextColor(...) self.color={...} end
 function methods:SetTexture(asset) self.asset=asset; return true end
+function methods:SetAtlas(asset)
+    assert(C_Texture.GetAtlasInfo(asset), "Unavailable atlas: "..asset)
+    self.atlas=asset
+end
+function methods:SetNormalAtlas(asset) self:SetAtlas(asset) end
+function methods:SetHighlightAtlas(asset) self:SetAtlas(asset) end
 function methods:SetAllPoints(target) self.allPoints=target end
 function methods:CreateFontString(_,_,font)
     local f=object()

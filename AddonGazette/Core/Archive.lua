@@ -377,12 +377,16 @@ function NS.Title(name, live)
     return title and title ~= "" and title or name
 end
 
+function NS.CanListAddOns()
+    return C_AddOns and C_AddOns.GetNumAddOns and C_AddOns.GetAddOnInfo and C_AddOns.GetAddOnMetadata
+end
+
 function NS.Catalog()
     local entries = {}
     for name in pairs(db.addons) do entries[name] = true end
     for name in pairs(db.profiles) do entries[name] = true end
     for name in pairs(participants) do entries[name] = true end
-    if C_AddOns and C_AddOns.GetNumAddOns and not NS.IsDemo() then
+    if NS.CanListAddOns() and not NS.IsDemo() then
         for index = 1, C_AddOns.GetNumAddOns() do
             local name = C_AddOns.GetAddOnInfo(index)
             if name and C_AddOns.GetAddOnMetadata(index, "X-AddonGazette") == "1" then entries[name] = true end

@@ -3,7 +3,7 @@
 ## Repository layout
 
 The folder to ship is [AddonGazette](../AddonGazette/). Its
-[TOC](../AddonGazette/AddonGazette.toc) declares the Forever interface,
+[TOC](../AddonGazette/AddonGazette.toc) declares the [live client interfaces](#live-clients),
 the account-wide `AddonGazetteDB` variable and the Lua load order.
 
 | Module | Responsibility |
@@ -16,6 +16,7 @@ the account-wide `AddonGazetteDB` variable and the Lua load order.
 | `Core/Search.lua` | Text matching, type and status filters, UTF-8 snippet boundaries and highlighting |
 | `Dev/Demo.lua` | Twenty sample providers with English and German release histories built on demand in an in-memory archive |
 | `UI/Navigation.lua` | Page state, view history and shared dimensions |
+| `UI/Compat.lua` | Loaded template and atlas checks, native and portable navigation controls |
 | `UI/PatchNotes.lua` | Pooled labels, rows, actions, logos and formatted release bodies |
 | `UI/NewsList.lua` | Visible rows, measured release heights and reading position in Daily News |
 | `UI/Catalog.lua`, `UI/DailyNews.lua`, `UI/Search.lua` | View-specific controls and drawing |
@@ -116,6 +117,36 @@ for record fields, optional artwork, review and discovery. Check search, the
 empty result, a badge link, missing images, both themes and narrow screens
 when changing either site's shared navigation.
 
+### Live clients
+
+[Client pins](../tools/clients.py) are shared by the reader build, test providers
+and publisher. Check Blizzard's live feeds before shipping. The links below
+use the US endpoint, which includes rows for other regions.
+
+| Target | Product | Build checked 2026-12-14 | Interface | CurseForge type |
+| --- | --- | --- | --- | --- |
+| Retail | [wow](https://us.version.battle.net/v2/products/wow/versions) | 12.1.7.71423 | 120107 | 517 |
+| Classic Era and Hardcore | [wow_classic_era](https://us.version.battle.net/v2/products/wow_classic_era/versions) | 1.15.9.71313 | 11509 | 67408 |
+| Burning Crusade Classic Anniversary | [wow_anniversary](https://us.version.battle.net/v2/products/wow_anniversary/versions) | 2.5.6.71321 | 20506 | 73246 |
+| Mists of Pandaria Classic | [wow_classic](https://us.version.battle.net/v2/products/wow_classic/versions) | 5.5.4.71317 | 50504 | 79434 |
+| WoW Forever | [wowf](https://us.version.battle.net/v2/products/wowf/versions) | 1.60.1.71346 | 16001 | 88568 |
+
+Confirm the build and fourth return value of `/dump GetBuildInfo()` on each live
+client. A build-only change may keep the same Interface. When changing targets,
+update the pins, reader and example TOCs, tests, installation table and this page.
+Keep historical Forever pins available for read-only validation. Run
+`python3 tools/build.py --test-providers` and commit the regenerated example ZIP.
+The build checks all six TOCs before writing archives.
+
+The [client model](../tests/client_mock.lua) follows the load lists in Blizzard's
+[Retail minimap](https://github.com/Gethe/wow-ui-source/blob/ff5f9e75ada8a1114ee161bf83b6ae7dcf80dd32/Interface/AddOns/Blizzard_Minimap/Blizzard_Minimap.toc#L7-L8),
+[Era](https://github.com/Gethe/wow-ui-source/blob/7ad9be457306c17e91c6a4dac64a4c118342c41d/Interface/AddOns/Blizzard_SharedXML/Blizzard_SharedXML_Vanilla.toc),
+[Anniversary](https://github.com/Gethe/wow-ui-source/blob/2e34082919ba93651ecc0ff0e485c4b51b924307/Interface/AddOns/Blizzard_SharedXML/Blizzard_SharedXML_TBC.toc),
+[Mists](https://github.com/Gethe/wow-ui-source/blob/ed79d945e8ae1d939ff3823170436f665a317092/Interface/AddOns/Blizzard_SharedXML/Shared/TabSystem/TabSystemTemplates.xml)
+and [Forever](https://github.com/Gethe/wow-ui-source/blob/733304ddcbc8d5253be566457fd2e95f59985d76/Interface/AddOns/Blizzard_SharedXML/Blizzard_SharedXML.toc)
+exports. It deliberately withholds optional atlas artwork on Classic to test
+readable fallback controls. Verify actual artwork, input and layout in game.
+
 ### Publish Addon Gazette to CurseForge
 
 1. Update `CHANGELOG.md`, the numeric TOC version and Gazette's localized
@@ -129,31 +160,48 @@ when changing either site's shared navigation.
 2. Review the attachment and player-facing Markdown. Publish the stable release.
    [Publish GitHub release to CurseForge](../.github/workflows/curseforge-publish.yml)
    checks GitHub's SHA-256, every packaged file against the tagged commit,
-   the TOC and the WoW Forever version. It uploads the original ZIP and
-   uses the release notes as the changelog.
+   the complete TOC list and every live version. It resolves one version ID
+   per game version and CurseForge type, then uploads the original ZIP once
+   with all five IDs and the release notes.
 3. Check the Actions summary for the CurseForge file ID. Public approval
    may take longer. Check [the files page](https://www.curseforge.com/wow/addons/addon-gazette/files/all)
-   before announcing availability.
+   for each client before announcing availability. Verify the GitHub download
+   and a clean addon-manager install in every [client folder](../README.md#install).
 
 The workflow uses the Actions secret `CF_API_TOKEN` (CurseForge Upload API)
 and variables `CURSEFORGE_PROJECT_ID=1870178` and `CURSEFORGE_ENABLED=true`.
-Directory discovery uses separate credentials. When updating the Forever
-interface, update the matching version and interface in
-[`publish_curseforge.py`](../tools/publish_curseforge.py) alongside the TOC.
+Directory discovery uses separate credentials. A missing, ambiguous or reused
+game version ID stops the job before the reservation.
 
-**Run workflow** checks an existing stable release and queries the game
-version without reserving or uploading anything. Tags `v1.0.0` and `v1.1.0`
-remain manual. Tag pushes, drafts and prereleases do not trigger uploads.
+Under **Run workflow**, leave the tag empty to check all live IDs before
+publication. Enter a stable release tag to also check its ZIP. Neither manual
+mode reserves or uploads anything. Versions 1.0.0, 1.1.0 and 1.1.1 remain
+read-only Forever releases. Tag pushes, drafts and prereleases skip uploads.
 
-Each upload reserves the Git tag `curseforge/vX.Y.Z/Forever` first. If the
+Each upload reserves the Git tag `curseforge/vX.Y.Z/All` first. An existing
+reservation for the release, including a legacy `/Forever`, blocks upload. If the
 job fails after reservation, check the CurseForge dashboard, including files
 awaiting approval. Only remove that specific reservation and rerun the
 failed release job after confirming CurseForge received no file.
 
 ### In-client checklist
 
-Use WoW Forever (Camelot) and the [installation instructions](../README.md#install).
-The frame mock exercises logic. Check rendering and interaction in the game.
+Repeat the [installation](../README.md#install) on **every live client**, including
+Forever, with an empty profile and a backed-up existing profile. Leave out-of-date
+addons disabled. Record build, profile, ZIP checksum, Lua errors and results
+separately from the automated tests. Also check an Era Hardcore realm. PTR and
+beta clients are out of scope.
+
+- Start with only the reader enabled. Check for no version warning and no Lua errors.
+  Run `/gazette` and `/gazette check AddonGazette`.
+- On a disposable profile only, extract `dist/GazetteTestProviders.zip` next
+  to the reader. Both `/gazette check GazetteTestV1` and
+  `/gazette check GazetteTestV11` should report `ready`. Search for `Orchid`
+  and expect two results. The **Fixed** filter keeps only the schema 1.1
+  entry. Subscribe to both and verify read state after `/reload`.
+  The local suite also runs the two fixtures in opposite load orders.
+  Remove both test folders and restore the profile after testing. Ordinary
+  addon removal leaves retained notes in the archive.
 
 - Open `/gazette demo` in German and English. Check the parchment, icon
   frames, hover states, long titles, structured labels and dark text panels.
@@ -165,7 +213,7 @@ The frame mock exercises logic. Check rendering and interaction in the game.
   Repeat in the other direction and with the **Reset** button.
 - Try small and large UI scales. Drag to both edges, reload and reset the
   window. Check scrollbars, dropdowns, wrapped titles and footer spacing.
-- Subscribe with a star, search by type, open a result and go back. Switch
+- Subscribe with the star or text button, search by type, open a result and go back. Switch
   pages and verify the previous position. Check collapse, read and undo.
 - In demo Daily News, verify 30 unread updates across 15 groups. Expand
   **Quest Atlas** and its four earlier updates. A sixth, already read
@@ -183,7 +231,7 @@ The frame mock exercises logic. Check rendering and interaction in the game.
   the reload with the same ID and verify the count stays unchanged.
 - Use disposable data for cleanup. Check cancellation, changes between
   preview and confirmation, Undo, and Back from a removed search hit.
-- While hovering or pressing a star, load an addon that sorts before it.
+- While hovering or pressing a subscription control, load an addon that sorts before it.
   Check the tooltip, the cancelled click and a fresh click. Repeat with
   Daily News actions. Verify old search results are disabled while typing.
 - Move the window with position saving disabled. Trigger an import and

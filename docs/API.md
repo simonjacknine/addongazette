@@ -1,7 +1,14 @@
-# Addon Gazette 1.1.1 · Provider API v1.1
+# Addon Gazette 1.2.0 · Provider API v1.1
 
 Publish patch notes with the addon you already ship. Gazette reads them locally
-on WoW Forever and gives players a searchable archive and an opt-in news feed.
+and gives players a searchable archive and an opt-in news feed.
+
+The [1.2.0 reader](../README.md#install) targets Retail, Classic Era (including
+Hardcore), Burning Crusade Classic Anniversary, Mists of Pandaria Classic and
+WoW Forever. The same API accepts schemas `1` and `1.1` on all five clients.
+Keep your addon's own Interface values. List `GazetteProvider.lua` exactly once
+in each relevant TOC and test your addon with Gazette enabled and disabled.
+Gazette stores data separately in each client installation.
 
 **Provider API v1.1 follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) for structured patch notes.**
 Each of the six standard headings maps to a distinct [change type](#structured-changes)
@@ -42,7 +49,7 @@ for subsequent releases. For plain text, use the starter below.
 2. Add `GazetteProvider.lua` to the file list of your TOC. Replace the sample
    release at the top of the file. No dependency or account setup is required.
 3. Enable both addons and reload. Run `/gazette check MyAddon` using your folder
-   name. Check a phrase in Search, then select the star to see unread news.
+   name. Check a phrase in Search, then select the star or **Subscribe** to see unread news.
 
 For the next update, add just the second record. This replaces only the
 `releases` table in the [starter](../examples/Basic/GazetteProvider.lua).
@@ -125,8 +132,8 @@ The v1.1 receiver also accepts published v1 providers. Their `new` and
 
 ## Release IDs and archive behavior
 
-Use one increasing ID sequence per technical addon name on WoW Forever. IDs
-can have gaps and must remain stable across updates, translations, and
+Use one increasing ID sequence per technical addon name. Reuse an ID for
+the same release across clients. IDs can have gaps and must remain stable across updates, translations, and
 downgrades. A version like `"2.1.0-beta2"` is display text. Gazette uses the
 numeric ID to compare releases. Assign a new ID when you want players who
 already imported a preview or release to receive revised notes.

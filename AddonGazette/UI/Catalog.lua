@@ -2,6 +2,7 @@ local _, NS = ...
 local UI, L, safe = NS.UI, NS.L, NS.SafeText
 local state = UI.state
 local inset, rowHeight, step = 38, 76, 84
+local starOn, starOff = "auctionhouse-icon-favorite", "auctionhouse-icon-favorite-off"
 -- Align the tabs with the visible parchment edge below the portrait header.
 local tabTop, tabHeight = 75, 34
 UI.catalogContentTop = tabTop + tabHeight + 24
@@ -19,7 +20,7 @@ local function matches(name, title, query)
     return query == "" or NS.Fold(name):find(query,1,true) or NS.Fold(title):find(query,1,true)
 end
 
--- Forever supplies Group for grouped modules in its own AddOnList.
+-- Some clients supply Group for grouped modules in their own AddOnList.
 local function hasParent(index, name)
     local parent = C_AddOns.GetAddOnMetadata(index, "Group")
     if not parent or parent == name or parent == "" then
@@ -31,7 +32,7 @@ end
 -- Never load an addon or write its metadata to the archive.
 local function unsupportedAddons(query)
     local entries = {}
-    if NS.IsDemo() or not C_AddOns or not C_AddOns.GetNumAddOns then return entries end
+    if NS.IsDemo() or not NS.CanListAddOns() then return entries end
     local known = {}
     for _, name in ipairs(NS.Catalog()) do known[name] = true end
     local metadata = C_AddOns.GetAddOnMetadata
@@ -71,7 +72,7 @@ end
 
 local function installedLogo(logo, icon, atlas)
     if icon and icon ~= "" and logo:SetTexture(tonumber(icon) or icon) then return end
-    if atlas and atlas ~= "" and C_Texture and C_Texture.GetAtlasInfo(atlas) then
+    if atlas and atlas ~= "" and UI.hasAtlas(atlas) then
         logo:SetAtlas(atlas, false)
     else
         logo:SetTexture(134400)
@@ -103,7 +104,11 @@ local function addCard(name, installed)
         card = CreateFrame("Button", nil, c)
         card:SetSize(width, rowHeight)
         card.backplate = card:CreateTexture(nil, "BACKGROUND")
-        card.backplate:SetAtlas("spellbook-item-backplate")
+        if UI.hasAtlas("spellbook-item-backplate") then
+            card.backplate:SetAtlas("spellbook-item-backplate")
+        else
+            card.backplate:SetColorTexture(1, 0.96, 0.80, 0.65)
+        end
         card.backplate:SetAllPoints(card)
         card.backplate:SetAlpha(0.25)
         card.logo = card:CreateTexture(nil, "ARTWORK")
@@ -113,19 +118,22 @@ local function addCard(name, installed)
         card.label = card:CreateFontString(nil, "ARTWORK", "SystemFont_Large")
         card.label:SetJustifyH("LEFT")
         card.label:SetPoint("LEFT", card.logo, "RIGHT", 12, 10)
-        card.label:SetWidth(width - 110)
         card.label:SetMaxLines(2)
         card.label:SetNonSpaceWrap(true)
         card.label:SetTextColor(0.20, 0.11, 0.05)
         card.info = card:CreateFontString(nil, "ARTWORK", "GameFontBlack")
         card.info:SetPoint("BOTTOMLEFT", 66, 8)
         card.info:SetJustifyH("LEFT")
-        card.info:SetWidth(width - 110)
         card.info:SetWordWrap(false)
-        card.star = CreateFrame("Button", nil, card)
-        card.star:SetSize(28, 28)
+        if UI.hasAtlas(starOn) and UI.hasAtlas(starOff) then
+            card.star = CreateFrame("Button", nil, card)
+            card.star:SetSize(28, 28)
+            card.star:SetHighlightAtlas(starOn, "ADD")
+        else
+            card.star = UI.button(card, 108)
+            card.textSubscription = true
+        end
         card.star:SetPoint("RIGHT", -8, 0)
-        card.star:SetHighlightAtlas("auctionhouse-icon-favorite", "ADD")
         UI.setPageClick(card.star, function()
             GameTooltip:Hide()
             UI.subscribe(card.addon)
@@ -167,6 +175,9 @@ local function addCard(name, installed)
     card:SetEnabled(not installed)
     card.star:SetShown(not installed)
     card.star:SetEnabled(not installed)
+    local textWidth = width - 82 - (installed and 0 or card.star:GetWidth())
+    card.label:SetWidth(textWidth)
+    card.info:SetWidth(textWidth)
     card.addon, card.installed = name, installed
     card.logo:SetTexCoord(0, 1, 0, 1)
     if installed then
@@ -176,7 +187,12 @@ local function addCard(name, installed)
     else
         card.label:SetText(safe(NS.Title(name)))
         card.info:SetText(statusLine(name))
-        card.star:SetNormalAtlas(NS.IsSubscribed(name) and "auctionhouse-icon-favorite" or "auctionhouse-icon-favorite-off")
+        local subscribed = NS.IsSubscribed(name)
+        if card.textSubscription then
+            card.star:SetText(L(subscribed and "Subscribed" or "Subscribe"))
+        else
+            card.star:SetNormalAtlas(subscribed and starOn or starOff)
+        end
         UI.setLogo(card.logo, name)
     end
     local errorState = NS.Status(name) and NS.Status(name).error
@@ -189,7 +205,7 @@ local function indexView()
     local c = w.content
     for index, category in ipairs(tabs) do
         local selected = state.category == category[1]
-        w.catalogTabs[index]:SetTabSelected(selected)
+        w.catalogTabs[index]:SetGazetteSelected(selected)
         if selected then w.catalogHeading:SetText(category[2]) end
     end
     c.offset = 68
@@ -287,19 +303,17 @@ end
 
 function UI.createCatalog(w)
     w.catalogPaper = w:CreateTexture(nil, "ARTWORK")
-    w.catalogPaper:SetAtlas("spellbook-Page-Right-C60")
+    if UI.hasAtlas("spellbook-Page-Right-C60") then
+        w.catalogPaper:SetAtlas("spellbook-Page-Right-C60")
+    else
+        -- All catalog text is ink-coloured, including empty states.
+        w.catalogPaper:SetColorTexture(0.90, 0.82, 0.65, 1)
+    end
     w.catalogPaper:SetPoint("TOPLEFT", 7, -65)
     w.catalogPaper:SetPoint("BOTTOMRIGHT", -7, 9)
     w.catalogTabs = {}
     for index, category in ipairs(tabs) do
-        local button = CreateFrame("Button", nil, w, "TabSystemTopButtonTemplate")
-        button:SetSize(44, tabHeight)
-        button:HandleRotation()
-        button.Icon:SetTexture(category[3])
-        button.Icon:Show()
-        button.IconMask:Show()
-        button:SetSquareMode(true)
-        button:SetTooltipText(category[2])
+        local button = UI.categoryTab(w, category[3], category[2], tabHeight)
         local x = 76+(index-1)*46+(index>1 and 12 or 0)
         if category[1] == "unsupported" then
             w.unsupportedTab = button
@@ -328,8 +342,13 @@ function UI.createCatalog(w)
     w.catalogCount = c:CreateFontString(nil, "ARTWORK", "GameFontBlack")
     w.catalogCount:SetPoint("RIGHT", w.catalogHeading, "LEFT", UI.contentWidth - 2*inset, 0)
     w.catalogDivider = c:CreateTexture(nil, "ARTWORK")
-    w.catalogDivider:SetAtlas("spellbook-divider")
-    w.catalogDivider:SetSize(UI.contentWidth - 36, 11)
+    if UI.hasAtlas("spellbook-divider") then
+        w.catalogDivider:SetAtlas("spellbook-divider")
+        w.catalogDivider:SetSize(UI.contentWidth - 36, 11)
+    else
+        w.catalogDivider:SetColorTexture(0.38, 0.25, 0.12, 0.75)
+        w.catalogDivider:SetSize(UI.contentWidth - 36, 2)
+    end
     w.catalogDivider:SetPoint("TOPLEFT", 18, -42)
 
     w.catalogSearch = UI.searchBox(w, "catalogQuery", 265)

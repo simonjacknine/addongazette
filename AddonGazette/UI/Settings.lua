@@ -20,7 +20,7 @@ local function describe(button, entry, number, detail)
 end
 
 function NS.SetupSettings()
-    if not Settings or not Settings.RegisterCanvasLayoutCategory then return end
+    if not Settings or not Settings.RegisterCanvasLayoutCategory or not Settings.RegisterAddOnCategory then return end
     local panel = CreateFrame("Frame")
     local checks = {}
     local function heading(label, top, left)

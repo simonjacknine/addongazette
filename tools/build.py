@@ -5,6 +5,11 @@ import re
 import zipfile
 from pathlib import Path
 
+if __package__:
+    from .clients import CLIENTS, check_interfaces
+else:
+    from clients import CLIENTS, check_interfaces
+
 ROOT = Path(__file__).resolve().parents[1]
 EXAMPLES = ROOT / "examples"
 MARKER = "-- Addon Gazette API v1.1."
@@ -28,8 +33,21 @@ def example_files(sync=False):
                 raise ValueError(f"{path} has a stale adapter. Run tools/build.py --sync")
             path.write_text(expected)
         folder = "GazetteExample" + name
-        yield f"{folder}/{folder}.toc", path.with_name(name + ".toc").read_bytes()
+        toc = path.with_name(name + ".toc")
+        check_interfaces(toc.read_text(encoding="utf-8-sig").splitlines(), toc.name)
+        yield f"{folder}/{folder}.toc", toc.read_bytes()
         yield f"{folder}/GazetteProvider.lua", expected.encode()
+
+
+def fixture_files():
+    interfaces = ", ".join(client.interface for client in CLIENTS)
+    lua = (ROOT / "tests/provider_fixture.lua").read_bytes()
+    for folder, schema in (("GazetteTestV1", "1"), ("GazetteTestV11", "1.1")):
+        toc = (f"## Interface: {interfaces}\n## Title: Gazette Test - Schema {schema}\n"
+               "## Version: 1.0.0\n## X-AddonGazette: 1\n\nGazetteProvider.lua\n")
+        yield f"{folder}/{folder}.toc", toc.encode()
+        yield f"{folder}/GazetteProvider.lua", lua
+        yield f"{folder}/LICENSE", (ROOT / "LICENSE").read_bytes()
 
 
 def pack(path, entries):
@@ -83,17 +101,21 @@ def build_site():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--sync", action="store_true", help="copy the Basic adapter to other providers")
+    parser.add_argument("--test-providers", action="store_true", help="also build a separate in-game schema test ZIP")
     args = parser.parse_args()
-    files = list(example_files(args.sync))
-    pack(EXAMPLES / "GazetteExamples.zip", files)
     runtime = [(p.relative_to(ROOT).as_posix(), p.read_bytes())
                for p in sorted((ROOT / "AddonGazette").rglob("*")) if p.suffix in (".lua", ".toc", ".tga")]
     runtime.append(("AddonGazette/LICENSE", (ROOT / "LICENSE").read_bytes()))
     manifest = (ROOT / "AddonGazette/AddonGazette.toc").read_text(encoding="utf-8")
+    check_interfaces(manifest.splitlines(), "AddonGazette.toc")
     version = re.search(r"^## Version: (\d+\.\d+\.\d+)$", manifest, re.MULTILINE)
     if not version:
         raise ValueError("Missing or invalid Gazette version in AddonGazette.toc")
+    files = list(example_files(args.sync))
+    pack(EXAMPLES / "GazetteExamples.zip", files)
     pack(ROOT / f"dist/AddonGazette-{version[1]}.zip", runtime)
+    if args.test_providers:
+        pack(ROOT / "dist/GazetteTestProviders.zip", fixture_files())
     build_site()
 
 

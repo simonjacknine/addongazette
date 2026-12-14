@@ -90,23 +90,16 @@ local function stopDrag(self)
     end
 end
 
-local function createTabs()
+local function createTabs(w)
     for i, data in ipairs(UI.tabs) do
-        local tab = CreateFrame("Frame", nil, w, "LargeSideTabButtonTemplate")
+        local tab = UI.sideTab(w, data)
         data.frame = tab
         tab:SetFrameLevel(w:GetFrameLevel() + 2)
-        tab:EnableMouse(true)
-        tab.Icon:SetTexture(data.icon)
-        tab:SetFillToInterior(true)
-        tab.tooltipText = data.label
         if i == 1 then
             tab:SetPoint("TOPLEFT", w, "TOPRIGHT", 0, -58)
         else
             tab:SetPoint("TOPLEFT", UI.tabs[i-1].frame, "BOTTOMLEFT", 0, -2)
         end
-        tab:SetCustomOnMouseUpHandler(function(_, button, inside)
-            if button == "LeftButton" and inside then UI.navigate(data.key) end
-        end)
     end
     w.badge = UI.tabs[1].frame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     w.badge:SetPoint("BOTTOMRIGHT", -5, 6)
@@ -115,8 +108,7 @@ local function createTabs()
 end
 
 local function createWindow()
-    w = CreateFrame("Frame", "AddonGazetteWindow", UIParent, "PortraitFrameTemplate")
-    UI.window = w
+    local w = CreateFrame("Frame", "AddonGazetteWindow", UIParent, "PortraitFrameTemplate")
     w:Hide()
     w:SetSize(UI.width, UI.height)
     w:SetFrameStrata("DIALOG")
@@ -128,12 +120,13 @@ local function createWindow()
     w:SetScript("OnDragStart", function(self) self.dragging = true; self:StartMoving() end)
     w:SetScript("OnDragStop", stopDrag)
     w:HookScript("OnHide", stopDrag)
-    w:SetPortraitTextureRaw(UI.media .. "AddonGazette.tga")
-    tinsert(UISpecialFrames, w:GetName())
-    createTabs()
+    if w.SetPortraitTextureRaw then w:SetPortraitTextureRaw(UI.media .. "AddonGazette.tga") end
+    createTabs(w)
 
     local scroll = CreateFrame("ScrollFrame", "AddonGazetteScrollFrame", w, "ScrollFrameTemplate")
-    scroll.ScrollBar:SetHideIfUnscrollable(true)
+    if scroll.ScrollBar and scroll.ScrollBar.SetHideIfUnscrollable then
+        scroll.ScrollBar:SetHideIfUnscrollable(true)
+    end
     scroll:SetPoint("TOPLEFT", 30, -90)
     scroll:SetPoint("BOTTOMRIGHT", -48, 58)
     scroll:EnableMouseWheel(true)
@@ -155,6 +148,8 @@ local function createWindow()
     w.previous:SetPoint("RIGHT", w.next, "LEFT", -5, 0)
     w.page = w:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
     w.page:SetPoint("RIGHT", w.previous, "LEFT", -10, 0)
+    tinsert(UISpecialFrames, w:GetName())
+    return w
 end
 
 function UI.refresh(resetScroll)
@@ -183,7 +178,7 @@ function UI.refresh(resetScroll)
     w.badge:SetText(tostring(count))
     for _, tab in ipairs(UI.tabs) do
         local selected = tab.key == state.view
-        tab.frame:SetChecked(selected)
+        tab.frame:SetGazetteSelected(selected)
         if selected then
             local title = NS.IsDemo() and "Addon Gazette · " .. L("Demo") or "Addon Gazette"
             w:SetTitle(title .. "  ·  " .. tab.label)
@@ -211,7 +206,10 @@ function NS.Refresh()
 end
 
 function NS.Open(view)
-    if not w then createWindow() end
+    if not w then
+        w = createWindow()
+        UI.window = w
+    end
     if view == "news" or (not w:IsShown() and state.view == "news") then state.news = nil end
     if not w:IsShown() then
         offsetX, offsetY = NS.DB.windowX, NS.DB.windowY

@@ -194,6 +194,33 @@ class GazetteTests(unittest.TestCase):
             assert(NS.DB.pageSize==10 and AddonGazette.apiVersion==1 and AddonGazette.apiMinorVersion==1)
         """)
 
+    def test_api_preview_does_not_hide_the_live_clients_update(self):
+        self.load(ADDON / "GazetteProvider.lua", "AddonGazette")
+        self.lua.execute("""
+            for _, locale in ipairs({"enUS","deDE"}) do
+                function GetLocale() return locale end
+                local name="AddonGazette"
+                local saved={subscriptions={[name]=true}}
+                start(saved)
+                assert(NS.RegisterGazette())
+                local archive=saved.addons[name]
+                local previous=archive.releases[1001001]
+                local current=archive.releases[1002000]
+                -- The local API preview shipped 1.1.1 notes under a provisional ID.
+                previous.id,previous.version=1002000,"1.2.0"
+                archive.releases[1002000],archive.releases[1001001]=previous,nil
+                archive.unread={}
+                start(saved)
+                assert(NS.RegisterGazette())
+                assert(NS.GetRelease(name,1002000).headline==current.headline)
+                assert(NS.GetRelease(name,1001001).version=="1.1.1")
+                assert(not NS.IsUnread(name,1001001) and NS.IsUnread(name,1002000))
+                NS.SetUnread(name,1002000,false)
+                start(saved)
+                assert(NS.RegisterGazette() and NS.NewsCount()==0)
+            end
+        """)
+
     def test_gazette_keeps_all_external_queue_slots_and_one_catalog_entry(self):
         self.lua.execute("""
             AddonGazettePendingV1 = {}
@@ -221,7 +248,7 @@ class GazetteTests(unittest.TestCase):
 
     def load_window(self):
         self.load(ADDON / "Core/SettingsText.lua", "AddonGazette")
-        for module in ("Navigation", "PatchNotes", "Catalog", "NewsList", "DailyNews", "Search", "Window"):
+        for module in ("Navigation", "Compat", "PatchNotes", "Catalog", "NewsList", "DailyNews", "Search", "Window"):
             self.load(ADDON / f"UI/{module}.lua", "AddonGazette")
 
     def open_ui(self):

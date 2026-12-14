@@ -8,7 +8,8 @@ the prompt below. If the assistant cannot open links, attach this file and the
 relevant examples from the [Gazette repository](https://github.com/simonjacknine/addongazette).
 
 ```text
-Make this WoW Forever addon share its patch notes through Addon Gazette API v1.1.
+Make this WoW addon share its patch notes through Addon Gazette API v1.1.
+Keep my existing client support. Load the provider once in each applicable TOC.
 Follow https://raw.githubusercontent.com/simonjacknine/addongazette/main/docs/AI_START.md
 
 Reuse my release notes, translations and build process. Preserve published release IDs.
@@ -21,7 +22,8 @@ Give me the exact /gazette check command for my addon. Leave publishing to me.
 
 ## 1. Inspect the target addon
 
-Find the WoW Forever TOC, the exact installed folder name, the final version
+Check each shipped TOC and preserve its Interface values.
+Find the exact installed folder name, the final version
 after packaging, the release notes and their languages. Check the build scripts,
 packaging exclusions and workflows. Search for `AddonGazette.Register`,
 `AddonGazettePendingV1` and `GazetteProvider.lua` before adding anything.
@@ -118,5 +120,5 @@ checks that passed or remain unverified. Give the author a ready-to-run
 `/gazette check MyAddon` command with their real folder name. With both addons
 enabled, reload, confirm `ready` and the installed version, then search for a
 specific phrase from the notes. Find the addon in **Addon Catalog**, select
-its star and check **Daily News** for an eligible unread release. Check startup
+its star or **Subscribe** and check **Daily News** for an eligible unread release. Check startup
 with Gazette disabled as well. Report in-game checks separately from CLI results.

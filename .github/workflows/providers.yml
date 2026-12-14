@@ -37,7 +37,8 @@ jobs:
       - name: Stage a test addon for the release workflow
         run: |
           mkdir -p dist/Atlas
-          printf '## Interface: 16001\n## Version: 1.0.0\nGazetteProvider.lua\n' > dist/Atlas/Atlas.toc
+          sed -n '/^## Interface:/p' AddonGazette/AddonGazette.toc > dist/Atlas/Atlas.toc
+          printf '## Version: 1.0.0\nGazetteProvider.lua\n' >> dist/Atlas/Atlas.toc
       - name: Generate from the repository changelog
         id: generate
         uses: ./
@@ -114,8 +115,11 @@ jobs:
 
           ## Install or update
 
-          Copy the `AddonGazette` folder into `World of Warcraft/_forever_/Interface/AddOns/`.
-          Enable Addon Gazette, run `/reload` and open `/gazette`.
+          Use this ZIP for Retail, Classic Era (including Hardcore), Burning Crusade
+          Classic Anniversary, Mists of Pandaria Classic and WoW Forever.
+          Extract it into `Interface/AddOns/` in the [matching client folder](https://github.com/simonjacknine/addongazette#install).
+          Check for `AddonGazette/AddonGazette.toc`, enable Gazette and open `/gazette`.
+          Each participating addon has its own client support.
           INSTALL
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: github.event_name == 'push' && github.ref_type == 'tag'

@@ -1,8 +1,12 @@
 # Publish your first update
 
-You can add patch notes to an existing WoW Forever addon without making
+You can add patch notes to an existing WoW addon without making
 Gazette a dependency. Players who use Gazette get a searchable history and
 can opt into Daily News.
+
+Check the [client list and install paths](../README.md#install). Keep the
+Interface values your addon already supports. If you ship separate TOCs,
+load the provider once in each applicable file.
 
 ## Choose a starting point
 
@@ -36,12 +40,12 @@ Choose plain notes or structured changes with automatic text fallbacks.
    the version players will see, and one string per line. Leave the adapter below it alone.
 4. With both addons enabled, reload and run `/gazette check MyAddon`.
    Use your exact folder name. Check the version and find a distinctive phrase
-   in **Search**. Select the star on your card to see unread updates.
+   in **Search**. Select the star or **Subscribe** on your card to see unread updates.
 
 For reproducible builds, these links point to the API v1.1 snapshots of the
 [starter](https://raw.githubusercontent.com/simonjacknine/addongazette/66d47ca7fdfa7018fd8f6d12f82c2a7e8090f971/examples/Basic/GazetteProvider.lua)
-and the [five example addons](https://raw.githubusercontent.com/simonjacknine/addongazette/66d47ca7fdfa7018fd8f6d12f82c2a7e8090f971/examples/GazetteExamples.zip).
-The links on the project home page follow the latest source.
+and the [original Forever examples](https://raw.githubusercontent.com/simonjacknine/addongazette/66d47ca7fdfa7018fd8f6d12f82c2a7e8090f971/examples/GazetteExamples.zip).
+For all five clients, use the [current example ZIP](../examples/GazetteExamples.zip).
 
 ## Next release
 

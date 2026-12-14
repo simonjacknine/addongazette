@@ -1,6 +1,6 @@
 # Generate patch notes at release time
 
-**Addon Gazette 1.1.1 · API v1.1** · [Provider studio](https://simonjacknine.github.io/addongazette/) · [Ready-to-use workflow](provider-generate.yml) · [Action inputs](../action.yml)
+**Addon Gazette 1.2.0 · API v1.1** · [Provider studio](https://simonjacknine.github.io/addongazette/) · [Ready-to-use workflow](provider-generate.yml) · [Action inputs](../action.yml)
 
 The changelog importer follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/).
 It maps all six standard headings to [API v1.1 change types](API.md#structured-changes).
@@ -33,8 +33,12 @@ Changing the ID of an old release can duplicate it or hide a later update.
    has read-only repository access. Publishing to your distribution channels
    stays in your hands.
 
+The sample below targets [all five live clients](../README.md#install).
+Use only your addon's tested Interface values. For separate packages, validate
+each final TOC and ZIP.
+
 ```text
-## Interface: 16001
+## Interface: 11509, 20506, 50504, 16001, 120107
 ## Title: My Addon
 ## Version: @project-version@
 GazetteProvider.lua

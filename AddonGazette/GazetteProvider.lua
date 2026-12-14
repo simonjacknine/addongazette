@@ -12,6 +12,21 @@ function NS.RegisterGazette()
     -- Add new releases first. Keep published IDs and translations together.
     local releases = {
         {
+            id=1002000, version="1.2.0", date="2026-12-14",
+            headline=german and "Ein Paket für fünf WoW-Clients" or "One package for five WoW clients",
+            changes={
+                change("added",
+                    "Install the same ZIP on Retail, Classic Era (including Hardcore), Burning Crusade Classic Anniversary, Mists of Pandaria Classic and WoW Forever.",
+                    "Dasselbe ZIP funktioniert für Retail, Classic Era (inklusive Hardcore), Burning Crusade Classic Anniversary, Mists of Pandaria Classic und WoW Forever."),
+                change("changed",
+                    "The minimap book, catalog and Daily News adapt to the controls available in your client.",
+                    "Das Minimap-Buch, der Katalog und die Tagesmeldungen passen sich den verfügbaren Bedienelementen deines Clients an."),
+                change("changed",
+                    "Your archive and subscriptions stay local to each client. Participating addons may support different clients.",
+                    "Archiv und Abos bleiben je Client getrennt. Welche Clients ein teilnehmendes Addon unterstützt, hängt vom jeweiligen Addon ab."),
+            },
+        },
+        {
             id=1001001, version="1.1.1", date="2026-12-14",
             headline=german and "Änderungen gezielter finden" or "Find the changes you need",
             changes={

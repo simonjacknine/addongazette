@@ -1,7 +1,7 @@
 -- Minimap launcher and Settings canvas. Both use account-wide preferences
 -- initialized by Startup.lua.
 local _, NS = ...
-local L = NS.L
+local UI, L = NS.UI, NS.L
 
 local function positionButton(button)
     local angle = NS.DB.minimapAngle
@@ -14,7 +14,9 @@ local function positionButton(button)
 end
 
 local function createMinimapButton(openSettings)
-    local button = CreateFrame("Button", "AddonGazetteMinimapButton", Minimap, "MiniMapButtonTemplate")
+    local template = "MiniMapButtonTemplate"
+    local button = CreateFrame("Button", "AddonGazetteMinimapButton", Minimap,
+        UI.hasTemplate(template) and template or nil)
     button:SetSize(34, 34)
     button:SetFrameLevel(Minimap:GetFrameLevel() + 8)
     button:RegisterForClicks("LeftButtonUp", "RightButtonUp", "MiddleButtonUp")
@@ -32,7 +34,7 @@ local function createMinimapButton(openSettings)
 
     local border = button:CreateTexture(nil, "OVERLAY")
     local atlas = "ui-hud-minimap-frame-cycle-c60"
-    if C_Texture and C_Texture.GetAtlasInfo(atlas) then
+    if UI.hasAtlas(atlas) then
         border:SetAtlas(atlas)
         border:SetAllPoints()
     else
@@ -114,7 +116,9 @@ function NS.SetupLauncher()
     local category = NS.SetupSettings()
     if Minimap then
         launcher = createMinimapButton(function()
-            if category then Settings.OpenToCategory(category:GetID()) end
+            if category and category.GetID and Settings and Settings.OpenToCategory then
+                Settings.OpenToCategory(category:GetID())
+            end
         end)
         NS.UpdateLauncher()
     end

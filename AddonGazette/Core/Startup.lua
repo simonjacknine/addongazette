@@ -62,7 +62,6 @@ frame:SetScript("OnEvent", function(self, event, first, isReloadingUi)
         if type(AddonGazetteDB) ~= "table" then AddonGazetteDB = {} end
         NS.StartArchive(AddonGazetteDB)
         NS.RegisterGazette()
-        NS.SetupLauncher()
         if IsLoggedIn() then
             -- When loaded mid-session we may have missed world entry.
             -- Allow normal notifications without assuming a fresh login.
@@ -81,6 +80,8 @@ frame:SetScript("OnEvent", function(self, event, first, isReloadingUi)
                 NS.ToggleLive()
             end
         end
+        -- Keep the command usable even if an optional launcher cannot initialize.
+        NS.SetupLauncher()
     elseif event == "PLAYER_ENTERING_WORLD" then
         -- PLAYER_LOGIN fires on /reload too. Only the first world entry
         -- decides whether this UI session may open the window automatically.

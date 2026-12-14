@@ -61,10 +61,20 @@ local function toggle(row)
 end
 
 local function makeFold(c)
-    local button = CreateFrame("Button", nil, c, "ExpandBarTemplate")
+    local template = "ExpandBarTemplate"
+    local button = CreateFrame("Button", nil, c, UI.hasTemplate(template) and template or nil)
     -- Route arrow clicks through the same revision check as the entire row.
-    button.ExpandButton:EnableMouse(false)
-    button.ExpandButton:SetSize(24, 24)
+    if button.ExpandButton and button.ExpandButton.SetExpandedState then
+        button.ExpandButton:EnableMouse(false)
+        button.ExpandButton:SetSize(24, 24)
+    else
+        if button.ExpandButton then button.ExpandButton:Hide() end
+        local background = button:CreateTexture(nil, "BACKGROUND")
+        background:SetAllPoints()
+        background:SetColorTexture(0.25, 0.30, 0.33, 0.55)
+        button.indicator = button:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
+        button.indicator:SetPoint("RIGHT", -16, 0)
+    end
     UI.setPageClick(button, function(self) self.activate() end)
     local highlight = button:CreateTexture(nil, "HIGHLIGHT")
     highlight:SetTexture("Interface/Buttons/UI-Listbox-Highlight2")
@@ -118,7 +128,8 @@ local function drawFold(row)
     if primary and row.index > 1 then UI.divider() end
     button:SetSize(UI.contentWidth - inset, primary and 56 or 32)
     button:SetPoint("TOPLEFT", c, "TOPLEFT", inset, -top - (primary and 9 or 0))
-    button.ExpandButton:SetExpandedState(row.expanded)
+    if button.indicator then button.indicator:SetText(row.expanded and "-" or "+")
+    else button.ExpandButton:SetExpandedState(row.expanded) end
     button.activate = function() toggle(row) end
     button.logo:SetShown(primary)
     button.count:SetShown(primary)
@@ -275,10 +286,17 @@ function UI.createNews(w)
     w.newsHeader = header
     header:SetSize(UI.contentWidth, 46)
     header:SetPoint("TOPLEFT", 30, -30)
-    local divider = CreateFrame("Frame", nil, header, "BarDividerTemplate")
+    local divider
+    if UI.hasTemplate("BarDividerTemplate") then
+        divider = CreateFrame("Frame", nil, header, "BarDividerTemplate")
+        if divider.SetMarginSpacing then divider:SetMarginSpacing(0) end
+    else
+        divider = header:CreateTexture(nil, "ARTWORK")
+        divider:SetHeight(2)
+        divider:SetColorTexture(0.75, 0.55, 0.25, 0.8)
+    end
     divider:SetWidth(UI.contentWidth)
     divider:SetPoint("CENTER", header, "BOTTOM")
-    divider:SetMarginSpacing(0)
 
     w.collapseAll = UI.button(header, 152, function() setAll("collapsed") end, L("Collapse all"))
     w.collapseAll:SetPoint("RIGHT", -4, 0)

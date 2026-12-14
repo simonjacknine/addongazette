@@ -26,7 +26,9 @@ class PublisherTests(unittest.TestCase):
             "CF_API_TOKEN": "test-token",
         }
         self.files = {
-            "AddonGazette/AddonGazette.toc": b"## Version: 1.2.3\n## Interface: 16001\nGazetteProvider.lua\n",
+            "AddonGazette/AddonGazette.toc": (
+                b"## Version: 1.2.3\n## Interface: 120107,11509, 20506, 50504, 16001\nGazetteProvider.lua\n"
+            ),
             "AddonGazette/GazetteProvider.lua": b"-- provider\n",
             "AddonGazette/Media/AddonGazette.tga": b"\x00\r\n\xff",
             "AddonGazette/LICENSE": b"MIT\n",
@@ -42,7 +44,16 @@ class PublisherTests(unittest.TestCase):
             "body": "## Neu\n- Übersicht",
             "assets": [self.asset],
         }
-        self.versions = [{"name": "1.60.1", "id": 123}]
+        # Version IDs are assigned by CurseForge, independently of client type and interface.
+        self.versions = [
+            {"name": "1.60.1", "id": 123, "gameVersionTypeID": 88568},
+            {"name": "12.1.7", "id": 456, "gameVersionTypeID": 517},
+            {"name": "2.5.6", "id": 789, "gameVersionTypeID": 73246},
+            {"name": "5.5.4", "id": 321, "gameVersionTypeID": 79434},
+            {"name": "1.15.9", "id": 654, "gameVersionTypeID": 67408},
+            {"name": "12.1.7", "id": 999, "gameVersionTypeID": 90000},
+        ]
+        self.previous_refs = []
         self.writes = []
         self.reserved = False
         for mock in (
@@ -81,6 +92,8 @@ class PublisherTests(unittest.TestCase):
         )
 
     def github(self, path, *args, binary=False):
+        if path == f"git/matching-refs/tags/curseforge/{self.tag}/":
+            return self.previous_refs
         if path == "git/refs":
             self.assertEqual(
                 args,
@@ -88,7 +101,7 @@ class PublisherTests(unittest.TestCase):
                     "--method",
                     "POST",
                     "-f",
-                    f"ref=refs/tags/curseforge/{self.tag}/Forever",
+                    f"ref=refs/tags/curseforge/{self.tag}/All",
                     "-f",
                     f"sha={self.sha}",
                 ),
@@ -108,8 +121,6 @@ class PublisherTests(unittest.TestCase):
     def curseforge(self, path, data=None, content_type=None):
         if path == "/game/versions":
             return self.versions
-        if path == "/game/version-types":
-            return [{"id": 2, "slug": "wow-forever"}, {"id": 3, "slug": "wow-ptr"}]
         self.assertTrue(self.reserved)
         self.assertEqual(path, "/projects/1870178/upload-file")
         self.assertTrue(content_type.startswith("multipart/form-data; boundary="))
@@ -127,7 +138,7 @@ class PublisherTests(unittest.TestCase):
         payload = self.writes[0]
         self.assertIn(self.data, payload)
         self.assertIn(b'filename="AddonGazette-1.2.3.zip"', payload)
-        self.assertIn(b'"gameVersions": [123]', payload)
+        self.assertIn(b'"gameVersions": [654, 789, 321, 123, 456]', payload)
         self.assertIn(b'"changelogType": "markdown"', payload)
         self.assertIn("Übersicht".encode(), payload)
 
@@ -226,16 +237,57 @@ class PublisherTests(unittest.TestCase):
         pub.run(self.tag, publish=True)
         self.assertIn(b'filename="AddonGazette-1.2.3-hotfix.zip"', self.writes[0])
 
-    def test_version_resolution_requires_one_forever_match(self):
-        self.versions = []
-        with self.assertRaises(pub.PublishError):
+    def test_wrong_flavor_ambiguous_missing_or_reused_version_id_aborts_before_reservation(self):
+        original = self.versions
+        for rows in (
+            original[1:], original[:1] + original[2:], original + [original[1]],
+            *([dict(original[0], id=value)] + original[1:] for value in (0, -1, True, "123", 456)),
+            [dict(original[0], gameVersionTypeID=67408)] + original[1:],
+        ):
+            self.versions = rows
+            with self.subTest(rows=rows), self.assertRaises(pub.PublishError):
+                pub.run(self.tag, publish=True)
+            self.assertFalse(self.reserved)
+            self.assertFalse(self.writes)
+
+    def test_rejects_repeated_missing_unknown_or_malformed_interfaces(self):
+        toc = "AddonGazette/AddonGazette.toc"
+        original = self.files[toc]
+        for replacement in (b"", b"11509,", b"123456,", b"120107,120107,", b"120107,,",
+                            b"120107,\n## Interface: ", b"16001\n## interface: 120107,"):
+            self.files[toc] = original.replace(b"120107,", replacement)
+            self.tree = self.source_tree()
+            self.package()
+            with self.subTest(value=replacement), self.assertRaisesRegex(pub.PublishError, "Interface"):
+                pub.run(self.tag, publish=True)
+        self.assertFalse(self.reserved)
+        pub.curseforge.assert_not_called()
+
+    def test_existing_forever_reservation_blocks_universal_upload(self):
+        self.previous_refs = [{"ref": f"refs/tags/curseforge/{self.tag}/Forever"}]
+        with self.assertRaisesRegex(pub.PublishError, "reserve"):
             pub.run(self.tag, publish=True)
-        self.versions = [
-            {"name": "1.60.1", "id": 44, "gameVersionTypeID": 3},
-            {"name": "1.60.1", "id": 99, "gameVersionTypeID": 2},
-        ]
-        self.assertEqual(pub.forever_id(), 99)
-        self.versions.append(self.versions[1])
+        self.assertFalse(self.reserved)
+        self.assertFalse(self.writes)
+
+    def test_versions_only_needs_no_release_and_performs_no_writes(self):
+        pub.run("", publish=False)
+        pub.github.assert_not_called()
+        pub.curseforge.assert_called_once_with("/game/versions")
+        self.assertFalse(self.writes)
+        with self.assertRaises(pub.PublishError):
+            pub.run("", publish=True)
+
+    def test_legacy_release_is_still_available_for_read_only_validation(self):
+        self.tag = "v1.1.1"
+        self.release["tag_name"] = self.tag
+        self.asset["name"] = "AddonGazette-1.1.1.zip"
+        self.files["AddonGazette/AddonGazette.toc"] = b"## Version: 1.1.1\n## Interface: 16001\nGazetteProvider.lua\n"
+        self.tree = self.source_tree()
+        self.package()
+        self.versions = self.versions[:1]
+        pub.run(self.tag)
+        os.environ["GITHUB_REF"] = "refs/tags/" + self.tag
         with self.assertRaises(pub.PublishError):
             pub.run(self.tag, publish=True)
         self.assertFalse(self.reserved)

@@ -7,8 +7,12 @@ If you already maintain a `CHANGELOG.md`, [generate the provider at build time](
 or import the file in [Provider Studio](https://simonjacknine.github.io/addongazette/).
 
 [Download all five runnable projects](https://raw.githubusercontent.com/simonjacknine/addongazette/main/examples/GazetteExamples.zip) or copy just the Lua file you need. The ZIP contains five separate
-addon folders. Extract them into `_forever_/Interface/AddOns`, enable the
+addon folders. Extract them into `Interface/AddOns` in your
+[client folder](../README.md#install), enable the
 examples you want and reload. For instance, run `/gazette check GazetteExampleStructured`.
+
+All five examples use the reader's client list. Keep your own addon's supported
+Interface values when copying an example.
 
 ## Basic
 

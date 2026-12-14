@@ -50,6 +50,17 @@ jobs:
           mode: verify-zip
           toc: '${{ runner.temp }}/gazette-build/MyAddon/MyAddon.toc'
           archive: '${{ runner.temp }}/gazette-build/MyAddon.zip'
+      - name: Prepare release notes for GitHub
+        id: notes
+        uses: simonjacknine/addongazette@dc74a3c6d63e806f241f1df4a2f6187af3eb2998
+        with:
+          mode: release-notes
+          changelog: 'CHANGELOG.md'
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: 'MyAddon-release-notes'
+          path: ${{ steps.notes.outputs.release-notes-path }}
+          if-no-files-found: error
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: 'MyAddon-package'

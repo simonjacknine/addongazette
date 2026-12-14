@@ -15,6 +15,10 @@ on:
         description: Use changelog or github
         type: string
         default: changelog
+      format-check:
+        description: Optional changelog style check (off, warn, strict)
+        type: string
+        default: 'off'
       allow-drafts:
         type: boolean
         default: false
@@ -86,6 +90,7 @@ jobs:
           tag: ${{ inputs.tag }}
           tag-suffix: ${{ inputs.tag-suffix }}
           allow-drafts: ${{ inputs.allow-drafts }}
+          format-check: ${{ inputs.format-check }}
           toc: ${{ runner.temp }}/gazette-stage/${{ inputs.addon }}/${{ inputs.addon }}.toc
           content-locale: ${{ inputs.content-locale }}
           translations: ${{ inputs.translations }}
@@ -107,6 +112,20 @@ jobs:
           mode: verify-zip
           toc: ${{ runner.temp }}/gazette-stage/${{ inputs.addon }}/${{ inputs.addon }}.toc
           archive: ${{ runner.temp }}/gazette-stage/${{ inputs.addon }}.zip
+      - name: Prepare release notes from the tagged section
+        if: inputs.source == 'changelog'
+        id: notes
+        uses: simonjacknine/addongazette@dc74a3c6d63e806f241f1df4a2f6187af3eb2998
+        with:
+          mode: release-notes
+          tag: ${{ inputs.tag }}
+          tag-suffix: ${{ inputs.tag-suffix }}
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: inputs.source == 'changelog'
+        with:
+          name: ${{ inputs.addon }}-release-notes
+          path: ${{ steps.notes.outputs.release-notes-path }}
+          if-no-files-found: error
       - id: digest
         working-directory: ${{ runner.temp }}/gazette-stage
         run: echo "sha256=$(sha256sum "$ADDON.zip" | cut -d ' ' -f1)" >> "$GITHUB_OUTPUT"

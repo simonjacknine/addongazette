@@ -1,12 +1,12 @@
-# Moving an existing provider to 1.0.0
+# Moving an existing provider to API v1.1
 
 Moving to automatic release builds? [Export your current provider](GENERATION.md#migrate-a-provider)
 with `gazette migrate`. Review the detected file before allowing it to run.
 This keeps the source untouched and prepares a ledger, translated changelogs,
 a replacement provider and a workflow for review.
 
-1. Keep the technical folder name, API version 1, schema version 1 and existing numeric IDs. Gaps are allowed. Keep the ID of each translation aligned.
-2. Continue serving your existing format. To add type filtering, supply `changes` on new releases. Use the [structured adapter](../examples/Structured/GazetteProvider.lua) to derive a plain text fallback, or provide it yourself.
+1. Keep your folder name and published IDs across languages. Replace the adapter with the [v1.1 starter](../examples/Basic/GazetteProvider.lua) or regenerate it. New providers use `schemaVersion = 1.1`. The receiver reports major `apiVersion = 1` and minor `apiMinorVersion = 1`. The queue stays `AddonGazettePendingV1`.
+2. Map `new` to `added` and `improved` to `changed` for structured entries. Use [the six standard categories](API.md#structured-changes) for new releases. Keep `important` for player alerts. Use the [structured adapter](../examples/Structured/GazetteProvider.lua) to derive a plain text fallback, or provide it yourself.
 3. Keep your full profile when updating a field. Omission retains a stored profile. A supplied profile replaces it.
 4. Keep `getReleases(nil)` working even after the initial import. Gazette uses this call to restore a missing installed version after a downgrade.
 5. Check optional capabilities before using them. Old receivers may not have a `features` table. Keep the queue path if Gazette has yet to initialize.

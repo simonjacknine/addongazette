@@ -19,9 +19,10 @@ label{font-weight:620;font-size:14px;display:block;margin:0 0 16px}
 label span,.hint,small,.install p,footer{font-weight:400;color:var(--muted);font-size:13px}
 label span{float:right}
 textarea{resize:vertical;min-height:68px}
+.categories textarea{field-sizing:content;max-height:210px}
 .hint{margin:-7px 0 22px}
 #profile .hint{margin:8px 0 22px}
-.new{--accent:var(--new)}.improved{--accent:var(--improved)}.fixed{--accent:var(--fixed)}.important{--accent:var(--important)}
+.added{--accent:var(--new)}.changed{--accent:var(--improved)}.fixed{--accent:var(--fixed)}.important{--accent:var(--important)}
 i{display:inline-grid;place-items:center;width:20px;height:20px;background:color-mix(in srgb,var(--accent) 10%,var(--panel));font:700 15px system-ui;color:var(--accent);border-radius:5px;margin-right:8px}
 .sub{margin:25px 0 17px;border-top:1px solid var(--hair);padding-top:21px}
 aside{min-width:0;position:sticky;top:15px}
@@ -75,12 +76,22 @@ dialog::backdrop{background:#0b2429a6}
 dialog .bar button{font-size:22px;font-weight:400;width:38px;min-height:36px;padding:0;border-color:transparent}
 dialog h2{font-size:26px}
 dialog p{margin:8px 0 18px;font-size:14px;color:var(--muted)}
+.template{margin-bottom:20px}
 dialog .pair{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 dialog .pair label{min-width:0}
 dialog .tip,.feedback{font-size:13px;padding:11px 14px;border-radius:8px;background:var(--soft);margin:0 0 16px;color:var(--ink)}
+#formatReport{white-space:pre-line}
+#checkFormat{margin-bottom:14px}
 dialog .feedback{background:var(--notice);color:var(--notice-ink)}
 dialog pre{min-height:0;max-height:250px;font-size:12px}
 #markdown{font:13px/1.5 monospace}
 input::file-selector-button{background:var(--soft);border:0;color:var(--soft-ink);padding:7px 10px;border-radius:5px;margin-right:10px;cursor:pointer;font-weight:600}
 @media(max-width:980px){.tools span{display:none}.tools button{padding:9px 13px;min-height:44px}}
 @media(max-width:520px){.tools{gap:7px;margin-bottom:15px}.tools button{font-size:12px;padding:6px;gap:5px}.tools button::after{display:none}.tools svg{width:15px;height:15px}dialog{padding:16px}dialog .pair{gap:9px}dialog label{font-size:13px}dialog .buttons button{flex:auto}}
+
+.categories{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:14px}
+.deprecated{--accent:var(--fixed)}.removed{--accent:var(--important)}.security{--accent:#c59fee}
+[data-theme="light"] .security{--accent:#7648a2}
+.check{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:500;color:var(--muted)}
+.check input{min-height:0;width:16px;height:16px;margin:0;accent-color:var(--teal)}
+@media(max-width:520px){.categories{grid-template-columns:1fr}}

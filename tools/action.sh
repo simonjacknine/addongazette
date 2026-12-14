@@ -3,9 +3,11 @@
 set -euo pipefail
 
 args=("$GAZETTE_MODE")
-if [[ -n "$GAZETTE_TOC" ]]; then args+=("--toc=$GAZETTE_TOC"); fi
-if [[ -n "$GAZETTE_NAME" ]]; then args+=("--name=$GAZETTE_NAME"); fi
-if [[ -n "$GAZETTE_PREVIOUS" ]]; then args+=("--previous=$GAZETTE_PREVIOUS"); fi
+if [[ "$GAZETTE_MODE" != release-notes && "$GAZETTE_MODE" != lint ]]; then
+  if [[ -n "$GAZETTE_TOC" ]]; then args+=("--toc=$GAZETTE_TOC"); fi
+  if [[ -n "$GAZETTE_NAME" ]]; then args+=("--name=$GAZETTE_NAME"); fi
+  if [[ -n "$GAZETTE_PREVIOUS" ]]; then args+=("--previous=$GAZETTE_PREVIOUS"); fi
+fi
 if [[ "$GAZETTE_MODE" == generate || "$GAZETTE_MODE" == preview || "$GAZETTE_MODE" == migrate ]]; then
   while IFS= read -r entry; do
     if [[ -n "$entry" ]]; then args+=("--locale-alias=$entry"); fi
@@ -25,7 +27,29 @@ case "$GAZETTE_MODE" in
     if [[ "$GAZETTE_ALLOW_TRIM" == true ]]; then args+=(--allow-trim); fi
     args+=("--locale=$GAZETTE_LOCALE" -- "${GAZETTE_PROVIDER:-GazetteProvider.lua}")
     ;;
+  release-notes)
+    if [[ -z "$GAZETTE_TAG" && "${GITHUB_REF_TYPE:-}" == tag ]]; then GAZETTE_TAG="$GITHUB_REF_NAME"; fi
+    if [[ -z "$GAZETTE_TAG" ]]; then echo "Supply a tag for release-notes" >&2; exit 2; fi
+    if [[ -n "${GAZETTE_TAG_SUFFIX:-}" ]]; then args+=("--tag-suffix=$GAZETTE_TAG_SUFFIX"); fi
+    notes="$(mktemp -d "$RUNNER_TEMP/gazette-notes.XXXXXXXX")/release-notes.md"
+    python3 "$GITHUB_ACTION_PATH/tools/gazette" "${args[@]}" \
+      "--tag=$GAZETTE_TAG" "--changelog=$GAZETTE_CHANGELOG" "--output=$notes"
+    printf 'release-notes-path=%s\n' "$notes" >> "$GITHUB_OUTPUT"
+    exit
+    ;;
+  lint)
+    args+=("--changelog=$GAZETTE_CHANGELOG" "--id-strategy=$GAZETTE_ID_STRATEGY")
+    if [[ -n "${GAZETTE_TAG_SUFFIX:-}" ]]; then args+=("--tag-suffix=$GAZETTE_TAG_SUFFIX"); fi
+    case "${GAZETTE_FORMAT_CHECK:-off}" in
+      strict) args+=(--strict) ;;
+      off|warn) ;;
+      *) echo "Use off, warn or strict for format-check" >&2; exit 2 ;;
+    esac
+    python3 "$GITHUB_ACTION_PATH/tools/gazette" "${args[@]}"
+    exit
+    ;;
   generate|preview)
+    args+=("--format-check=${GAZETTE_FORMAT_CHECK:-off}")
     args+=("--source=$GAZETTE_SOURCE")
     if [[ "${GAZETTE_ALLOW_DRAFTS:-false}" == true ]]; then args+=(--allow-drafts); fi
     if [[ -n "${GAZETTE_TAG_SUFFIX:-}" ]]; then args+=("--tag-suffix=$GAZETTE_TAG_SUFFIX"); fi

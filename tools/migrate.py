@@ -9,10 +9,9 @@ from datetime import date
 from pathlib import Path
 
 import generate
-from history import Store, key, merge, seed, write_atomic
+from history import Store, canonical_types, key, merge, seed, write_atomic
 
 CLIENTS = "enUS enGB deDE esES esMX frFR itIT koKR ptBR ptPT ruRU zhCN zhTW".split()
-CATEGORIES = {"new": "Added", "improved": "Changed", "fixed": "Fixed", "important": "Important"}
 PROVIDER = "GazetteProvider.lua"
 
 
@@ -99,42 +98,26 @@ def discover_languages(args, provider, name):
     return translations, aliases
 
 
-def markdown(snapshot):
-    """Provide an editable index. The ledger retains the exact validated Lua records."""
-    lines = [
-        "# Changelog",
-        "",
-        "<!-- Migrated releases use their published snapshots. Add new versions above them. -->",
-    ]
-    for row in reversed(snapshot["rows"]):
-        version = row["version"]
-        if not re.fullmatch(r"[^\s\[\]]+", version):
-            raise ValueError(f"Cannot represent version {version!r} as a Markdown heading")
-        heading = f"## [{version}]"
-        if row.get("date"):
+def markdown(snapshot, migration=True):
+    """Use Studio's serializer. Only the ledger can preserve arbitrary Lua styles and IDs."""
+    rows = []
+    for record in snapshot["rows"]:
+        row = canonical_types(dict(record))
+        if "date" in row:
             try:
-                heading += " - " + date.fromisoformat(row["date"]).isoformat()
+                row["date"] = date.fromisoformat(row["date"]).isoformat()
             except ValueError:
-                pass  # The original free-form date is still in the snapshot.
-        lines.extend(["", heading])
-        if "headline" in row:
-            lines.append("headline: " + row["headline"])
-        if "changes" in row:
-            previous = None
-            for change in row["changes"]:
-                if previous != change["type"]:
-                    previous = change["type"]
-                    lines.extend(["", "### " + CATEGORIES[previous]])
-                lines.append("- " + change["text"])
-        else:
-            content = row.get("lines") or [block["text"] for block in row.get("blocks", [])]
-            if "markdown" in row:
-                content = [
-                    re.sub(r"^(?:•|\d+\.) +", "", line)
-                    for line in snapshot["rendered"][str(row["id"])]
-                ]
-            lines.extend("- " + line for line in content)
-    return "\n".join(lines) + "\n"
+                del row["date"]
+        if "markdown" in row:
+            row["lines"] = [
+                re.sub(r"^(?:•|\d+\.) +", "", line)
+                for line in snapshot["rendered"][str(row["id"])]
+            ]
+        elif "blocks" in row:
+            row["lines"] = [block["text"] for block in row["blocks"]]
+        rows.append(row)
+    text, = generate.parse([dict(exportRows=rows, migration=migration)])
+    return text
 
 
 def workflow(name, fallback, translations, aliases):

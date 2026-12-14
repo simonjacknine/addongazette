@@ -22,7 +22,7 @@ the account-wide `AddonGazetteDB` variable and the Lua load order.
 | `UI/Window.lua` | Window creation, screen bounds, dragging, shared controls and refresh |
 | `UI/Settings.lua`, `UI/Launcher.lua` | Native settings and minimap book |
 | `Core/Diagnostics.lua` | Read-only in-game provider checks in English and German |
-| `GazetteProvider.lua` | Gazette's own localized releases and API v1 registration |
+| `GazetteProvider.lua` | Gazette's own localized releases and API v1.1 registration |
 | `Core/Startup.lua` | Events, registration refresh, deferred alerts and slash commands |
 
 ## Runtime boundaries
@@ -118,11 +118,15 @@ when changing either site's shared navigation.
 
 ### Publish Addon Gazette to CurseForge
 
-1. Build the release commit with `python3 tools/build.py`. Attach
-   `dist/AddonGazette-X.Y.Z.zip` to a GitHub draft tagged `vX.Y.Z`.
-   For a `vX.Y.Z-hotfix` tag, rename the ZIP to `AddonGazette-X.Y.Z-hotfix.zip`
-   and keep the TOC version numeric.
-2. Add player-facing release notes in Markdown. Publish the stable release.
+1. Update `CHANGELOG.md`, the numeric TOC version and Gazette's localized
+   provider. Check `python3 tools/gazette lint --strict`. Push a matching
+   `vX.Y.Z` tag or `vX.Y.Z-hotfix` after merging the release commit.
+   [Provider checks](../.github/workflows/providers.yml) prepares a draft with
+   the verified ZIP, matching changelog section and installation instructions. Existing drafts and
+   releases stay untouched. To prepare them manually, run `python3 tools/build.py`
+   and `python3 tools/gazette release-notes --tag vX.Y.Z`. For a hotfix add
+   `--tag-suffix=-hotfix` and name the attachment `AddonGazette-X.Y.Z-hotfix.zip`.
+2. Review the attachment and player-facing Markdown. Publish the stable release.
    [Publish GitHub release to CurseForge](../.github/workflows/curseforge-publish.yml)
    checks GitHub's SHA-256, every packaged file against the tagged commit,
    the TOC and the WoW Forever version. It uploads the original ZIP and

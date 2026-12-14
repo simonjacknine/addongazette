@@ -1,4 +1,4 @@
-"""Generate self-contained API v1 providers in an addon's staging directory."""
+"""Generate self-contained API v1.1 providers in an addon's staging directory."""
 
 import hashlib
 import html
@@ -13,10 +13,10 @@ from pathlib import Path
 
 import sources
 from build import ROOT, adapter
-from history import Store, key, merge, retain, seed, write_atomic
+from history import Store, canonical_types, key, merge, retain, seed, write_atomic
 
 TOOLS = ROOT / "tools"
-MARKER = b"-- Addon Gazette generated provider v1 / SHA256 "
+MARKER = b"-- Addon Gazette generated provider v1.1 / SHA256 "
 LOCALE = re.compile("[a-z]{2}[A-Z]{2}")
 REGIONS = (("esES", "esMX"), ("ptBR", "ptPT"), ("enUS", "enGB"))
 
@@ -50,8 +50,10 @@ def locale_aliases(specs, languages, fallback):
 
 def arguments(commands):
     for mode in ("generate", "preview"):
-        parser = commands.add_parser(mode, help=f"{mode} an API v1 provider from release notes")
+        parser = commands.add_parser(mode, help=f"{mode} an API v1.1 provider from release notes")
         sources.arguments(parser)
+        parser.add_argument("--format-check", choices=("off", "warn", "strict"), default="off",
+                            help="optional Keep a Changelog checks for changelog inputs")
         parser.add_argument("--changelog", type=Path, default=Path("CHANGELOG.md"))
         parser.add_argument("--tag", help="target tag, defaults to TOC version or newest entry")
         parser.add_argument("--toc", type=Path, help="packaged TOC with its final version")
@@ -83,6 +85,16 @@ def arguments(commands):
         parser.add_argument(
             "--github-output", type=Path, help="write safe summary fields for Actions"
         )
+    parser = commands.add_parser("release-notes", help="extract one tagged release as GitHub Markdown")
+    parser.add_argument("--changelog", type=Path, default=Path("CHANGELOG.md"))
+    parser.add_argument("--tag", required=True)
+    parser.add_argument("--tag-suffix")
+    parser.add_argument("--output", type=Path, help="new Markdown file, defaults to stdout")
+    parser = commands.add_parser("lint", help="check Keep a Changelog formatting without building a provider")
+    parser.add_argument("--changelog", type=Path, default=Path("CHANGELOG.md"))
+    parser.add_argument("--strict", action="store_true", help="fail on format warnings")
+    parser.add_argument("--id-strategy", choices=("numeric", "sequence"), default="numeric")
+    parser.add_argument("--tag-suffix")
     parser = commands.add_parser("verify-zip", help="check the provider in the final game ZIP")
     parser.add_argument("archive", type=Path)
     parser.add_argument("--toc", required=True, type=Path)
@@ -105,6 +117,8 @@ def parse(requests):
         raise ValueError(
             job.stderr.decode(errors="replace").strip() or "Markdown conversion failed"
         )
+    for line in job.stderr.decode(errors="replace").splitlines():
+        print(f"WARNING · {line[:512]}", file=sys.stderr)
     return json.loads(job.stdout)
 
 
@@ -138,7 +152,9 @@ def render(rows, state, aliases=None):
         branch = "if"
     for locale in sorted(state["languages"], key=lambda lang: lang == fallback):
         profile = dict(state["profiles"].get(locale, {"locale": locale}))
-        releases = [dict(e["notes"][locale], id=e["id"], version=e["version"]) for e in rows]
+        releases = [
+            dict(canonical_types(e["notes"][locale]), id=e["id"], version=e["version"]) for e in rows
+        ]
         if localized:
             if locale == fallback:
                 chunks.append("else")
@@ -151,7 +167,14 @@ def render(rows, state, aliases=None):
         chunks.append(prefix + "releases = " + literal(releases, int(localized)))
     if localized:
         chunks.append("end")
-    body = ("\n".join(chunks) + "\n\n" + adapter()).encode()
+    # Send the status to existing archives even when the history limit omits
+    # the corresponding text. The adapter adds IDs for the bundled rows.
+    earlier = [e["id"] for e in state["entries"]
+               if e["id"] < rows[0]["id"] and e["notes"][fallback].get("yanked")]
+    if len(earlier) + sum(bool(e["notes"][fallback].get("yanked")) for e in rows) > 256:
+        raise ValueError("More than 256 withdrawals in the selected history")
+    footer = adapter().replace("--[[trimmed withdrawals]]", ", ".join(map(str, earlier)))
+    body = ("\n".join(chunks) + "\n\n" + footer).encode()
     return MARKER + hashlib.sha256(body).hexdigest().encode() + b"\n" + body
 
 
@@ -162,7 +185,8 @@ def original(path):
         return None
     data = path.read_bytes()
     marker, _, body = data.partition(b"\n")
-    if marker != MARKER + hashlib.sha256(body).hexdigest().encode():
+    digest = hashlib.sha256(body).hexdigest().encode()
+    if marker not in (MARKER + digest, b"-- Addon Gazette generated provider v1 / SHA256 " + digest):
         raise ValueError(
             f"Refusing to overwrite a handwritten or edited provider: {path}. "
             "Check your source, then use gazette migrate for a trusted legacy file."
@@ -276,7 +300,11 @@ def generate(args, read_source, check_toc):
         seed(
             state, {lang: validate_file(args.previous, name, lang, snapshot=True) for lang in files}
         )
+    if args.format_check != "off" and args.source != "changelog":
+        raise ValueError("--format-check requires --source changelog")
     requests = list(sources.requests(args, files, args.tag or toc_version, target, read_source))
+    for request in requests:
+        request["check"] = args.format_check
     languages = dict(zip(files, parse(requests), strict=True))
     selected = merge(state, languages, target, toc_version, capture_legacy=args.init_state)
     rows = retain(selected, args.history_limit)

@@ -97,12 +97,12 @@ class Generation(unittest.TestCase):
         self.assertEqual(r.date, "2026-12-12")
         self.assertEqual(
             [r.changes[i].type for i in range(1, 7)],
-            ["new", "improved", "fixed", "important", "important", "important"],
+            ["added", "changed", "fixed", "deprecated", "removed", "security"],
         )
         self.assertEqual(r.lines[1], "Neue Kartenfilter für Quests.")
         self.assertEqual(r.lines[2], "Die Suche reagiert schneller.")
         self.assertIn("C:\\Karte", r.lines[3])
-        self.assertIn("Security", r.lines[6])
+        self.assertEqual(r.lines[6], "Prüfen")
         self.cli("validate", self.output, "--toc", self.toc)
 
     def test_select_tag_and_use_final_toc_spelling(self):
@@ -192,12 +192,15 @@ class Generation(unittest.TestCase):
         self.cli("generate", "--changelog", ROOT / "CHANGELOG.md")
         p = self.provider()
         releases = p.getReleases(None)
-        self.assertEqual(p.currentReleaseId, 1001000)
-        self.assertCountEqual([row.id for row in releases.values()], [1001000, 1000000])
-        self.assertEqual(len(p.getReleases(1000000)), 1)
+        self.assertEqual(p.schemaVersion, 1.1)
+        self.assertGreaterEqual(p.currentReleaseId, 1002000)
+        self.assertTrue({1000000, 1001000, 1002000} <= {row.id for row in releases.values()})
+        self.assertEqual(len(p.getReleases(1000000)), len(releases) - 1)
+        self.assertTrue(all(row.date and row.changes for row in releases.values()))
+        published = (ROOT / "CHANGELOG.md").read_text().split("## [", 2)[2]
         self.assertEqual(
             sum(len(row.lines) for row in releases.values()),
-            sum(line.startswith("- ") for line in (ROOT / "CHANGELOG.md").read_text().splitlines()),
+            sum(line.startswith("- ") for line in published.splitlines()),
         )
 
     def test_sequence_translation_and_unchanged_rebuild(self):
@@ -439,7 +442,7 @@ class Generation(unittest.TestCase):
         changes = self.provider().getReleases(None)[1].changes
         self.assertEqual(len(changes), 4)
         self.assertEqual(
-            [changes[i].type for i in range(1, 5)], ["new", "fixed", "important", "important"]
+            [changes[i].type for i in range(1, 5)], ["added", "fixed", "important", "important"]
         )
         self.assertEqual(changes[1].text, "New pins")
         for hidden in ["private", "internal", "wrong range", "miscellaneous"]:
@@ -579,3 +582,136 @@ class Generation(unittest.TestCase):
             self.assertEqual(len(self.provider(lang).getReleases(None)), 1)
         self.log.write_text("## 1.0.1\n" + "- a\n" * 193)
         self.cli("preview", error="192")
+
+    def test_yanked_history_is_one_way_and_translations_agree(self):
+        old = "## [1.0.0] - 2026-10-10\n### Fixed\n- Original\n"
+        self.log.write_text(old)
+        local = self.root / "de.md"
+        local.write_text(old)
+        state = self.root / "history.json"
+        flags = ["--translation", "deDE=de.md", "--id-strategy", "sequence", "--state", state]
+        self.cli("generate", *flags, "--init-state")
+        before = state.read_bytes()
+        new = "## [2.0.0] - 2026-12-10\n### Security\n- Update\n" + old
+        withdrawn = new.replace("2026-10-10", "2026-10-10 [YANKED]")
+        self.log.write_text(withdrawn)
+        local.write_text(new)
+        self.cli("generate", *flags, error="same [YANKED]")
+        local.write_text(withdrawn)
+        self.cli("generate", *flags, "--tag", "v1.0.0", error="YANKED")
+        self.log.write_text(withdrawn.replace("Original", "edited"))
+        self.cli("generate", *flags, error="Changed published notes")
+        self.assertEqual(state.read_bytes(), before)
+        self.log.write_text(withdrawn)
+        self.cli("generate", *flags)
+        p = self.provider()
+        self.assertEqual(p.currentReleaseId, 2)
+        self.assertEqual(p.yankedIds[1], 1)
+        self.assertTrue(p.getReleases(None)[1].yanked)
+        self.assertEqual(p.getReleases(1)[1].changes[1].type, "security")
+        self.cli("generate", *flags, "--history-limit", "1")
+        self.assertEqual(len(self.provider().getReleases(None)), 1)
+        self.assertEqual(self.provider().yankedIds[1], 1)
+        self.cli("generate", *flags, "--output", "complete.lua")
+        self.log.write_text(new)
+        local.write_text(new)
+        self.cli("generate", *flags, error="Cannot restore")
+        self.cli("generate", "--changelog", self.log, "--output", "fresh.lua")
+        self.log.write_text(withdrawn)
+        self.cli("generate", "--tag", "v1.0.0", "--output", "fresh.lua", error="YANKED")
+
+    def test_lint_only_and_format_check_modes(self):
+        self.cli("lint", "--strict", "--changelog", ROOT / "examples/CHANGELOG.md")
+        self.log.write_text("## 1.2.0\n- Hey")
+        self.assertIn("Missing release date", self.cli("lint").stderr)
+        self.cli("lint", "--strict", error="linkable")
+        self.cli("generate", "--format-check", "strict", error="linkable")
+        self.assertFalse(self.output.exists())
+        self.assertIn("WARNING", self.cli("preview", "--format-check", "warn").stderr)
+        self.assertNotIn("WARNING", self.cli("generate").stderr)
+        self.log.write_text("## [Unreleased]\n")
+        self.cli("lint", "--strict")
+        self.cli("preview", "--format-check", "warn", error="no published releases")
+
+    def test_release_notes_cli_and_action_write_only_selected_markdown(self):
+        actual = self.cli("release-notes", "--tag", "v1.10.0").stdout
+        self.assertIn("**Kartenfilter**", actual)
+        self.assertNotIn("Draft", actual)
+        self.assertNotIn("Hello", actual)
+        self.assertNotIn("[1.10.0]:", actual)
+        self.cli("release-notes", "--tag", "v1.10.0", "--output", "CHANGELOG.md", error="exists")
+        self.cli("release-notes", "--tag", "v1.9.9-hotfix", "--tag-suffix=-hotfix",
+                 "--output", "release.md")
+        self.assertEqual((self.root / "release.md").read_text(), "- Hello\n  world.\n")
+        self.log.write_text(LOG.replace("2026-12-12", "2026-12-12 [YANKED]"))
+        self.cli("release-notes", "--tag", "v1.10.0", error="YANKED")
+        self.log.write_text(LOG)
+        env = dict(os.environ, GITHUB_ACTION_PATH=str(ROOT), GITHUB_REF_TYPE="tag",
+                   GITHUB_REF_NAME="v1.10.0", RUNNER_TEMP=str(self.root), GAZETTE_TAG="",
+                   GITHUB_OUTPUT=str(self.root/"action.out"), GAZETTE_CHANGELOG="CHANGELOG.md",
+                   GAZETTE_MODE="release-notes", GAZETTE_TOC="", GAZETTE_NAME="", GAZETTE_PREVIOUS="")
+        subprocess.run(["bash", ROOT / "tools/action.sh"], env=env, cwd=self.root, check=True)
+        path = (self.root/"action.out").read_text().strip().removeprefix("release-notes-path=")
+        self.assertEqual(Path(path).read_text(), actual)
+
+    def test_github_import_with_player_and_installation_sections(self):
+        event = self.root / "event.json"
+        body = ("**Overview.**\n## What’s new\n- **Read** notes.\n## Try it in game\n"
+                "Type /demo\n## Install or update\n1. Download\n## For addon developers\nLegacy")
+        event.write_text(json.dumps({"tag_name": "v1.2.0", "body": body, "draft": False}))
+        self.cli("generate", "--source", "github", "--release-file", event, "--tag", "v1.2.0")
+        row = self.provider().getReleases(None)[1]
+        self.assertEqual(list(row.lines.values()), ["Overview.", "Read notes."])
+
+    def test_export_and_reimport_preserve_structured_history(self):
+        original = (ROOT / "examples/CHANGELOG.md").read_text()
+        self.log.write_text(original.replace("2026-11-02", "2026-11-02 [YANKED]"))
+        self.cli("generate")
+        before = self.output.read_bytes()
+        self.cli("export", self.output, "--name", "MyAddon", "--output", "export.md")
+        self.assertEqual(before, self.output.read_bytes())
+        text = (self.root/"export.md").read_text()
+        self.assertIn("[YANKED]", text)
+        self.assertIn("## [Unreleased]", text)
+        self.assertNotIn("Preview a route", text)
+        for label in ["Added", "Changed", "Deprecated", "Removed", "Fixed", "Security"]:
+            self.assertIn("### " + label, text)
+        self.cli("generate", "--changelog", "export.md", "--output", "another.lua")
+        self.assertEqual(before, (self.root/"another.lua").read_bytes())
+
+    def test_api_11_preserves_major_check_in_published_v1_adapters(self):
+        old = self.root / "Old.lua"
+        current = ROOT / "examples/Basic/GazetteProvider.lua"
+        self.assertIn("schemaVersion = 1.1", current.read_text())
+        old.write_text(current.read_text().replace(" and (api.apiMinorVersion or 0) >= 1", "")
+                       .replace("schemaVersion = 1.1", "schemaVersion = 1"))
+        self.cli("validate", old, "--name", "Atlas")
+        self.cli("validate", current, "--previous", old, "--name", "Atlas")
+        text = self.cli("export", old, "--name", "Atlas").stdout
+        self.assertIn("Added saved quest filters.", text)
+
+    def test_legacy_type_spellings_and_withdrawals_are_not_text_edits(self):
+        from tools.history import check_legacy, digests
+        from contextlib import redirect_stderr
+        from io import StringIO
+
+        old = {"enUS": {"changes": [{"type": "new", "text": "Map"}]}}
+        current = {"enUS": {"yanked": True, "changes": [{"type": "added", "text": "Map"}]}}
+        for digest in ({}, {"markdownSha256": digests(old)}):
+            entry = {"id": 13, "notes": old, **digest}
+            log = StringIO()
+            with redirect_stderr(log):
+                check_legacy(entry, current, False)
+                self.assertEqual("", log.getvalue())
+                check_legacy(entry, {"enUS": {"changes": [{"type": "added", "text": "Edited"}]}}, False)
+            self.assertIn("legacy ID 13", log.getvalue())
+
+    def test_export_preserves_original_markdown_body_when_representable(self):
+        provider = ROOT / "examples/Markdown/GazetteProvider.lua"
+        text = self.cli("export", provider, "--name", "Atlas").stdout
+        self.assertIn("### Added\n- Save **favorite routes**", text)
+        self.assertIn("### Fixed\n1. The map", text)
+        self.log.write_text(text)
+        self.cli("generate")
+        changes = self.provider().getReleases(None)[1].changes
+        self.assertEqual((changes[1].type, changes[3].type), ("added", "fixed"))

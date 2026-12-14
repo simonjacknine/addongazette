@@ -23,7 +23,7 @@ function NS.PopulateDemo(register, subscriptions, archives)
         for id, release in ipairs(releases) do release.id = id end
         local latest = releases[#releases]
         local ok = register(name, {
-            schemaVersion = 1,
+            schemaVersion = 1.1,
             currentReleaseId = latest.id,
             currentVersion = latest.version,
             profile = profile,
@@ -60,15 +60,23 @@ function NS.PopulateDemo(register, subscriptions, archives)
                 "Beim Schließen einer Dungeonkarte kehrst du zum zuletzt angesehenen Gebiet zurück, auch wenn dein Charakter inzwischen woanders ist.")}},
         {version="3.7.0", date="2026-12-05", headline=tr("Plan a second route", "Eine zweite Route planen"),
             changes={
-                change("new", "Save a separate set of pins for your next character.", "Speichere eigene Markierungen für deinen nächsten Charakter."),
-                change("improved", "The route picker shows the starting zone and number of stops.", "Die Routenauswahl zeigt Startgebiet und Anzahl der Stationen."),
+                change("added", "Save a separate set of pins for your next character.", "Speichere eigene Markierungen für deinen nächsten Charakter."),
+                change("deprecated", "The /atlasroute command will be replaced by /atlas route.",
+                    "Der Befehl /atlasroute wird durch /atlas route ersetzt."),
+                change("changed", "The route picker shows the starting zone and number of stops.", "Die Routenauswahl zeigt Startgebiet und Anzahl der Stationen."),
             }},
         {version="3.8.0", date="2026-12-13", headline=tr("What’s left in this zone?", "Was fehlt mir in diesem Gebiet?"),
             changes={
-                change("new", "Choose Current zone to see the quests you can still pick up nearby.",
+                change("added", "Choose Current zone to see the quests you can still pick up nearby.",
                     "Mit „Aktuelles Gebiet“ siehst du, welche Quests du in der Nähe noch annehmen kannst."),
-                change("improved", "Turn-ins at the same inn now share one stop. Hover over the pin to see every reward.",
+                change("changed", "Turn-ins at the same inn now share one stop. Hover over the pin to see every reward.",
                     "Abgaben im selben Gasthaus zählen als eine Station. Fahre über die Markierung, um alle Belohnungen zu sehen."),
+                change("removed", "The old route menu is gone. Choose Routes on the map.",
+                    "Das alte Routenmenü entfällt. Wähle auf der Karte „Routen“."),
+                change("deprecated", "Use /atlas route instead of the retiring /atlasroute command.",
+                    "Verwende /atlas route anstelle des auslaufenden Befehls /atlasroute."),
+                change("security", "Imported pin labels are now plain text.",
+                    "Importierte Markierungen erscheinen jetzt als reiner Text."),
                 change("fixed", "Completed escort quests stay hidden after a UI reload.",
                     "Abgeschlossene Begleitquests bleiben nach einem Neuladen der Oberfläche ausgeblendet."),
             }},
@@ -82,7 +90,7 @@ function NS.PopulateDemo(register, subscriptions, archives)
             lines={tr("The road from the Crossroads now follows the river instead of doubling back at the bridge.",
                 "Die Route vom Wegekreuz folgt dem Fluss und spart den Umweg über die Brücke.")}},
         {version="1.9.0", date="2026-10-17", headline=tr("Travel by boat", "Mit dem Schiff weiter"),
-            changes={change("new", "Ferry stops now list the destination on the opposite shore.",
+            changes={change("added", "Ferry stops now list the destination on the opposite shore.",
                 "Anlegestellen zeigen das Ziel am anderen Ufer an.")}},
         {version="1.9.2", date="2026-11-29", headline=tr("Resume at the next stop", "An der nächsten Station fortsetzen"),
             changes={change("fixed", "Taking a flight no longer sends the route arrow back to the first stop.",
@@ -118,7 +126,7 @@ function NS.PopulateDemo(register, subscriptions, archives)
             lines={tr("Pin a wanted poster to keep its reward visible while you travel.", "Hefte einen Steckbrief an, um die Belohnung unterwegs im Blick zu behalten.")}},
         {version="1.3.2", date="2026-11-30", headline=tr("A quieter notice board", "Mehr Platz am Schwarzen Brett"),
             changes={
-                change("improved", "Claimed bounties move to a separate list at the bottom.", "Eingelöste Kopfgelder stehen jetzt in einer eigenen Liste am unteren Rand."),
+                change("changed", "Claimed bounties move to a separate list at the bottom.", "Eingelöste Kopfgelder stehen jetzt in einer eigenen Liste am unteren Rand."),
                 change("fixed", "Abandoning a bounty clears its map pin.", "Beim Aufgeben eines Kopfgelds verschwindet auch die Markierung auf der Karte."),
             }},
     })
@@ -131,7 +139,7 @@ function NS.PopulateDemo(register, subscriptions, archives)
         {version="1.0.0", date="2026-09-10", headline=tr("Your first sparring log", "Dein erstes Duellprotokoll"),
             lines={tr("Save a short note beside the result of each duel.", "Halte neben dem Ergebnis jedes Duells eine kurze Notiz fest.")}},
         {version="1.1.0", date="2026-10-19", headline=tr("Friendly rematches", "Revanche unter Freunden"),
-            changes={change("new", "Pick a player to compare your last three duels side by side.",
+            changes={change("added", "Pick a player to compare your last three duels side by side.",
                 "Wähle einen Spieler aus, um eure letzten drei Duelle nebeneinander zu vergleichen.")}},
         {version="1.1.4", date="2026-12-06", headline=tr("A clean finish", "Ein klarer Abschluss"),
             lines={tr("The result now fits on one line. A cancelled countdown leaves no entry in your record.",
@@ -155,7 +163,7 @@ function NS.PopulateDemo(register, subscriptions, archives)
                 "Das Signal ertönt nur noch, wenn eine Abklingzeit während des Spielens endet.")}},
         {version="4.2.0", date="2026-12-12", headline=tr("Both charges at a glance", "Beide Aufladungen im Blick"),
             changes={
-                change("new", "The number on the icon shows available charges. A thin ring tracks the next one.",
+                change("added", "The number on the icon shows available charges. A thin ring tracks the next one.",
                     "Die Zahl am Symbol zeigt verfügbare Aufladungen. Ein schmaler Ring zeigt, wann die nächste bereit ist."),
                 change("important", "If you use a custom bar, enable Charge count in its display settings. Existing layouts keep their current spacing.",
                     "Aktiviere bei eigenen Leisten die Option „Aufladungen“ in den Anzeigeeinstellungen. Die bisherigen Abstände bleiben erhalten."),
@@ -178,7 +186,7 @@ function NS.PopulateDemo(register, subscriptions, archives)
             changes={
                 change("fixed", "Switching targets clears the previous target’s warning immediately.",
                     "Beim Zielwechsel verschwindet die Warnung für das vorherige Ziel sofort."),
-                change("improved", "Brief changes in threat no longer make the border pulse repeatedly.",
+                change("changed", "Brief changes in threat no longer make the border pulse repeatedly.",
                     "Kurze Schwankungen der Bedrohung lassen den Rahmen nicht mehr mehrfach aufleuchten."),
             }},
     })
@@ -223,7 +231,7 @@ function NS.PopulateDemo(register, subscriptions, archives)
         description=tr("Keeps item tooltips compact.", "Kürzt die Tooltips von Gegenständen."),
     }, 1, {
         {version="1.5.0", date="2026-10-30", headline=tr("Choose the details you need", "Details nach Wunsch"),
-            changes={change("new", "Hide the sell price and item level independently.", "Blende Verkaufspreis und Gegenstandsstufe einzeln aus.")}},
+            changes={change("added", "Hide the sell price and item level independently.", "Blende Verkaufspreis und Gegenstandsstufe einzeln aus.")}},
         {version="1.5.1", date="2026-12-09", headline=tr("One comparison, one price", "Ein Vergleich, ein Preis"),
             lines={tr("Comparing two rings no longer repeats the vendor price below the second tooltip.",
                 "Beim Vergleich zweier Ringe erscheint der Händlerpreis unter dem zweiten Tooltip nur noch einmal.")}},
@@ -274,11 +282,11 @@ function NS.PopulateDemo(register, subscriptions, archives)
                 "Mit dem **Stift** neben einem Rezept trägst du ein, wer den Auftrag erteilt hat.\n- Der Name erscheint in der Warteschlange.\n- Fahre über den Namen, um längere Notizen zu lesen.")},
         {version="3.1.3", date="2026-12-08", headline=tr("Check the bank before you shop", "Vor dem Einkauf ins Bankfach schauen"),
             changes={
-                change("new", "Include bank supplies when calculating what you still need to buy.",
+                change("added", "Include bank supplies when calculating what you still need to buy.",
                     "Lass die Vorräte auf der Bank von deiner Einkaufsliste abziehen."),
                 change("important", "Visit the bank once on each crafter to fill in the new inventory column.",
                     "Öffne mit jedem Handwerkscharakter einmal die Bank, damit die neue Spalte den Bestand anzeigen kann."),
-                change("improved", "The list shows when you last checked the bank.", "Die Liste zeigt, wann du zuletzt bei der Bank warst."),
+                change("changed", "The list shows when you last checked the bank.", "Die Liste zeigt, wann du zuletzt bei der Bank warst."),
             }},
     })
 
@@ -304,9 +312,9 @@ function NS.PopulateDemo(register, subscriptions, archives)
                 "Orte mit gleichen Koordinaten auf unterschiedlichen Karten bleiben getrennt.")}},
         {version="2.8.0", date="2026-12-03", headline=tr("Favorites by continent", "Favoriten nach Kontinent"),
             changes={
-                change("new", "Select Kalimdor or Eastern Kingdoms above your favorites to narrow the list.",
+                change("added", "Select Kalimdor or Eastern Kingdoms above your favorites to narrow the list.",
                     "Wähle über deinen Favoriten Kalimdor oder die Östlichen Königreiche aus, um die Liste einzugrenzen."),
-                change("improved", "Your last filter is saved separately for each character.",
+                change("changed", "Your last filter is saved separately for each character.",
                     "Der zuletzt verwendete Filter wird für jeden Charakter einzeln gespeichert."),
             }},
     })
@@ -382,8 +390,8 @@ function NS.PopulateDemo(register, subscriptions, archives)
             lines={tr("Each catch records the zone, time of day and lure you used.", "Zu jedem Fang speicherst du Gebiet, Tageszeit und verwendeten Köder.")}},
         {version="3.4.0", date="2026-11-27", headline=tr("Find that fishing spot again", "Den besten Angelplatz wiederfinden"),
             changes={
-                change("new", "Search by fish name to see a list of places where you caught it.", "Suche nach einem Fisch, um alle Orte zu sehen, an denen du ihn gefangen hast."),
-                change("improved", "The most productive spots appear first, with catch totals beside each one.",
+                change("added", "Search by fish name to see a list of places where you caught it.", "Suche nach einem Fisch, um alle Orte zu sehen, an denen du ihn gefangen hast."),
+                change("changed", "The most productive spots appear first, with catch totals beside each one.",
                     "Die ergiebigsten Plätze stehen oben. Daneben siehst du die Zahl der Fänge."),
             }},
     })

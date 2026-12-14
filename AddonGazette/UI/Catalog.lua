@@ -227,13 +227,14 @@ local errors = {
     provider_error="The provider failed while loading its notes.",
     invalid_batch="Invalid release data. Check IDs, versions, formats and size limits.",
     invalid_profile="Invalid addon profile. Check the category and logo.",
-    unsupported_schema="Unsupported API schema. Use schemaVersion 1.",
+    unsupported_schema="Unsupported API schema. Use schemaVersion 1.1.",
     invalid_provider="Invalid registration. Check the provider fields.",
 }
 
 local function showRelease(name, release)
     UI.divider()
     UI.release(release, false, state.releaseId and state.highlight)
+    if release.yanked then return end
     local unread = NS.IsUnread(name, release.id)
     UI.actions({{L(unread and "Mark as read" or "Mark as unread"), 210, function()
         NS.SetUnread(name, release.id, not unread)

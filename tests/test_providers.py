@@ -103,5 +103,5 @@ class ProviderExamples(unittest.TestCase):
             self.assertIn("GazetteProvider.lua", toc.splitlines())
             provider=(directory/"GazetteProvider.lua").read_text()
             self.assertIn((core.ROOT/"LICENSE").read_text().strip(), provider)
-            adapters.add(provider.split("-- Addon Gazette API v1.",1)[1])
+            adapters.add(provider.split("-- Addon Gazette API v1.1.",1)[1])
         self.assertEqual(len(adapters),1)

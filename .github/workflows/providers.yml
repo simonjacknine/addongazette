@@ -70,6 +70,10 @@ jobs:
         run: |
           test "$RELATION" = '{"slug":"test-gazette","type":"optionalDependency"}'
           test -z "$DIRECTORY_URL"
+      - name: Check the changelog and its starter
+        run: |
+          python3 tools/gazette lint --strict
+          python3 tools/gazette lint --strict --changelog examples/CHANGELOG.md
       - name: Run editor, archive and CLI tests
         id: package
         run: |
@@ -86,6 +90,40 @@ jobs:
           mode: verify-zip
           archive: ${{ steps.package.outputs.archive }}
           toc: AddonGazette/AddonGazette.toc
+      - name: Extract the matching release notes
+        if: github.event_name == 'push' && github.ref_type == 'tag'
+        id: notes
+        uses: ./
+        with:
+          mode: release-notes
+          tag-suffix: '-hotfix'
+      - name: Stage the release draft
+        if: github.event_name == 'push' && github.ref_type == 'tag'
+        env:
+          NOTES: ${{ steps.notes.outputs.release-notes-path }}
+          PACKAGE: ${{ steps.package.outputs.archive }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-hotfix)?$ ]]
+          version="${GITHUB_REF_NAME#v}"
+          test "$PACKAGE" = "dist/AddonGazette-${version%-hotfix}.zip"
+          mkdir draft
+          cp "$PACKAGE" "draft/AddonGazette-$version.zip"
+          cp "$NOTES" draft/release-notes.md
+          cat >> draft/release-notes.md <<'INSTALL'
+
+          ## Install or update
+
+          Copy the `AddonGazette` folder into `World of Warcraft/_forever_/Interface/AddOns/`.
+          Enable Addon Gazette, run `/reload` and open `/gazette`.
+          INSTALL
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: github.event_name == 'push' && github.ref_type == 'tag'
+        with:
+          name: verified-draft
+          path: draft/
+          if-no-files-found: error
+          compression-level: 0
       - name: Stage the verified Pages files
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'simonjacknine/addongazette'
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
@@ -95,6 +133,38 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 2
+
+  draft:
+    needs: verify
+    if: github.event_name == 'push' && github.ref_type == 'tag' && github.repository == 'simonjacknine/addongazette'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    concurrency:
+      group: gazette-draft-${{ github.ref_name }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: verified-draft
+          path: draft
+      - name: Create a draft only for a new tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          tag="$GITHUB_REF_NAME"
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-hotfix)?$ ]]
+          existing="$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq '.[].tag_name')"
+          if grep -Fqx -- "$tag" <<< "$existing"; then
+            echo "Keeping the existing draft or release for $tag."
+            exit 0
+          fi
+          version="${tag#v}"
+          gh release create "$tag" --verify-tag --draft --title "Addon Gazette $version" \
+            --notes-file draft/release-notes.md "draft/AddonGazette-$version.zip"
 
   publish:
     needs: verify

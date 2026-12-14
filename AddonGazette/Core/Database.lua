@@ -20,7 +20,7 @@ local function repairArchive(name, entry, validRelease)
         end
     end
     for id, value in pairs(unread) do
-        if not releases[id] or value ~= true then unread[id] = nil end
+        if not releases[id] or releases[id].yanked or value ~= true then unread[id] = nil end
     end
     entry.highest = highest
     return highest ~= nil

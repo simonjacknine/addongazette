@@ -1,4 +1,4 @@
-# Addon Gazette 1.1.0&ensp;[![Verified addons in the directory](https://simonjacknine.github.io/addongazette/addons/count.svg)](https://simonjacknine.github.io/addongazette/addons/)
+# Addon Gazette 1.2.0&ensp;[![Verified addons in the directory](https://simonjacknine.github.io/addongazette/addons/count.svg)](https://simonjacknine.github.io/addongazette/addons/)
 
 **In-game patch notes for WoW Forever.** Players can follow your addon and search past updates locally.
 Publish with **one Lua file and one TOC entry**. Gazette stays optional for your players.
@@ -7,7 +7,7 @@ Publish with **one Lua file and one TOC entry**. Gazette stays optional for your
 [![Browse the directory](docs/images/browse-directory.svg)](https://simonjacknine.github.io/addongazette/addons/)
 [![List your addon](docs/images/list-addon.svg)](docs/DIRECTORY.md#list-your-addon)
 [![Automate releases](docs/images/automate-releases.svg)](docs/GENERATION.md)
-[![API v1](docs/images/api.svg)](docs/API.md)
+[![API v1.1](docs/images/api.svg)](docs/API.md)
 [![Install](docs/images/install.svg)](#install)
 
 <a name="for-addon-developers"></a>
@@ -18,7 +18,7 @@ Open your addon repository in your coding assistant and paste this prompt.
 The [integration guide](docs/AI_START.md) covers existing builds, GitHub Actions and manual packaging.
 
 ```text
-Make this WoW Forever addon share its patch notes through Addon Gazette API v1.
+Make this WoW Forever addon share its patch notes through Addon Gazette API v1.1.
 Follow https://raw.githubusercontent.com/simonjacknine/addongazette/main/docs/AI_START.md
 
 Reuse my release notes, translations and build process. Preserve published release IDs.
@@ -28,6 +28,17 @@ and verify the packaged ZIP before upload.
 Test locally. Report the changes, checks and any remaining steps.
 Give me the exact /gazette check command for my addon. Leave publishing to me.
 ```
+
+## Start with a changelog
+
+We recommend [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/).
+[Copy the template](examples/CHANGELOG.md), edit the entries and keep upcoming
+work in `[Unreleased]`. Move it under a dated version when you ship.
+[Import it in Studio](https://simonjacknine.github.io/addongazette/) or
+[automate each tag](docs/GENERATION.md). Published a provider before?
+[Keep the original IDs](docs/GENERATION.md#migrate-a-provider).
+
+[Check the format](docs/GENERATION.md#check-the-format) · [Generate release notes](docs/GENERATION.md#generate-github-release-notes) · [Export Markdown](docs/GENERATION.md#export-markdown)
 
 ## Publish your first update
 
@@ -82,7 +93,7 @@ Replace the Lua file and save your project again. The TOC stays the same.
 | Add filters, Markdown or a profile | [Compare the examples](docs/PROVIDER_TEMPLATE.md#standard) or [set up a profile](docs/API.md#addon-profile). |
 | Translate notes or reuse a Lua changelog | See the [translation example](examples/Localized/GazetteProvider.lua) or [Lua adapter](examples/ExistingChangelog/GazetteProvider.lua). |
 
-[Five runnable examples](examples/README.md) · [Upgrade to 1.0.0](docs/MIGRATION.md) · [Validate a batch in Lua](docs/API.md#validate-a-batch)
+[Five runnable examples](examples/README.md) · [Upgrade to API v1.1](docs/MIGRATION.md) · [Validate a batch in Lua](docs/API.md#validate-a-batch)
 
 ## Install
 
@@ -105,6 +116,8 @@ Copy the [`AddonGazette/` folder](AddonGazette/) into
    mute alerts or mark an older release unread.
 3. Open **Daily News** for unread updates. Use **Search** for your local,
    account-wide archive. Search by name, version, headline or text.
+   Filter by Added, Changed, Deprecated, Removed, Fixed or Security.
+   Search for `yanked` to find withdrawn versions in the archive.
 
 <details>
 <summary>Daily News, reading controls and Undo</summary>

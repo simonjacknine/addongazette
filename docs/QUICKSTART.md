@@ -8,7 +8,9 @@ can opt into Daily News.
 
 **Already writing release notes?** Choose **Import changelog** in
 [Provider studio](https://simonjacknine.github.io/addongazette/) to start
-from a Markdown file. To generate the file on every release, choose
+from a Markdown file. Choose **Use template** for a
+[Keep a Changelog example](../examples/CHANGELOG.md). **Check format**
+shows warnings before you import. To automate every release, choose
 **GitHub workflow** and follow the [one-time setup](GENERATION.md#set-up-once).
 If your addon has published Gazette releases, [migrate your IDs](GENERATION.md#migrate-a-provider)
 before switching to automation.
@@ -36,7 +38,7 @@ Choose plain notes or structured changes with automatic text fallbacks.
    Use your exact folder name. Check the version and find a distinctive phrase
    in **Search**. Select the star on your card to see unread updates.
 
-For reproducible builds, these links point to the 1.0.0 snapshots of the
+For reproducible builds, these links point to the API v1.1 snapshots of the
 [starter](https://raw.githubusercontent.com/simonjacknine/addongazette/1182a2ccacd30bec7b253a01472ceb1e63aa3a09/examples/Basic/GazetteProvider.lua)
 and the [five example addons](https://raw.githubusercontent.com/simonjacknine/addongazette/1182a2ccacd30bec7b253a01472ceb1e63aa3a09/examples/GazetteExamples.zip).
 The links on the project home page follow the latest source.
@@ -54,4 +56,4 @@ catalog listing before the addon loads. Registration still requires the Lua file
 Check a standalone provider locally with [gazette validate](VALIDATION.md)
 or use the [GitHub Action](VALIDATION.md#github-action) in your build.
 
-[Choose another format](PROVIDER_TEMPLATE.md) · [Troubleshooting](TROUBLESHOOTING.md) · [API v1](API.md)
+[Choose another format](PROVIDER_TEMPLATE.md) · [Troubleshooting](TROUBLESHOOTING.md) · [API v1.1](API.md)

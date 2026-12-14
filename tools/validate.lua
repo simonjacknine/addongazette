@@ -47,7 +47,8 @@ local function run(code, stage, queued)
     env._G = env
     if not queued then
         env.AddonGazette = {
-            apiVersion=api.apiVersion, features=copy(api.features), GetStatus=api.GetStatus, Validate=api.Validate,
+            apiVersion=api.apiVersion, apiMinorVersion=api.apiMinorVersion, schemaVersion=api.schemaVersion,
+            features=copy(api.features), GetStatus=api.GetStatus, Validate=api.Validate,
             Register=function(name, value)
                 if name ~= addon then error("Registration name differs from addon name", 0) end
                 if provider then error("Multiple registrations", 0) end
@@ -111,6 +112,8 @@ end
 if previous then
     local old = run(previous, "previous provider")
     for id, record in pairs(old.releases) do
+        -- Status may advance to withdrawn. Content and the ID must still match.
+        if full.releases[id] and full.releases[id].yanked then record.yanked = true end
         if not (allowTrim and id < ids[1]) and not equal(record, full.releases[id]) then
             error("Changed or removed published ID " .. id, 0)
         end

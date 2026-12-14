@@ -7,7 +7,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 EXAMPLES = ROOT / "examples"
-MARKER = "-- Addon Gazette API v1."
+MARKER = "-- Addon Gazette API v1.1."
 LICENSE = (ROOT / "LICENSE").read_text().strip()
 
 
@@ -67,7 +67,9 @@ def build_site():
         target.write_text(html, encoding="utf-8")
         print(target.relative_to(ROOT))
 
-    scripts = {"adapter": "const GAZETTE_ADAPTER = " + json.dumps(adapter(), ensure_ascii=False) + ";",
+    template = (EXAMPLES / "CHANGELOG.md").read_text(encoding="utf-8")
+    scripts = {"adapter": "const GAZETTE_ADAPTER = " + json.dumps(adapter(), ensure_ascii=False) + ";"
+                          + "\nconst GAZETTE_TEMPLATE = " + json.dumps(template, ensure_ascii=False) + ";",
                **{name: (site / (name + ".js")).read_text()
                   for name in ("changelog", "generator", "workflow", "app")}}
     write("", (site / "index.html").read_text(),

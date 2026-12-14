@@ -217,6 +217,7 @@ end
 
 function UI.releaseTitle(release, query)
     local title = NS.Highlight(release.version, query)
+    if release.yanked then title = "|cffff8080[" .. L("Withdrawn") .. "]|r " .. title end
     if release.headline then title = title .. "  ·  " .. NS.Highlight(release.headline, query) end
     return title
 end

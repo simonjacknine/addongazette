@@ -29,7 +29,7 @@ function NS.CheckProvider(name)
     if name == "" then return output(L("Usage: /gazette check MyAddon")) end
     if not NS.Provider.validName(name) then return output(L("Use the exact addon folder name.")) end
     local status = AddonGazette.GetStatus(name)
-    output(name .. "  ·  API v1  ·  " .. status.state)
+    output(name .. "  ·  API v" .. AddonGazette.apiVersion .. "." .. AddonGazette.apiMinorVersion .. "  ·  " .. status.state)
     if status.current or status.highest then
         output(L("Installed ID %s  ·  Highest ID %s", tostring(status.current or "-"), tostring(status.highest or "-")))
     end

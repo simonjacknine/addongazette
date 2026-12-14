@@ -1,9 +1,42 @@
-# Addon Gazette changes
+# Changelog
 
-## 1.1.0
+All notable changes to Addon Gazette are documented here.
+
+This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+Addon versions use three numeric components. The provider API has its own version.
+
+## [Unreleased]
+
+## [1.2.0] - 2026-12-14
+
+### Added
+
+- Search by Added, Changed, Deprecated, Removed, Fixed or Security. Gazette
+  shows these labels in English and German.
+- Withdrawn releases stay visible in history with a warning.
+- Provider Studio includes a Keep a Changelog template, optional format
+  checks and a Markdown download.
+- Authors can generate GitHub release notes from the same changelog that
+  supplies the in-game provider.
+
+### Changed
+
+- Provider API 1.1 preserves all six categories and the withdrawal status
+  of historical releases. Update the adapter and keep existing release IDs.
+- GitHub imports recognize common release headings and keep installation
+  instructions out of the in-game notes.
+
+## [1.1.0] - 2026-12-14
+
+### Added
 
 - Daily News groups unread updates by addon in one scrollable list. Expand
   any group to read the latest version and open earlier releases inline.
+- Localized settings tooltips explain each control, including when archive
+  cleanup runs and why an addon may keep more than 20 versions.
+
+### Changed
+
 - Automatic layout adapts to your backlog. You can choose a fixed layout
   in Settings or expand and collapse the list for one visit.
 - Mark one release, a whole addon or all listed updates as read. The last
@@ -14,12 +47,15 @@
   unread updates across 15 subscriptions in English or German.
 - **Open at login** keeps Daily News closed after `/reload`. New patch notes
   still import and update the unread count.
-- Localized settings tooltips explain each control, including when archive
-  cleanup runs and why an addon may keep more than 20 versions.
+
+### Fixed
+
 - On Windows, the isolated provider tools inherit the calling Python
   process's UTF-8 mode when validating localized notes.
 
-## 1.0.0
+## [1.0.0] - 2026-12-13
+
+### Added
 
 - The [addon directory](https://simonjacknine.github.io/addongazette/addons/)
   lists checked WoW Forever releases with CurseForge downloads, original
@@ -27,35 +63,14 @@
   [submit two links](docs/DIRECTORY.md) or prepare them in the GitHub Action.
 - Addon Gazette now lists its own patch notes under Utilities in English
   and German. Select its star to follow future updates in Daily News.
-- Daily News now sorts by date, counts unread releases and lets players
-  collapse entries, focus on the latest version, acknowledge one update or
-  an entire addon, and undo the last confirmation. Page-wide confirmation
-  uses the expanded entries captured at render time.
 - New players can choose subscriptions, follow all participating addons
   or try a localized demo. The two-column catalog includes version and
   status information, a name filter and subscription stars.
 - Search adds highlighted excerpts and filters for addon, category, type,
   subscriptions and unread status. Back navigation remembers page and scroll
   position across results, release history and the version overview.
-- Switching between the demo and live archive resets the visible search
-  filters. Search matches uppercase and lowercase Latin-1 letters while
-  preserving accents and highlighting the original text.
-- Action buttons wrap when they exceed the available width. Both ZIP
-  packages store Unix file permissions of `0644` with fixed timestamps.
-- The movable, scaled window uses Blizzard controls, parchment headings,
-  wider cards and wrapped result rows. The minimap book offers a counter,
-  glow, summary tooltip and a middle-click catalog shortcut.
 - Account settings include per-addon muting, chat and sound notifications,
   text size, window position and size, folding, page size and archive cleanup.
-- Upgrades validate saved records and preserve readable notes. History and
-  news render one page at a time. Sorted versions are cached outside saved
-  data and search waits briefly while typing.
-- Cleanup pauses in the demo, rechecks the exact selection before deletion
-  and protects the last Undo. Back skips deleted notes. A downgrade can
-  recover missing installed notes while preserving the highest archived ID.
-- Deferred alerts recheck the original unread entries. Refreshes preserve
-  temporary window positions and cancel pending clicks on refreshed rows.
-  Search disables outdated results while typing.
 - [Provider API v1](docs/API.md) adds structured changes, optional author
   and locale, and registration diagnostics. Existing formats and IDs still
   work. The [provider template](docs/PROVIDER_TEMPLATE.md) includes fallbacks.
@@ -85,3 +100,35 @@
 - [Reusable workflows](docs/GENERATION.md#release-and-curseforge-workflows)
   prepare a release ZIP and check it before an existing CurseForge upload.
 - The [MIT license](LICENSE) covers the repository, including the examples.
+
+### Changed
+
+- Daily News now sorts by date, counts unread releases and lets players
+  collapse entries, focus on the latest version, acknowledge one update or
+  an entire addon, and undo the last confirmation. Page-wide confirmation
+  uses the expanded entries captured at render time.
+- The movable, scaled window uses Blizzard controls, parchment headings,
+  wider cards and wrapped result rows. The minimap book offers a counter,
+  glow, summary tooltip and a middle-click catalog shortcut.
+- Upgrades validate saved records and preserve readable notes. History and
+  news render one page at a time. Sorted versions are cached outside saved
+  data and search waits briefly while typing.
+
+### Fixed
+
+- Switching between the demo and live archive resets the visible search
+  filters. Search matches uppercase and lowercase Latin-1 letters while
+  preserving accents and highlighting the original text.
+- Action buttons wrap when they exceed the available width. Both ZIP
+  packages store Unix file permissions of `0644` with fixed timestamps.
+- Cleanup pauses in the demo, rechecks the exact selection before deletion
+  and protects the last Undo. Back skips deleted notes. A downgrade can
+  recover missing installed notes while preserving the highest archived ID.
+- Deferred alerts recheck the original unread entries. Refreshes preserve
+  temporary window positions and cancel pending clicks on refreshed rows.
+  Search disables outdated results while typing.
+
+[unreleased]: https://github.com/simonjacknine/addongazette/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/simonjacknine/addongazette/compare/v1.1.0...v1.2.0
+[1.1.0]: https://github.com/simonjacknine/addongazette/compare/v1.0.0...v1.1.0
+[1.0.0]: https://github.com/simonjacknine/addongazette/releases/tag/v1.0.0

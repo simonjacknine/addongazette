@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Write and preview WoW Forever patch notes. Build a local Addon Gazette API v1 provider.">
+<meta name="description" content="Write and preview WoW Forever patch notes. Build a local Addon Gazette API v1.1 provider.">
 <link rel="icon" href="data:,">
 <title>Provider studio · Addon Gazette</title>
 <script src="theme.js"></script>
@@ -52,12 +52,18 @@
                 <label>Date<input name="date" type="date"></label>
             </div>
             <p class="hint" id="idHint">The highest ID is installed. Always give new updates a higher ID.</p>
+            <label class="check"><input type="checkbox" id="yanked"> Withdrawn release [YANKED]</label>
             <label>Headline <span>Optional</span><input name="headline" placeholder="What changed?"></label>
             <div class="sub"><h2>Changes</h2><small>One change per line</small></div>
-            <label class="new"><i>+</i>New<textarea rows="2" name="new" placeholder="What's new?"></textarea></label>
-            <label class="improved"><i>↑</i>Improved<textarea rows="2" name="improved" placeholder="What works better?"></textarea></label>
-            <label class="fixed"><i>✓</i>Fixed<textarea rows="2" name="fixed" placeholder="Which issues have you fixed?"></textarea></label>
-            <label class="important"><i>!</i>Important<textarea rows="2" name="important" placeholder="Anything players need to do?"></textarea></label>
+            <div class="categories">
+                <label class="added"><i>+</i>Added<textarea rows="2" name="added" placeholder="New features"></textarea></label>
+                <label class="changed"><i>↻</i>Changed<textarea rows="2" name="changed" placeholder="Changes in behavior"></textarea></label>
+                <label class="deprecated"><i>~</i>Deprecated<textarea rows="2" name="deprecated" placeholder="What to use instead"></textarea></label>
+                <label class="removed"><i>−</i>Removed<textarea rows="2" name="removed" placeholder="Features retired"></textarea></label>
+                <label class="fixed"><i>✓</i>Fixed<textarea rows="2" name="fixed" placeholder="Issues resolved"></textarea></label>
+                <label class="security"><i>!</i>Security<textarea rows="2" name="security" placeholder="Security updates"></textarea></label>
+            </div>
+            <label class="important"><i>!</i>Important <span>Gazette extension</span><textarea rows="2" name="important" placeholder="Anything players need to do?"></textarea></label>
             <details id="plain">
                 <summary>Plain notes without categories</summary>
                 <label>One note per line<textarea name="lines" rows="4" placeholder="Write plain notes here and leave the categories empty."></textarea></label>
@@ -90,29 +96,36 @@
             <pre id="code" tabindex="0" hidden></pre>
             <div id="status" role="status"></div>
         </section>
-        <div class="buttons export"><button id="download"><svg><use href="#down"/></svg>Download GazetteProvider.lua</button>
+        <div class="buttons export"><button id="download"><svg><use href="#down"/></svg>Download Lua</button>
+            <button id="exportLog"><svg><use href="#down"/></svg>Export Markdown</button>
             <button id="copy"><svg><use href="#copy"/></svg>Copy Lua</button></div>
         <section class="install"><h2>Install in your addon</h2>
-            <p>Save the Lua file beside your TOC. Add this line to its file list.</p>
+            <p>Save <code>GazetteProvider.lua</code> beside your TOC. Add this line to its file list.</p>
             <div class="line"><code>GazetteProvider.lua</code><button id="toc" aria-label="Copy TOC line"><svg><use href="#copy"/></svg></button></div>
             <p>Reload and run <code>/gazette check MyAddon</code> with your folder name. Save the project JSON to keep your history for the next update.</p>
             <p>Already published? <a href="https://github.com/simonjacknine/addongazette/issues/new?template=directory.yml" target="_blank" rel="noopener">List your addon</a> in the directory.</p>
         </section>
       </aside>
     </div>
-    <footer>Addon Gazette 1.1.0 &nbsp;·&nbsp; API v1 &nbsp;·&nbsp; Everything runs in this browser. Download your project before closing the page.</footer>
+    <footer>Addon Gazette 1.2.0 &nbsp;·&nbsp; API v1.1 &nbsp;·&nbsp; Everything runs in this browser. Download your project before closing the page.</footer>
 </main>
 <dialog id="importDialog" aria-labelledby="importTitle">
     <div class="bar"><h2 id="importTitle">Import changelog</h2><button class="close" aria-label="Close">×</button></div>
-    <p>Start a new project from a Keep a Changelog file or a simple list. Each X.Y.Z version gets a numeric ID. Drafts are skipped.</p>
+    <p>Start with <a href="https://keepachangelog.com/en/1.1.0/" target="_blank" rel="noopener">Keep a Changelog 1.1.0</a> or a simple list. Each X.Y.Z version gets a numeric ID. Drafts stay out of Lua. A full import retains the source, including drafts, for JSON and Markdown export.</p>
+    <div class="buttons template">
+        <button id="template">Use template</button>
+        <button id="saveTemplate"><svg><use href="#down"/></svg>Download template</button>
+    </div>
     <p class="hint">For an optional title, put <code>headline: Your title</code> just below a version heading and before its changes.</p>
     <label class="file">Choose a Markdown file<input type="file" id="markdownFile" accept=".md,text/markdown,text/plain"></label>
     <label>Or paste your notes<textarea id="markdown" rows="7" spellcheck="false" placeholder="## [1.1.0] - 2026-12-12&#10;### Added&#10;- Mark nearby quests on the map.&#10;&#10;## 1.0.0&#10;- First release."></textarea></label>
     <div class="pair">
-        <label>Target version<input id="importTag" placeholder="Newest available"></label>
+        <label>Target version<input id="importTag" placeholder="Latest version"></label>
         <label>Content language<input id="importLocale" list="locales" value="enUS"></label>
     </div>
     <p class="tip">Already published a provider? <a href="https://github.com/simonjacknine/addongazette/blob/main/docs/GENERATION.md#migrate-a-provider" target="_blank" rel="noopener">Keep your existing IDs during migration.</a></p>
+    <button id="checkFormat">Check format</button>
+    <p id="formatReport" class="feedback" role="status" hidden></p>
     <p class="feedback" id="importError" role="alert" hidden></p>
     <div class="buttons"><button class="primary" id="importApply">Import into editor</button><button class="close">Cancel</button></div>
 </dialog>
@@ -128,6 +141,9 @@
         <option value="tag">Annotated Git tag</option>
         <option value="github">Published GitHub release</option>
     </select></label>
+    <label id="workflowCheckLabel">Keep a Changelog format check<select id="workflowCheck">
+        <option value="off">Off</option><option value="warn">Report warnings</option>
+        <option value="strict">Stop on warnings</option></select></label>
     <label id="workflowPath">Changelog path<input id="workflowLog" value="CHANGELOG.md" spellcheck="false"></label>
     <details>
         <summary>Translations, regional aliases and hotfix tags</summary>

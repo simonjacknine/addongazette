@@ -1,4 +1,4 @@
-# Addon Gazette 1.1.0 · Provider API v1
+# Addon Gazette 1.2.0 · Provider API v1.1
 
 Publish patch notes with the addon you already ship. Gazette reads them locally
 on WoW Forever and gives players a searchable archive and an opt-in news feed.
@@ -6,20 +6,25 @@ on WoW Forever and gives players a searchable archive and an opt-in news feed.
 **Using a coding assistant?** [AI – Start here](AI_START.md) includes a copyable
 prompt and steps for integrating and testing this API in your addon.
 
-**Upgrading an existing provider?** Keep `schemaVersion = 1` and your current
-ID sequence. Existing `lines`, `markdown` and `blocks` providers keep working.
-Version 1.0.0 adds [structured changes](#structured-changes), author and
-language [metadata](#addon-profile), [translation refresh](#localized-releases)
-and [registration diagnostics](#diagnostics).
-These are opt-in. The addon release number and the API version are independent.
+**Upgrading to API v1.1?** [Regenerate or replace the adapter](MIGRATION.md),
+set `schemaVersion = 1.1` and check for the new features when you use them.
+Keep your technical addon name and published IDs. This version adds
+[six change types](#structured-changes) and [withdrawn releases](#withdrawn-releases).
+The addon build number, provider API version and Keep a Changelog version
+are independent.
 
 [Quickstart](#quickstart) · [Registration](#registration) · [Archive](#release-ids-and-archive-behavior) · [Formats](#content-formats) · [Limits](#batch-limits) · [Profile](#addon-profile) · [Languages](#localized-releases) · [Validation](#validate-a-batch) · [Diagnostics](#diagnostics) · [Errors](#errors) · [Testing](#testing)
 
 ## Quickstart
 
+**Recommended source** · [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/)
+works with [Studio and the generator](GENERATION.md#changelog-format). Import
+the file before packaging. The Lua `markdown` field renders one release and
+would expose drafts if given the whole file.
+
 **For automated builds** use [`gazette generate`](GENERATION.md) or
 the [release workflow](provider-generate.yml). The generator uses this same
-API v1 contract. [Keep published IDs](GENERATION.md#migrate-a-provider)
+API v1.1 contract. [Keep published IDs](GENERATION.md#migrate-a-provider)
 when adopting it for an existing provider.
 
 [Provider studio](https://simonjacknine.github.io/addongazette/) generates
@@ -70,9 +75,10 @@ when their own files load.
 
 | Provider field | Type | Contract |
 | --- | --- | --- |
-| `schemaVersion` | integer | Required. Use `1`. |
+| `schemaVersion` | number | Required. Use `1.1`. |
 | `currentReleaseId` | integer | Required. Installed release ID, from 1 to 2,147,483,647. |
 | `currentVersion` | string | Required. Visible version, up to 80 bytes. When Gazette fetches a batch, the record whose `id` equals `currentReleaseId` must have exactly this `version` string. |
+| `yankedIds` | table | Optional dense array of up to 256 unique, positive release IDs below the installed ID. See [withdrawals](#withdrawn-releases). |
 | `getReleases` | function | Required. Returns a dense array of available releases. |
 | `profile` | table | Optional. Catalog name, category, description, logo, author and locale. |
 
@@ -83,11 +89,16 @@ Gazette processes positions 1–256 at initialization, skipping empty slots. Que
 no immediate return value. An optional TOC marker advertises participation
 without installing a dependency or loading any addon.
 
-The receiver exposes `apiVersion = 1` and these capability flags. Use a nil
-check on `features` when checking support in an older receiver.
+The receiver exposes `apiVersion = 1` (major), `apiMinorVersion = 1` (minor)
+and `schemaVersion = 1.1`. Existing major-version checks keep working in both
+load orders. A custom adapter can check `api.apiVersion == 1` and
+`(api.apiMinorVersion or 0) >= 1`. Use the flags below when you only need
+one feature. Older receivers may omit `features`.
 
 | Flag | First supported build | Capability |
 | --- | --- | --- |
+| `features.keepAChangelog` | 1.2.0 | Six independent change types with localized labels and filters |
+| `features.yankedReleases` | 1.2.0 | Withdrawals in full batches and cached archives |
 | `features.styledBlocks` | 0.1.2 | Formatted blocks |
 | `features.markdown` | 0.1.3 | Markdown subset |
 | `features.addonProfiles` | 0.1.4 | Catalog profile and logo |
@@ -101,9 +112,10 @@ check on `features` when checking support in an older receiver.
 | `features.queueStatus` | 1.0.0 | `AddonGazette.GetQueueStatus()` |
 | `features.detailedIssues` | 1.0.0 | Structured diagnostics with field paths |
 
-You can ship Markdown or blocks together with `lines` to cover older receivers
-in both load orders. This also works when the receiver is unavailable at the
-time you build the provider table.
+The v1.1 starter requires Addon Gazette 1.2.0 or later. A text fallback
+can supply a different presentation to a receiver that accepts your schema.
+The v1.1 receiver also accepts published v1 providers. Their `new` and
+`improved` entries map to `added` and `changed` in the archive.
 
 ## Release IDs and archive behavior
 
@@ -122,7 +134,7 @@ set `installed` explicitly. Here `releases` is the same list as in the
 ```lua
 local installed = releases[2]
 local provider = {
-    schemaVersion = 1,
+    schemaVersion = 1.1,
     currentReleaseId = installed.id,
     currentVersion = installed.version,
     getReleases = function(afterReleaseId)
@@ -156,7 +168,7 @@ Gazette first checks the installed ID in the archive. If that entry was
 removed or skipped, Gazette requests the normal full batch and validates
 it against the installed version. It saves only the missing installed entry,
 marks it as read and preserves all retained notes and their read states.
-Other removed versions stay removed. This uses the existing API v1 signature.
+Other removed versions stay removed. This uses the existing API v1.1 signature.
 The table below describes the default behavior with no translation refresh.
 
 | Player state | Gazette behavior |
@@ -185,7 +197,7 @@ still has searchable patch notes.
 - Daily News groups eligible unread releases from subscribed, registered
   providers in one scrollable list. The highest eligible unread ID leads
   each group. Its date determines group order. Earlier releases expand
-  inline in descending ID order. Keep using the same API v1 callback.
+  inline in descending ID order. Keep using the same API v1.1 callback.
 - Opening or scrolling leaves read state unchanged. Players can mark one
   release, a whole addon or the entire list as read. The last action asks
   for confirmation and includes collapsed entries. A refreshed feed cancels
@@ -222,11 +234,27 @@ A release is a plain Lua table with these fields.
 | `headline` | Optional. Short title up to 240 bytes. |
 | `locale` | Optional language of this release, such as `deDE`. Overrides the default from the supplied profile. Use the actual language of a fallback translation. |
 | `date` | Optional. Display string up to 48 bytes. ISO dates such as `2026-11-29` work well. |
-| `changes`, `blocks`, `markdown`, `lines` | Include at least one. Precedence in 1.0.0 is `changes` → `blocks` → `markdown` → `lines`. |
+| `yanked` | Optional boolean. Set to `true` for a withdrawn historical record. |
+| `changes`, `blocks`, `markdown`, `lines` | Include at least one. Precedence in API v1.1 is `changes` → `blocks` → `markdown` → `lines`. |
 
 Use UTF-8 text. Array containers are dense, one-based Lua tables without
 metatables. A selected format must be valid even when a fallback is present.
 Gazette treats provider-supplied WoW markup as literal text.
+
+### Withdrawn releases
+
+Keep the original ID, version, date and text. Mark the older release
+`yanked = true` and include its ID in `provider.yankedIds`. The starter and
+generator derive the list automatically. This lets a client with a cached
+copy learn about the withdrawal even when `getReleases(afterReleaseId)`
+only returns newer versions. For a trimmed changelog the generator still
+sends the IDs of earlier withdrawals, up to 256 withdrawals in total.
+
+Gazette labels the record in the archive and clears its unread flag after
+successful registration. Withdrawn records stay read even after Undo.
+Gazette never restores a cleaned-up entry just to mark
+it withdrawn. A withdrawn release cannot be the installed release. Publish
+a corrected build with a new, higher ID and leave the withdrawal in place.
 
 ### Structured changes
 
@@ -239,18 +267,21 @@ addon name. The type filter limits body matches to lines of that type.
 
 | Type | Meaning | Example |
 | --- | --- | --- |
-| `new` | A feature becomes available | Saved filters |
-| `improved` | Existing behavior changes | Faster search |
+| `added` | A feature becomes available | Saved filters |
+| `changed` | Existing behavior changes | Faster search |
+| `deprecated` | A feature is scheduled for removal | Legacy import will retire next month |
+| `removed` | A feature is gone | Removed the legacy importer |
 | `fixed` | A problem is corrected | Restored scroll position |
-| `important` | Players need to know or act | Review a setting |
+| `security` | A security issue is addressed | Safer handling of shared settings |
+| `important` | Gazette extension. Players need to know or act | Review a setting |
 
 ```lua
 local release = {
     id = 12, version = "1.4.0", date = "2026-12-12",
     headline = "Quest list update",
     changes = {
-        {type = "new", text = "Save your quest filters."},
-        {type = "improved", text = "Search updates faster."},
+        {type = "added", text = "Save your quest filters."},
+        {type = "changed", text = "Search updates faster."},
         {type = "fixed", text = "The list remembers your scroll position."},
         {type = "important", text = "Review your zone setting."},
     },
@@ -269,7 +300,7 @@ present. Providers that need custom styles can keep using `blocks` alone.
 ### Plain text
 
 Use `lines = { "First note", "Second note" }` for plain text or as a fallback
-for older Gazette receivers. Each element starts a new logical line. Long
+for structured content. Each element starts a new logical line. Long
 lines wrap to fit the view. Every element must be a nonempty string up to
 2,048 bytes. A newline (`\n`) or other control character inside an element
 makes the selected batch invalid. Use separate array elements for line
@@ -277,8 +308,9 @@ breaks, or use Markdown when you want paragraphs separated by blank lines.
 
 ### Markdown
 
-Use a Lua long string for existing changelog text. Gazette renders a
-documented subset of Markdown.
+Use a Lua long string for the body of **one published release**. Gazette
+renders the subset below. For a complete file with version headings, compare
+links or drafts, use [the changelog importer](GENERATION.md#changelog-format).
 
 | Syntax | Result |
 | --- | --- |
@@ -414,7 +446,6 @@ when a translation is missing. Older archives may have no language recorded.
   previous highest as unread. The full response must fit the normal limits.
 - A failed refresh leaves the previous profile and records untouched.
   Successful translation changes in the same session do not repeat alerts.
-  Older API v1 receivers ignore these optional fields.
 
 ## Validate a batch
 
@@ -427,7 +458,7 @@ nor changes the archive, registration, status or read flags.
 ```lua
 local api = _G.AddonGazette
 if api and api.features and api.features.validation then
-    local header = {schemaVersion=1, currentReleaseId=1, currentVersion="1.0.0"}
+    local header = {schemaVersion=1.1, currentReleaseId=1, currentVersion="1.0.0"}
     local batch = {{id=1, version="1.0.0", lines={"Added a zone filter."}}}
     local ok, code, issue, detail = api.Validate("MyAddon", header, batch)
     if not ok then print(code, issue.path, issue.code, detail or "") end
@@ -493,7 +524,7 @@ its catalog status after Gazette loads.
 | Code | Meaning and recovery |
 | --- | --- |
 | `invalid_provider` | Check the technical name, provider table, release ID, current version, and callback type. |
-| `unsupported_schema` | Use schema version `1` with an API v1 receiver. |
+| `unsupported_schema` | Use schema version `1.1` with an API v1.1 receiver. |
 | `invalid_profile` | Check optional field types, lengths, category keys, and asset paths. |
 | `busy` | Registration ran during a fetch. Keep fetch callbacks free of nested registration calls. |
 | `already_registered` | The addon already registered successfully this session with a different installed ID. Reload the UI to register the new ID. A repeat registration with the same ID can update the profile. |
@@ -511,7 +542,10 @@ folder and uses no network or addon messages to fetch patch notes.
 For Markdown, run the [generator](GENERATION.md) on your package directory.
 The [GitHub Action](../action.yml) defaults to `validate`. Set `mode: generate`
 to build a provider or `mode: preview` to inspect it without writing the file.
-A separate `verify-zip` step checks the final package.
+Use [`mode: lint`](GENERATION.md#check-the-format) to check the source style and
+[`mode: release-notes`](GENERATION.md#generate-github-release-notes) to extract
+the selected tag's Markdown. A separate `verify-zip` step checks the final package.
+Studio and [`gazette export`](GENERATION.md#export-markdown) can also produce Markdown.
 For a trusted standalone provider, [`mode: migrate`](GENERATION.md#migrate-a-provider)
 exports its published records and IDs into a new project directory.
 The [regional alias settings](GENERATION.md#regional-aliases) let several

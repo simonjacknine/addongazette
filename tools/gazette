@@ -71,6 +71,14 @@ def validate(args):
         raise ValueError(str(exc).split("\n")[0] or "Lua execution failed") from exc
 
 
+def write_markdown(output, notes):
+    if output:
+        with output.open("xb") as file:
+            file.write(notes.encode())
+    else:
+        sys.stdout.buffer.write(notes.encode())
+
+
 def main():
     sys.path.insert(0, str(TOOLS))
     import generate
@@ -80,6 +88,11 @@ def main():
     sub = parser.add_subparsers(required=True, dest="command")
     generate.arguments(sub)
     migrate.arguments(sub)
+    export = sub.add_parser("export", help="export a trusted Lua provider as a Markdown changelog")
+    export.add_argument("provider", type=Path)
+    export.add_argument("--name", required=True, help="technical addon folder")
+    export.add_argument("--locale", default="enUS")
+    export.add_argument("--output", type=Path, help="new Markdown file, defaults to stdout")
     check = sub.add_parser("validate", help="test a trusted, standalone Lua provider")
     check.add_argument("provider", type=Path)
     check.add_argument(
@@ -100,6 +113,22 @@ def main():
     check.add_argument("--snapshot", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
     try:
+        if args.command == "export":
+            snapshot = generate.validate_file(args.provider, args.name, args.locale, snapshot=True)
+            return write_markdown(args.output, migrate.markdown(snapshot, migration=False))
+        if args.command == "release-notes":
+            target = generate.sources.target_version(args.tag, args.tag_suffix)
+            if not target:
+                raise ValueError("Provide a release tag")
+            notes, = generate.parse([dict(file=str(args.changelog), source=read_source(args.changelog),
+                                          notes=True, target=target, tagSuffix=args.tag_suffix)])
+            return write_markdown(args.output, notes)
+        if args.command == "lint":
+            generate.parse([dict(file=str(args.changelog), source=read_source(args.changelog),
+                                 numeric=args.id_strategy == "numeric", lint=True,
+                                 tagSuffix=args.tag_suffix, check="strict" if args.strict else "warn")])
+            print(f"OK · checked {args.changelog}")
+            return
         if args.command == "migrate":
             return migrate.migrate(args, check_toc)
         if args.command == "verify-zip":

@@ -84,7 +84,7 @@ function UI.createSearch(w)
     end)
     dropdown(w, "sort", L("Addon name"), 146, 750, -46, function(choice) choice(L("Date"),"date") end)
     dropdown(w, "kind", L("All changes"), 190, 70, -82, function(choice)
-        for _, key in ipairs({"new","improved","fixed","important"}) do choice(L(NS.Changes[key].label),key) end
+        for _, key in ipairs(NS.ChangeTypes) do choice(L(NS.Changes[key].label),key) end
     end)
     local function filter(key, text, x)
         local check = UI.check(w, text, function(value) change(key, value) end)

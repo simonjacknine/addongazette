@@ -34,7 +34,7 @@ gazette validate GazetteProvider.lua --previous previous/GazetteProvider.lua
 | `--toc MyAddon.toc` | File exists and lists the provider exactly once at the right relative path. A declared version must match exactly. Use the packaged TOC after replacing version tokens. |
 | `--name MyAddon` | Technical folder name. Defaults to the TOC stem or `MyAddon`. |
 | `--locale deDE` | Simulate `GetLocale()`. Default is `enUS`. Run once for each translation and fallback. |
-| `--previous path.lua` | Compare the previous published provider for the same locale. Reject changes or removal of archived content, including versions, and newly inserted IDs below the previous highest ID. |
+| `--previous path.lua` | Compare the previous published provider for the same locale. Reject modified content, removals and newly inserted IDs below the previous highest ID. A one-way change to withdrawn status is allowed. |
 | `--allow-trim` | With `--previous`, allow removal of an old prefix strictly below the lowest included ID. All checks on retained IDs still apply. |
 
 A zero exit status means both load orders produced identical archives and

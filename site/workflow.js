@@ -1,7 +1,10 @@
 // Download a read-only GitHub workflow. Only validated path components enter YAML.
 const GazetteWorkflow = (() => {
-    const action = "simonjacknine/addongazette@dc74a3c6d63e806f241f1df4a2f6187af3eb2998";
-    function build({addon,source,changelog,locale,projectId="",tagSuffix="",migrated=false,translations={},aliases={}}) {
+    // A migration run via a pinned Action can reuse the caller's exact revision.
+    const ref = typeof module !== "undefined" && process.env.GAZETTE_ACTION_REF;
+    const revision = /^[0-9a-f]{40}$/.test(ref) ? ref : "dc74a3c6d63e806f241f1df4a2f6187af3eb2998";
+    const action = "simonjacknine/addongazette@" + revision;
+    function build({addon,source,changelog,locale,projectId="",tagSuffix="",formatCheck="off",migrated=false,translations={},aliases={}}) {
         if (!/^!*[A-Za-z0-9_][A-Za-z0-9_-]*$/.test(addon) || addon.length>128)
             throw Error("Enter a folder name such as QuestAtlas.");
         if (!/^[a-z]{2}[A-Z]{2}$/.test(locale))
@@ -13,6 +16,9 @@ const GazetteWorkflow = (() => {
             throw Error("Use a literal suffix such as -hotfix.");
         const languages=new Set([locale]);
         const extra=[];
+        if (!["off","warn","strict"].includes(formatCheck) || (source!=="changelog" && formatCheck!=="off"))
+            throw Error("Choose off, warn or strict for a changelog format check.");
+        if (formatCheck!=="off") extra.push("          format-check: "+formatCheck);
         function mappings(field, data, check) {
             const keys=Object.keys(data).sort();
             if (keys.length) extra.push("          "+field+": |");
@@ -35,6 +41,18 @@ const GazetteWorkflow = (() => {
             github:"\n          tag: ${{ github.event.release.tag_name }}\n          release-file: ${{ github.event_path }}",
             tag:""
         }[source];
+        const notes=source==="changelog" ? `
+      - name: Prepare release notes for GitHub
+        id: notes
+        uses: ${action}
+        with:
+          mode: release-notes
+          changelog: '${changelog}'${tagSuffix ? "\n          tag-suffix: '"+tagSuffix+"'" : ""}
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: '${addon}-release-notes'
+          path: ${"${{ steps.notes.outputs.release-notes-path }}"}
+          if-no-files-found: error` : "";
         const stage="${{ runner.temp }}/gazette-build/";
         const toc=stage+addon+"/"+addon+".toc";
         return `name: Build ${addon} with Addon Gazette
@@ -90,7 +108,7 @@ jobs:
         with:
           mode: verify-zip${projectId ? "\n          directory-registration: 'true'\n          curseforge-project-id: '"+projectId+"'" : ""}
           toc: '${toc}'
-          archive: '${stage}${addon}.zip'
+          archive: '${stage}${addon}.zip'${notes}
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: '${addon}-package'

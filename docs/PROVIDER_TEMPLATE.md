@@ -15,10 +15,10 @@ The title falls back to your TOC title.
 
 ## Standard
 
-- [Structured](../examples/Structured/GazetteProvider.lua) gives you a profile and change-type filters. Use `new`, `improved`, `fixed` and `important`. Gazette translates the labels.
+- [Structured](../examples/Structured/GazetteProvider.lua) gives you a profile and change-type filters. Use `added`, `changed`, `deprecated`, `removed`, `fixed` and `security`. The optional `important` type highlights player alerts. Gazette translates the labels.
 - [Markdown](../examples/Markdown/GazetteProvider.lua) accepts a local multiline string per release. See the [supported subset](API.md#markdown).
 
-The shared adapter derives plain `lines` for older receivers from change
+The shared adapter derives plain `lines` from change
 texts, block texts or nonempty Markdown lines. It keeps explicit `lines`.
 These fallbacks preserve text, with simpler presentation. Make sure both
 the primary format and any legacy fallback meet the [limits](API.md#batch-limits).

@@ -94,12 +94,20 @@ local function parseMarkdown(markdown, release)
     return #release.lines > 0
 end
 
+NS.ChangeTypes = {"added", "changed", "deprecated", "removed", "fixed", "security", "important"}
 NS.Changes = {
-    new = {label="New", symbol="+", color="#70DD70"},
-    improved = {label="Improved", symbol="›", color="#70C5FF"},
+    added = {label="Added", symbol="+", color="#70DD70"},
+    changed = {label="Changed", symbol="›", color="#70C5FF"},
+    deprecated = {label="Deprecated", symbol="~", color="#FFC76A"},
+    removed = {label="Removed", symbol="−", color="#FF9282"},
+    security = {label="Security", symbol="!", color="#EDAAFF"},
     fixed = {label="Fixed", symbol="•", color="#FFD100"},
     important = {label="Important", symbol="!", color="#FF8080"},
 }
+
+-- Old saved records and migrated snapshots can still carry these spellings.
+NS.ChangeAliases = {new="added", improved="changed"}
+for old, kind in pairs(NS.ChangeAliases) do NS.Changes[old] = NS.Changes[kind] end
 
 -- Keep the original v1 detail strings. Issues contain only bounded metadata,
 -- never a provider table, callback, exception or arbitrary player text.
@@ -129,6 +137,12 @@ local function copyBatch(name, result, after, current, version, locale, retained
         if not id(key) then return problem(detail, "invalid_id", path .. ".id") end
         if key <= (after or 0) or key > current then return problem(detail, "id_out_of_range", path .. ".id", key) end
         if releases[key] then return problem(detail, "duplicate_id", path .. ".id", key) end
+        if source.yanked ~= nil and type(source.yanked) ~= "boolean" then
+            return problem("yanked", "invalid_yanked", path .. ".yanked", key)
+        end
+        if key == current and source.yanked then
+            return problem("yanked", "yanked_current", path .. ".yanked", key)
+        end
         if key == current then installedIndex = index end
         for field, limit in pairs({version=80, date=48, headline=240}) do
             local value = source[field]
@@ -144,7 +158,7 @@ local function copyBatch(name, result, after, current, version, locale, retained
             return problem("currentVersion", "version_mismatch", path .. ".version", key)
         end
         local release = {
-            id = key, version = source.version, date = source.date,
+            id = key, version = source.version, date = source.date, yanked = source.yanked or nil,
             locale = source.locale or locale,
             -- An explicit fallback can differ from the requested translation.
             requestedLocale = source.locale and source.locale ~= locale and locale or nil,
@@ -174,9 +188,9 @@ local function copyBatch(name, result, after, current, version, locale, retained
                 elseif format == "changes" then
                     if not plain(value) or type(value.type) ~= "string" or not NS.Changes[value.type] then
                         return problem("changes" .. suffix, "unknown_change_type", path .. suffix .. ".type",
-                            key, nil, nil, {"new","improved","fixed","important"})
+                            key, nil, nil, {unpack(NS.ChangeTypes)})
                     end
-                    release.kinds[line], value = value.type, value.text
+                    release.kinds[line], value = NS.ChangeAliases[value.type] or value.type, value.text
                 end
                 if not text(value, 2048) then
                     return problem(format .. suffix, "invalid_text", path .. suffix .. (format == "lines" and "" or ".text"),
@@ -261,6 +275,7 @@ local function validRelease(name, key, release)
     if not id(key) or not plain(release) or release.id ~= key or not text(release.version, 80)
         or (release.headline ~= nil and not text(release.headline, 240))
         or (release.date ~= nil and not text(release.date, 48)) then return false end
+    if release.yanked ~= true then release.yanked = nil end
     if not validLocale(release.locale) then release.locale = nil end
     if not release.locale or not validLocale(release.requestedLocale) then release.requestedLocale = nil end
     if not text(release.importedOn, 10) then release.importedOn = nil end
@@ -272,8 +287,9 @@ local function validRelease(name, key, release)
     -- Formatting is optional. Fall back to the stored plain text if damaged.
     if release.kinds ~= nil then
         if countArray(release.kinds, MAX_LINES) ~= count then release.kinds = nil end
-        for _, kind in ipairs(release.kinds or {}) do
+        for index, kind in ipairs(release.kinds or {}) do
             if type(kind) ~= "string" or not NS.Changes[kind] then release.kinds = nil; break end
+            release.kinds[index] = NS.ChangeAliases[kind] or kind
         end
     end
     if release.blocks ~= nil then
@@ -302,6 +318,6 @@ function NS.MarkdownText(value)
 end
 
 NS.Provider = {
-    plain=plain, id=id, text=text, validName=validName, validRelease=validRelease, validProfile=validProfile,
+    plain=plain, countArray=countArray, id=id, text=text, validName=validName, validRelease=validRelease, validProfile=validProfile,
     copyBatch=copyBatch, copyProfile=copyProfile, saveProfile=saveProfile,
 }

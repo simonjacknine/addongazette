@@ -1,14 +1,14 @@
 # AI – Start here
 
 Use this guide in the **addon that will publish patch notes**. The goal is a working,
-optional [Addon Gazette API v1](API.md) integration that fits the author's next release.
+optional [Addon Gazette API v1.1](API.md) integration that fits the author's next release.
 
 If you are the author, open your addon repository in a coding assistant and paste
 the prompt below. If the assistant cannot open links, attach this file and the
 relevant examples from the [Gazette repository](https://github.com/simonjacknine/addongazette).
 
 ```text
-Make this WoW Forever addon share its patch notes through Addon Gazette API v1.
+Make this WoW Forever addon share its patch notes through Addon Gazette API v1.1.
 Follow https://raw.githubusercontent.com/simonjacknine/addongazette/main/docs/AI_START.md
 
 Reuse my release notes, translations and build process. Preserve published release IDs.
@@ -36,6 +36,11 @@ When reading this as raw Markdown, resolve relative paths from
 Use one Gazette revision for the tools, examples and documentation.
 
 ## 2. Choose one integration path
+
+When starting a new changelog, use the [Keep a Changelog template](../examples/CHANGELOG.md).
+Keep drafts in `[Unreleased]` and use the six standard English headings
+with localized text. Use [format checks](GENERATION.md#check-the-format)
+to surface issues before packaging. Preserve withdrawals in every language.
 
 - **An existing provider** takes priority. Preserve its registration, translations,
   published IDs and content. Check whether it already works. If switching to
@@ -73,13 +78,13 @@ Keep Gazette optional. Preserve normal startup when it is disabled or absent,
 and support either load order using the official adapter. Keep the existing UI
 and notification preferences intact.
 
-Check these [API v1 requirements](API.md#registration) against the packaged provider.
+Check these [API v1.1 requirements](API.md#registration) against the packaged provider.
 
 - Use the exact installed folder name for registration. The official adapter
   calls `AddonGazette.Register(addonName, provider)` when Gazette is ready
   and uses `AddonGazettePendingV1` when the publishing addon loads first.
   Keep a working custom adapter in place and avoid duplicate registrations.
-- Set `schemaVersion = 1`. The installed record must appear exactly once in
+- Set `schemaVersion = 1.1`. The installed record must appear exactly once in
   the full batch. Its ID must equal `currentReleaseId` and its version must
   exactly match `currentVersion` and the final TOC. Exclude drafts. Keep IDs
   consistent across translations and give new updates higher IDs.

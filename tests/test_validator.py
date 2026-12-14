@@ -45,10 +45,10 @@ class ValidatorTests(unittest.TestCase):
             (BASIC.replace("Added saved quest filters.", "ä"*1025), "releases[1].lines[1]"),
             (BASIC.replace("local releases = {", '''local releases = {
                 {id=2,version="2",lines={}}, {id=3,version="3",lines={}},
-                ''' ).replace("-- Addon Gazette API v1.", '''for j=1,2 do
+                ''' ).replace("-- Addon Gazette API v1.1.", '''for j=1,2 do
                     for i=1,129 do releases[j].lines[i]=string.rep("x",2048) end
                 end
-                -- Addon Gazette API v1.'''), "batch_too_large"),
+                -- Addon Gazette API v1.1.'''), "batch_too_large"),
         ]:
             with self.subTest(error=error):
                 self.provider.write_text(code)
@@ -90,9 +90,9 @@ class ValidatorTests(unittest.TestCase):
     def test_studio_export_passes_the_same_validator(self):
         js = """const g = require('./site/generator.js');
         const text = require('fs').readFileSync('examples/Basic/GazetteProvider.lua','utf8');
-        const adapter = text.slice(text.indexOf('-- Addon Gazette API v1.'));
+        const adapter = text.slice(text.indexOf('-- Addon Gazette API v1.1.'));
         const input = {profile:{title:'World "Atlas" 📚',category:'utility',locale:'deDE'},
-            releases:[{id:'2',version:'1.1β',new:'Wegpunkte'}, {id:'1',version:'1',fixed:'Umlaute äöü'}]};
+            releases:[{id:'2',version:'1.1β',added:'Wegpunkte'}, {id:'1',version:'1',fixed:'Umlaute äöü'}]};
         process.stdout.write(g.build(input,adapter).lua);
         """
         self.provider.write_bytes(subprocess.check_output(["node","-e",js],cwd=ROOT))

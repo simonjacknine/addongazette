@@ -177,6 +177,7 @@ def requests(args, files, release_tag, target, read_source):
             raise ValueError("Release notes exceed 8 MiB")
         yield {
             "file": name,
+            "github": args.source == "github",
             "source": text,
             "numeric": args.id_strategy == "numeric",
             "target": target,

@@ -2,7 +2,7 @@
 -- the live archive, even when the window is browsing the demo archive.
 local _, NS = ...
 
-local SCHEMA = 1
+local SCHEMA = 1.1
 local sorted = setmetatable({}, {__mode="k"})
 local db, participants, liveDB, liveParticipants, importing, undo
 
@@ -71,7 +71,7 @@ end
 
 local function checkProvider(provider, requireFetch)
     if not P.plain(provider) then return nil, "invalid_provider", {code="expected_table",path="provider"} end
-    if provider.schemaVersion ~= SCHEMA then
+    if provider.schemaVersion ~= SCHEMA and provider.schemaVersion ~= 1 then
         return nil, "unsupported_schema", {code="unsupported_schema",path="schemaVersion"}
     end
     local current, version, fetch = provider.currentReleaseId, provider.currentVersion, provider.getReleases
@@ -80,6 +80,20 @@ local function checkProvider(provider, requireFetch)
     if (requireFetch or fetch ~= nil) and type(fetch) ~= "function" then
         return nil, "invalid_provider", {code="expected_function",path="getReleases"}
     end
+    local withdrawn = {}
+    if provider.yankedIds ~= nil then
+        local count = P.countArray(provider.yankedIds, 256)
+        if not count then
+            return nil, "invalid_provider", {code="invalid_yanked",path="yankedIds"}
+        end
+        for i = 1, count do
+            local key = provider.yankedIds[i]
+            if not P.id(key) or key >= current or withdrawn[key] then
+                return nil, "invalid_provider", {code="invalid_yanked",path="yankedIds["..i.."]"}
+            end
+            withdrawn[key] = true
+        end
+    end
     local profile, issue
     if provider.profile ~= nil then
         profile, issue = P.copyProfile(provider.profile)
@@ -87,7 +101,7 @@ local function checkProvider(provider, requireFetch)
     end
     return {
         schemaVersion = SCHEMA, currentReleaseId = current, currentVersion = version,
-        getReleases = fetch, profile = profile,
+        getReleases = fetch, profile = profile, withdrawn = withdrawn,
     }
 end
 
@@ -105,6 +119,16 @@ local function validate(name, provider, batch, after)
     return true
 end
 
+local function markWithdrawn(archive, id)
+    local release = archive.releases[id]
+    if not release then return end
+    release.yanked, archive.unread[id] = true, nil
+    if undo and undo[release] then
+        undo[release] = nil
+        if not next(undo) then undo = nil end
+    end
+end
+
 -- Only touch records after the entire response, including retained versions,
 -- has been validated. A translation is neither a new release nor a recovery.
 local function applyBatch(archive, participant, releases, refresh)
@@ -116,6 +140,7 @@ local function applyBatch(archive, participant, releases, refresh)
         local old = archive.releases[id]
         if old and refresh then
             release.importedOn = old.importedOn
+            release.yanked = old.yanked or release.yanked
             if undo and undo[old] then
                 undo[release], undo[old] = undo[old], nil
             end
@@ -124,14 +149,28 @@ local function applyBatch(archive, participant, releases, refresh)
         elseif not highest or id > highest or (not old and id == current) then
             -- Skip previously removed history. Recover a missing downgrade as read.
             if not upgrade then participant.action = "recovered" end
-            if upgrade and (highest or id == current) then archive.unread[id] = true end
+            if not release.yanked and upgrade and (highest or id == current) then archive.unread[id] = true end
             release.importedOn = today
             archive.releases[id] = release
             participant.importedCount = participant.importedCount + 1
         end
+        if release.yanked then markWithdrawn(archive, id) end
     end
     if upgrade then archive.highest = current end
     sorted[archive] = nil
+end
+
+-- Incremental callbacks omit older releases. Apply withdrawals only after
+-- successful validation and never recreate history that was cleaned up.
+local function withdraw(archive, ids)
+    local changed = false
+    for id in pairs(ids) do
+        if archive.releases[id] and not archive.releases[id].yanked then
+            markWithdrawn(archive, id)
+            changed = true
+        end
+    end
+    return changed
 end
 
 local function register(db, participants, name, provider)
@@ -155,19 +194,23 @@ local function register(db, participants, name, provider)
     local archive = db.addons[name]
     local highest = archive and archive.highest
     local installed = archive and archive.releases[current]
+    if installed and installed.yanked then
+        return reject("invalid_provider", {code="yanked_current", path="currentReleaseId"})
+    end
     local base = installed or (archive and archive.releases[highest])
     local locale = profile and profile.locale
     local prior = db.profiles[name]
     local refresh = profile and profile.refreshLocale and base and
         ((base.requestedLocale or base.locale) ~= locale or (prior and prior.locale ~= locale))
     if active and not refresh then
+        local changed = withdraw(archive, checked.withdrawn)
         active.lastError, active.lastIssue = nil, nil
         active.version = version
         if profile then
             active.locale = locale
             P.saveProfile(db, name, profile)
-            if db == liveDB then notify() end
         end
+        if db == liveDB and (profile or changed) then notify() end
         return true
     end
 
@@ -205,6 +248,7 @@ local function register(db, participants, name, provider)
         applyBatch(archive, participant, releases, refresh)
         db.addons[name] = archive
     end
+    withdraw(archive, checked.withdrawn)
     if db.autoClean and not NS.IsDemo() then
         local plan = {entries={}, count=0}
         collect(plan, archive, current, 20)
@@ -260,7 +304,8 @@ function NS.StartArchive(saved)
     for _, archive in pairs(db.addons) do sorted[archive] = nil end
     local queue = {registered=0, failed=0, overflow=false}
     _G.AddonGazette = {
-        apiVersion = SCHEMA,
+        -- apiVersion is the major used by published adapters and the V1 queue.
+        apiVersion = 1, apiMinorVersion = 1, schemaVersion = SCHEMA,
         Register = function(name, provider) return register(liveDB, liveParticipants, name, provider) end,
         GetStatus = getStatus,
         Validate = validate,
@@ -270,6 +315,7 @@ function NS.StartArchive(saved)
         features = {
             styledBlocks=true, markdown=true, addonProfiles=true,
             releaseLocale=true, localeRefresh=true, validation=true,
+            keepAChangelog=true, yankedReleases=true,
             structuredChanges=true, providerMetadata=true, diagnostics=true,
             detailedIssues=true, importSummary=true, queueStatus=true,
         },
@@ -382,7 +428,7 @@ end
 function NS.SetUnread(name, releaseId, value)
     local archive = db.addons[name]
     if archive and archive.releases[releaseId] then
-        archive.unread[releaseId] = value and true or nil
+        archive.unread[releaseId] = value and not archive.releases[releaseId].yanked and true or nil
     end
 end
 

@@ -11,7 +11,7 @@ local releases = {
 ]=] },
 }
 
--- Addon Gazette API v1. The host addon also works without Gazette.
+-- Addon Gazette API v1.1. The host addon also works without Gazette.
 local addonName = ...
 local api = _G.AddonGazette
 if api == nil and C_AddOns and C_AddOns.DoesAddOnExist then
@@ -20,6 +20,8 @@ if api == nil and C_AddOns and C_AddOns.DoesAddOnExist then
 end
 
 local installed
+-- A generator can prefill IDs of withdrawn releases outside the bundled history.
+local yankedIds = {--[[trimmed withdrawals]]}
 local count, last = 0, 0
 for index, release in pairs(releases) do
     count = count + 1
@@ -32,10 +34,11 @@ for index, release in pairs(releases) do
         installed = nil
         break
     end
+    if release.yanked then yankedIds[#yankedIds + 1] = release.id end
     if not installed or release.id > installed.id then installed = release end
 end
 
--- Supply text for older receivers only when the author did not supply it.
+-- Derive a plain text fallback only when the author did not supply one.
 local function addFallback(release)
     if release.lines ~= nil then return end
     local items = release.changes or release.blocks
@@ -55,7 +58,8 @@ end
 
 local provider = {
     profile = profile,
-    schemaVersion = 1,
+    yankedIds = yankedIds,
+    schemaVersion = 1.1,
     currentReleaseId = installed and installed.id,
     currentVersion = installed and installed.version,
     getReleases = function(after)
@@ -72,7 +76,8 @@ local provider = {
     end,
 }
 
-if type(api) == "table" and api.apiVersion == 1 and type(api.Register) == "function" then
+if type(api) == "table" and api.apiVersion == 1 and (api.apiMinorVersion or 0) >= 1
+    and type(api.Register) == "function" then
     return api.Register(addonName, provider)
 elseif api == nil then
     local queue = _G.AddonGazettePendingV1

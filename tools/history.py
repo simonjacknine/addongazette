@@ -23,7 +23,7 @@ def snapshot(name, releases, profile, markdown):
     for key in sorted(releases.keys()):
         old = releases[key]
         row = {
-            k: old[k] for k in ("id", "version", "date", "headline", "locale") if old[k] is not None
+            k: old[k] for k in ("id", "version", "date", "headline", "locale", "yanked") if old[k] is not None
         }
         lines = [old.lines[i] for i in range(1, len(old.lines) + 1)]
         if markdown[key] is not None:
@@ -208,21 +208,40 @@ def seed(state, snapshots):
         entry["sha256"] = digests(entry["notes"])
 
 
+def canonical_types(note):
+    """Compare v1 spellings without modifying checksummed snapshots."""
+    if "changes" not in note:
+        return note
+    aliases = {"new": "added", "improved": "changed"}
+    return dict(note, changes=[
+        dict(c, type=aliases.get(c["type"], c["type"])) for c in note["changes"]
+    ])
+
+
 def check_legacy(entry, notes, capture):
     """Keep immutable snapshots authoritative even for lossy Markdown exports."""
-    hashes = digests(notes)
+    # Withdrawal is tracked separately. A new withdrawal never edits the text.
+    content = {lang: {k: v for k, v in note.items() if k != "yanked"} for lang, note in notes.items()}
+    hashes = digests(content)
     if capture:
         entry["markdownSha256"] = hashes
         return
     expected = entry.get("markdownSha256")
     changed = []
-    for lang, note in notes.items():
+    for lang, note in content.items():
         if expected is not None:
             different = hashes[lang] != expected.get(lang)
+            if different and "changes" in note:
+                # A legacy digest may have been produced by the v1 importer.
+                old = {"added": "new", "changed": "improved"}
+                previous = dict(note, changes=[
+                    dict(c, type=old.get(c["type"], c["type"])) for c in note["changes"]
+                ])
+                different = digests({lang: previous})[lang] != expected.get(lang)
         else:
             # Older ledgers predate Markdown headlines. Compare supplied fields
             # without changing the ledger or assuming a missing headline is an edit.
-            original = entry["notes"][lang]
+            original = canonical_types(entry["notes"][lang])
             different = any(original.get(k) != v for k, v in note.items())
         if different:
             changed.append(lang)
@@ -276,6 +295,17 @@ def merge(state, languages, target, toc_version, capture_legacy=False):
             notes[lang] = {
                 k: v for k, v in rows[version].items() if k not in ("line", "version", "id")
             }
+        # Withdrawal is a one-way status transition. Never change published text or IDs.
+        withdrawn = {bool(note.get("yanked")) for note in notes.values()}
+        if len(withdrawn) != 1:
+            raise ValueError(f"{version} must have the same [YANKED] status in all languages")
+        if existing:
+            prior = existing["notes"]
+            if any(note.get("yanked") for note in prior.values()) and True not in withdrawn:
+                raise ValueError(f"Cannot restore a [YANKED] version {version}")
+            if True in withdrawn and not all(note.get("yanked") for note in prior.values()):
+                existing["notes"] = {lang: dict(note, yanked=True) for lang, note in prior.items()}
+                existing["sha256"] = digests(existing["notes"])
         if existing and existing.get("legacy"):
             check_legacy(existing, notes, capture_legacy)
             continue
@@ -283,7 +313,7 @@ def merge(state, languages, target, toc_version, capture_legacy=False):
             if lang in state["profiles"] and not state["profiles"][lang].get("locale"):
                 note["locale"] = lang
         if existing:
-            if existing["notes"] != notes:
+            if any(canonical_types(existing["notes"][lang]) != note for lang, note in notes.items()):
                 raise ValueError(f"Changed published notes for {version}. Publish a new version.")
         else:
             display = "v" + version if toc_version and key(toc_version) != toc_version else version
@@ -294,6 +324,8 @@ def merge(state, languages, target, toc_version, capture_legacy=False):
     selected = [e for e in entries if e["id"] <= last]
     if not selected or (target and key(selected[-1]["version"]) != target):
         raise ValueError("Selected release not found")
+    if any(note.get("yanked") for note in selected[-1]["notes"].values()):
+        raise ValueError("Selected version is [YANKED]")
     if toc_version and selected[-1]["version"] != toc_version:
         raise ValueError("TOC version differs from currentVersion")
     return selected

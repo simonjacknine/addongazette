@@ -49,13 +49,16 @@ function NS.Highlight(value, query, excerpt)
     return table.concat(parts)
 end
 
-local function matchRelease(release, query, addonMatch, kind)
+local function matchRelease(release, query, addonMatch, kind, labels)
     local header = addonMatch or find(release.version, query)
         or (release.headline and find(release.headline, query))
+        or (release.yanked and (query == "yanked" or labels.withdrawn))
     if not kind and header then return true end
     for i, line in ipairs(release.lines) do
-        if not kind or (release.kinds and release.kinds[i] == kind) then
-            if header or find(line, query) then return true, line end
+        local key = release.kinds and release.kinds[i]
+        key = NS.ChangeAliases[key] or key
+        if not kind or key == kind then
+            if header or labels[key] or find(line, query) then return true, line end
         end
     end
 end
@@ -68,6 +71,15 @@ function NS.Search(value, filters)
     local result, f = {}, filters or {}
     local query = NS.Query(value)
     if not NS.HasSearch(query, f) then return result end
+    local labels = {}
+    if query ~= "" then
+        local translate = NS.L or function(s) return s end
+        labels.withdrawn = query == NS.Fold(translate("Withdrawn"))
+        for _, key in ipairs(NS.ChangeTypes) do
+            labels[key] = query == key or query == NS.Fold(translate(NS.Changes[key].label))
+        end
+    end
+    local kind = NS.ChangeAliases[f.kind] or f.kind
     for _, name in ipairs(NS.Catalog()) do
         local profile = NS.Profile(name)
         if (not f.addon or f.addon == name) and (not f.subscribed or NS.IsSubscribed(name))
@@ -75,7 +87,7 @@ function NS.Search(value, filters)
             local addonMatch = query == "" or find(name, query) or find(NS.Title(name), query)
             for _, release in ipairs(NS.Releases(name)) do
                 if not f.unread or NS.IsUnread(name, release.id) then
-                    local match, line = matchRelease(release, query, addonMatch, f.kind)
+                    local match, line = matchRelease(release, query, addonMatch, kind, labels)
                     if match then
                         result[#result+1] = {
                             name = name, release = release,

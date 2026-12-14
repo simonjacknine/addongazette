@@ -1,15 +1,19 @@
 # Generate patch notes at release time
 
-**Addon Gazette 1.1.0 · API v1** · [Provider studio](https://simonjacknine.github.io/addongazette/) · [Ready-to-use workflow](provider-generate.yml) · [Action inputs](../action.yml)
+**Addon Gazette 1.2.0 · API v1.1** · [Provider studio](https://simonjacknine.github.io/addongazette/) · [Ready-to-use workflow](provider-generate.yml) · [Action inputs](../action.yml)
 
+We recommend [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/).
+Start with [the editable template](../examples/CHANGELOG.md). Write for players,
+put the latest version first, date each release, group related changes and
+link versions to their comparisons. State whether you use semantic versioning.
 Keep writing your existing release notes. The build turns them into a standalone
-`GazetteProvider.lua` with the API v1 adapter, text fallbacks and MIT notice.
+`GazetteProvider.lua` with the API v1.1 adapter, text fallbacks and MIT notice.
 Gazette remains optional for players. The generator runs outside WoW.
 
 **Already shipped a provider?** [Import the previous IDs first](#migrate-a-provider).
 Changing the ID of an old release can duplicate it or hide a later update.
 
-[Regional aliases](#regional-aliases) · [Drafts and hotfix tags](#drafts-and-hotfix-tags) · [Release and CurseForge workflows](#release-and-curseforge-workflows)
+[Format checks](#check-the-format) · [Release notes](#generate-github-release-notes) · [Export](#export-markdown) · [Regional aliases](#regional-aliases) · [Drafts and hotfix tags](#drafts-and-hotfix-tags) · [Release and CurseForge workflows](#release-and-curseforge-workflows)
 
 ## Set up once
 
@@ -23,7 +27,7 @@ Changing the ID of an old release can duplicate it or hide a later update.
    Save it as `.github/workflows/provider-generate.yml`. The [default file](provider-generate.yml)
    uses `MyAddon` and `enUS`.
 4. Push a release tag such as `v1.10.0` with a matching changelog section.
-   Find the verified game ZIP inside the workflow artifact. The workflow
+   Download the verified game ZIP and the separate `MyAddon-release-notes` artifact. The workflow
    has read-only repository access. Publishing to your distribution channels
    stays in your hands.
 
@@ -38,6 +42,7 @@ GazetteProvider.lua
 # Changelog
 
 ## [Unreleased]
+### Added
 - Work in progress
 
 ## [1.10.0] - 2026-12-12
@@ -47,7 +52,8 @@ headline: Quest tracking on the map
 ### Fixed
 - Saved filters survive a reload.
 
-## 1.9.9
+## [1.9.9] - 2026-12-01
+### Added
 - First public release.
 ```
 
@@ -87,6 +93,8 @@ After your packaging step, compare the exact TOC and Lua bytes in the ZIP.
 | Mode | Result |
 | --- | --- |
 | `validate` (default) | [Check a trusted Lua file](VALIDATION.md) with the existing validation inputs. |
+| `lint` | [Check changelog formatting](#check-the-format) without generating Lua. |
+| `release-notes` | [Write the selected tag's Markdown](#generate-github-release-notes) and return `release-notes-path`. |
 | `preview` | Validate a candidate in temporary storage and show a Lua excerpt in the job summary. The output and ID ledger stay untouched. |
 | `generate` | Validate every supplied language and both load orders, then write the provider. |
 | `migrate` | [Export a trusted provider](#migrate-a-provider) after explicit confirmation. |
@@ -137,13 +145,15 @@ edits across builds. The numeric formula alone cannot detect changed text.
 | Input | Result |
 | --- | --- |
 | `## [1.10.0] - 2026-12-12` or `## 1.10.0` | One release with an optional calendar date |
-| `headline: New map filters` | Optional title before the first category or change. Use one line of 1–240 UTF-8 bytes per release. |
-| `### Added` / `### Changed` / `### Fixed` | `new` / `improved` / `fixed` |
-| `### Deprecated` / `### Removed` / `### Security` | `important` with the original heading as a prefix |
-| `### Important` | `important` |
+| `headline: New map filters` | Gazette extension. Optional title before the first category or change. Use one line of 1–240 UTF-8 bytes per release. |
+| `### Added` / `### Changed` / `### Deprecated` | `added` / `changed` / `deprecated` |
+| `### Removed` / `### Fixed` / `### Security` | `removed` / `fixed` / `security` |
+| `## [1.9.9] - 2026-12-01 [YANKED]` | Withdrawn historical release |
+| `### Important` | `important` (Gazette extension, for actions players should take) |
 | Plain bullet list or paragraphs | `lines` with no assigned categories |
 
-The shared [parser](../site/changelog.js) accepts common German equivalents,
+Use the English category names across all translations.
+The shared [parser](../site/changelog.js) also accepts common German equivalents,
 joins wrapped lines, keeps link labels, and strips simple bold and inline
 code markers. It skips fenced code, standalone HTML comment blocks, reference
 definitions, `Unreleased` and `Draft` sections. A target excludes later
@@ -155,6 +165,80 @@ stop generation with a source location. Keep entries within [API limits](API.md#
 Use **Import changelog** in Studio for an offline numeric project. The editor
 derives IDs from versions and lets you save the project as JSON. Its workflow
 download reads repository inputs independently of editor changes.
+
+### Withdraw a release
+
+Append ` [YANKED]` to the version heading in **every language**. Keep the
+original notes and IDs and add a newer, usable release. Selecting a withdrawn
+version fails, including when it is the latest version. Gazette keeps the
+[withdrawn record](API.md#withdrawn-releases) in history. A persistent ledger
+allows this one-way status change and rejects attempts to undo it. If the
+history limit drops older notes, the provider still sends withdrawn IDs to
+existing archives. Keep the affected releases in the source or ledger.
+
+## Check the format
+
+In Studio choose **Import changelog** → **Use template** → **Check format**.
+You can also [copy the file](../examples/CHANGELOG.md). Replace its example
+links with your repository's comparison URLs.
+
+```sh
+gazette lint --changelog CHANGELOG.md
+gazette lint --strict
+gazette preview --format-check warn --tag v1.10.0 --toc MyAddon/MyAddon.toc
+```
+
+The check reports the file and line for missing dates, unusual headings,
+empty categories, plain lists, misplaced or missing `[Unreleased]` and
+out-of-order releases. This is a practical style check for the Gazette
+importer. It does not validate SemVer rules or visit comparison links.
+For non-numeric versions use `--id-strategy sequence` with the CLI.
+
+For `source: changelog`, set the Action input `format-check` or the CLI flag
+`--format-check` on `preview` and `generate`. Choose `off` (default), `warn` or
+`strict`. Strict mode fails on style warnings. Invalid data always fails.
+Use Action `mode: lint` to check a file on its own. It reports warnings by
+default and accepts `format-check: strict`.
+
+## Generate GitHub release notes
+
+```sh
+gazette release-notes --tag v1.10.0 --output release-notes.md
+```
+
+The command extracts the matching version's body, including Markdown,
+code samples and referenced link definitions. It skips HTML comment blocks,
+drafts and other versions, and renders `headline:` in bold. A missing or
+withdrawn target fails. Without `--output` the command writes to stdout.
+Use `--tag-suffix=-hotfix` for a numeric section and a hotfix tag.
+
+The Action's `mode: release-notes` returns the file path in
+`steps.notes.outputs.release-notes-path` when the step ID is `notes`.
+Pass this file to your release step in the same job, or download the
+separate notes artifact from the [tag workflow](provider-generate.yml).
+The templates leave publication to the author.
+
+## Export Markdown
+
+Choose **Export Markdown** in Studio. A complete unchanged Markdown import
+retains the original source. After edits the exporter reuses unchanged
+sections and formats changed entries from their structured data. It checks
+the result by parsing it again. Keep the project JSON to preserve IDs and
+profile settings. Both Markdown and project JSON can include private drafts
+from a full import. Only published records go into Lua. A targeted or trimmed
+import exports the retained history.
+
+To recover one language from a **trusted** standalone Lua file, run
+
+```sh
+gazette export MyAddon/GazetteProvider.lua --name MyAddon --locale deDE --output CHANGELOG.de.md
+```
+
+This runs the provider in the validator. It preserves representable dates,
+headlines, withdrawal status and typed changes. Rich Lua styles and original
+links that the provider no longer contains cannot be reconstructed. Keep the
+ledger or use [migration](#migrate-a-provider) for non-numeric IDs.
+The export and release-notes commands refuse to overwrite existing files.
 
 ## Choose a release ID strategy
 
@@ -443,6 +527,13 @@ GitHub CLI and provide `GH_TOKEN` with read access in CI. The repository
 defaults to `GITHUB_REPOSITORY`. The release tag must match exactly.
 Empty bodies fail. [Drafts require opt-in](#drafts-and-hotfix-tags).
 A tag push can precede release publication.
+
+The GitHub importer recognizes headings such as “What's new” and “Release
+notes”, including emoji prefixes. Standard categories keep their types.
+Custom headings are retained as prefixes on `important` entries. Common web
+sections such as installation, contributors and downloads are skipped.
+Preview the result, especially with a custom release template. The normal
+`changelog` importer rejects unknown change categories.
 
 **Git tags.** Fetch the history with `fetch-depth: 0` in checkout. Create
 annotated tags with `git tag -a v1.10.0 --cleanup=whitespace -F notes.md`

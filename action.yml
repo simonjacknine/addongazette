@@ -1,8 +1,8 @@
 name: Addon Gazette providers
-description: Validate, preview, migrate or generate a WoW Gazette provider with the Lua 5.1 API v1 receiver
+description: Validate, preview, migrate or generate a WoW Gazette provider with the Lua 5.1 API v1.1 receiver
 inputs:
   mode:
-    description: validate, generate, preview, migrate or verify-zip
+    description: validate, generate, preview, lint, release-notes, migrate or verify-zip
     required: false
     default: validate
   provider:
@@ -41,8 +41,12 @@ inputs:
   from-tag:
     description: Exclusive start tag for the commits source
     required: false
+  format-check:
+    description: Optional Keep a Changelog checks (off, warn, strict). The lint mode always checks.
+    required: false
+    default: 'off'
   changelog:
-    description: Markdown input
+    description: Markdown input. See examples/CHANGELOG.md for the Keep a Changelog 1.1.0 template.
     required: false
     default: CHANGELOG.md
   tag:
@@ -105,6 +109,9 @@ inputs:
     description: Published CurseForge slug of Gazette for optional dependency metadata
     required: false
 outputs:
+  release-notes-path:
+    description: Markdown file for the selected tag in release-notes mode
+    value: ${{ steps.gazette.outputs.release-notes-path }}
   directory-url:
     description: Prefilled GitHub issue link for the addon author to review and submit
     value: ${{ steps.directory.outputs.directory-url }}
@@ -134,11 +141,13 @@ runs:
       shell: bash
       env:
         GAZETTE_MODE: ${{ inputs.mode }}
+        GAZETTE_ACTION_REF: ${{ github.action_ref }}
         GAZETTE_PROVIDER: ${{ inputs.provider }}
         GAZETTE_TOC: ${{ inputs.toc }}
         GAZETTE_LOCALE: ${{ inputs.locale }}
         GAZETTE_PREVIOUS: ${{ inputs.previous }}
         GAZETTE_NAME: ${{ inputs.addon-name }}
+        GAZETTE_FORMAT_CHECK: ${{ inputs.format-check }}
         GAZETTE_CHANGELOG: ${{ inputs.changelog }}
         GAZETTE_SOURCE: ${{ inputs.source }}
         GAZETTE_RELEASE: ${{ inputs.release-file }}

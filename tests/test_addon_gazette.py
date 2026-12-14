@@ -19,7 +19,7 @@ class GazetteTests(unittest.TestCase):
             calls = {}
             function source(top, entries)
                 return {
-                    schemaVersion = 1, currentReleaseId = top, currentVersion = tostring(top),
+                    schemaVersion = 1.1, currentReleaseId = top, currentVersion = tostring(top),
                     getReleases = function(after)
                         calls[#calls + 1] = after or "first"
                         if type(entries) == "function" then return entries(after) end
@@ -131,7 +131,13 @@ class GazetteTests(unittest.TestCase):
         major, minor, patch = map(int, version.split("."))
         release_id = major * 1_000_000 + minor * 1_000 + patch
         self.assertIn("## X-AddonGazette: 1", toc.splitlines())
-        self.assertIn(f"## {version}", (ROOT / "CHANGELOG.md").read_text().splitlines())
+        published = re.findall(r"^## \[(\d+\.\d+\.\d+)\] - ([\d-]+)$",
+                               (ROOT / "CHANGELOG.md").read_text(), re.MULTILINE)
+        self.assertEqual(published[0][0], version)
+        for label, date in published:
+            major, minor, patch = map(int, label.split("."))
+            record = self.lua.globals().NS.GetRelease("AddonGazette", major * 1_000_000 + minor * 1_000 + patch)
+            self.assertEqual((record.version, record.date), (label, date))
         self.lua.execute("""
             local name, version, id = "AddonGazette", ...
             local s = AddonGazette.GetStatus(name)
@@ -146,6 +152,7 @@ class GazetteTests(unittest.TestCase):
             function print(text) messages[#messages+1]=text end
             SlashCmdList.ADDONGAZETTE("check AddonGazette")
             assert(table.concat(messages):find("ready") and table.concat(messages):find(version,1,true))
+            assert(table.concat(messages):find("API v1.1",1,true))
             NS.SetSubscribed(name,true)
             NS.SetMuted(name,true)
             NS.SetUnread(name,s.current,false)
@@ -184,7 +191,7 @@ class GazetteTests(unittest.TestCase):
             assert(NS.Releases(name,true)[1].version==AddonGazette.GetStatus(name).currentVersion)
             assert(NS.DB.newsLayout=="automatic")
             assert(NS.GetRelease(name,1000000).lines[1]=="Published 1.0.0")
-            assert(NS.DB.pageSize==10 and AddonGazette.apiVersion==1)
+            assert(NS.DB.pageSize==10 and AddonGazette.apiVersion==1 and AddonGazette.apiMinorVersion==1)
         """)
 
     def test_gazette_keeps_all_external_queue_slots_and_one_catalog_entry(self):
@@ -478,6 +485,7 @@ class GazetteTests(unittest.TestCase):
         self.open_account()
         self.lua.execute("""
             NS.Open("search")
+            choose(w.dropdowns.addon,"One")
             typeText(w.search,"change")
             click(w.next)
             click(w.content.buttons[1])
@@ -830,9 +838,9 @@ class GazetteTests(unittest.TestCase):
             local s=AddonGazette.GetStatus("Demo")
             assert(s.detail=="changes[1]" and s.issue, "missing structured issue")
             assert(s.issue.path=="releases[2].changes[1].type" and s.issue.releaseId==2)
-            assert(s.issue.code=="unknown_change_type" and s.issue.allowed[3]=="fixed")
-            s.issue.allowed[3]="mutated"
-            assert(AddonGazette.GetStatus("Demo").issue.allowed[3]=="fixed")
+            assert(s.issue.code=="unknown_change_type" and s.issue.allowed[5]=="fixed")
+            s.issue.allowed[5]="mutated"
+            assert(AddonGazette.GetStatus("Demo").issue.allowed[5]=="fixed")
             assert(not AddonGazette.Register("Demo",broken({type="fixed",text=""})))
             assert(AddonGazette.GetStatus("Demo").issue.path=="releases[2].changes[1].text")
             local p=source(1,{1})
@@ -1636,8 +1644,8 @@ class GazetteTests(unittest.TestCase):
             ui.beginPage()
             ui.release({version="1", lines={"First", "Second"}, kinds={"new", "improved"}})
             local tag, body, nextTag, nextBody = unpack(c.labels, 2, 5)
-            assert(tag.text:find("Neu") and body.text == "First")
-            assert(nextTag.text:find("Verbessert") and nextBody.text == "Second")
+            assert(tag.text:find("Hinzugefügt") and body.text == "First")
+            assert(nextTag.text:find("Geändert") and nextBody.text == "Second")
             assert(tag.point[5] == body.point[5] and nextTag.point[5] < body.point[5])
             assert(body.point[4] > tag.width and nextBody.point[4] == body.point[4])
             assert(body.width + body.point[4] == ui.contentWidth)
@@ -1656,7 +1664,7 @@ class GazetteTests(unittest.TestCase):
             p.profile={title="Demo",author="Author",locale="deDE"}
             local db={}
             start(db,{{"Example",p}})
-            assert(AddonGazette.apiVersion==1 and AddonGazette.features.structuredChanges)
+            assert(AddonGazette.apiVersion==1 and AddonGazette.apiMinorVersion==1 and AddonGazette.features.structuredChanges)
             assert(AddonGazette.features.providerMetadata and AddonGazette.features.diagnostics)
             local status=AddonGazette.GetStatus("Example")
             assert(status.state=="ready" and status.highest==1 and status.current==1)
@@ -1665,6 +1673,7 @@ class GazetteTests(unittest.TestCase):
             assert(AddonGazette.GetStatus("Example").highest==1)
             assert(NS.Profile("Example").author=="Author")
             assert(NS.Releases("Example")[1].kinds[1]=="fixed")
+            assert(NS.Releases("Example")[1].kinds[2]=="added")
             assert(#NS.Search("literal",{kind="fixed"})==1)
             assert(#NS.Search("literal",{kind="new"})==0)
             start(db)
@@ -1699,7 +1708,7 @@ class GazetteTests(unittest.TestCase):
                 self.lua.execute("""
                     assert(AddonGazette.GetStatus("Sample").state=="ready")
                     local list=NS.Releases("Sample")
-                    assert(#list==2 and list[1].kinds[1]=="new")
+                    assert(#list==2 and list[1].kinds[1]=="added")
                     assert(NS.Profile("Sample").locale=="enUS")
                 """)
         self.lua.execute("print=function(name,state) assert(name=='Sample' and state=='ready') end")
@@ -1711,7 +1720,7 @@ class GazetteTests(unittest.TestCase):
         self.lua.execute(snippet("### Structured changes") + """
             assert(#release.lines==4 and release.lines[3]==release.changes[3].text)
             assert(AddonGazette.Register("Typed",{
-                schemaVersion=1,currentVersion=release.version,currentReleaseId=release.id,
+                schemaVersion=1.1,currentVersion=release.version,currentReleaseId=release.id,
                 getReleases=function() return {release} end,
             }))
         """)
@@ -2296,7 +2305,8 @@ class GazetteTests(unittest.TestCase):
                     else formats.blocks=true end
                 end
                 for i=1,5 do assert(sizes[i],"missing group size "..i) end
-                assert(kinds.new and kinds.improved and kinds.fixed and kinds.important)
+                assert(kinds.added and kinds.changed and kinds.fixed and kinds.important)
+                assert(kinds.security and kinds.deprecated and kinds.removed)
                 assert(formats.lines and formats.markdown and formats.blocks)
                 NS.ShowDemo(false)
             end
@@ -2417,4 +2427,95 @@ class GazetteTests(unittest.TestCase):
             click(panel.clean)
             click(panel.clean)
             assert(#NS.Releases("Archive")==20 and not panel.cancel:IsShown())
+        """)
+
+    def test_v11_category_filters_in_both_languages_and_legacy_archive(self):
+        self.lua.execute("""
+            local kinds={"added","changed","deprecated","removed","fixed","security"}
+            local labels={"Hinzugefügt","Geändert","Veraltet","Entfernt","Behoben","Sicherheit"}
+            local rows={}
+            for i,key in ipairs(kinds) do
+                rows[i]={id=i,version=tostring(i),changes={{type=key,text="Entry"}}}
+            end
+            rows[7]={id=7,version="7",changes={{type="new",text="Earlier"}}}
+            local p=source(7,function() return rows end)
+            p.schemaVersion=1.1
+            start({},{{"Sample",p}})
+            assert(AddonGazette.apiVersion==1 and AddonGazette.apiMinorVersion==1)
+            assert(AddonGazette.schemaVersion==1.1 and AddonGazette.features.keepAChangelog)
+            assert(AddonGazette.GetStatus("Sample").state=="ready")
+            for i,kind in ipairs(kinds) do
+                assert(#NS.Search("Entry",{kind=kind})==1)
+                assert(NS.Search("Entry",{kind=kind})[1].release.id==i)
+                assert(#NS.Search(labels[i],{kind=kind})>0)
+                assert(#NS.Search(kind,{kind=kind})>0)
+            end
+            assert(#NS.Search("Earlier",{kind="added"})==1)
+            assert(#NS.Search("Sicherheit",{kind="removed"})==0)
+            assert(#NS.Search("Entry",{kind="important"})==0)
+        """)
+
+    def test_yanked_status_in_history_cached_updates_and_atomic_validation(self):
+        self.lua.execute("""
+            local db={}
+            start(db)
+            local p=source(1,{1})
+            assert(AddonGazette.Register("A",p))
+            NS.SetSubscribed("A",true)
+            assert(NS.NewsCount()==1)
+            start(db)
+            local update=source(3,{2})
+            update.schemaVersion=1.1
+            update.yankedIds={1}
+            assert(not AddonGazette.Register("A",update))
+            assert(not NS.GetRelease("A",1).yanked and NS.IsUnread("A",1))
+            update.getReleases=function(after)
+                assert(after==1)
+                return {{id=2,version="2",yanked=true,lines={"Withdrawn"}},
+                        {id=3,version="3",lines={"Current"}}}
+            end
+            assert(AddonGazette.Register("A",update))
+            assert(NS.GetRelease("A",1).yanked and NS.GetRelease("A",2).yanked)
+            assert(#NS.Search("Zurückgezogen")==2 and #NS.Search("yanked")==2)
+            assert(NS.NewsCount()==1 and NS.IsUnread("A",3))
+            NS.SetUnread("A",1,true)
+            assert(not NS.IsUnread("A",1))
+            start(db)
+            assert(not AddonGazette.Register("A",p))
+            assert(AddonGazette.GetStatus("A").issue.code=="yanked_current")
+            local ok,err,detail=AddonGazette.Validate("A",p,{{id=1,version="1",yanked=true,lines={"Bad"}}})
+            assert(not ok and detail.code=="yanked_current")
+            for _,bad in ipairs({{1},{1,1},{[2]=1},{"x"}}) do
+                p.yankedIds=bad
+                assert(not AddonGazette.Validate("A",p,{{id=1,version="1",lines={"Bad"}}}))
+            end
+        """)
+
+    def test_withdrawal_cancels_stale_undo_and_hides_unread_button(self):
+        self.lua.execute((ROOT / "tests" / "wow_mock.lua").read_text())
+        self.lua.execute("""
+            start({})
+            local p=source(2,{1,2})
+            assert(AddonGazette.Register("Atlas",p))
+            NS.SetSubscribed("Atlas",true)
+            NS.SetUnread("Atlas",2,false)
+            NS.SetUnread("Atlas",1,true)
+            NS.MarkRead(NS.News(),true)
+            assert(NS.CanUndo())
+            p.yankedIds={1}
+            assert(AddonGazette.Register("Atlas",p))
+            assert(not NS.CanUndo() and NS.NewsCount()==0)
+        """)
+        self.load_window()
+        self.lua.execute("""
+            NS.Open("catalog")
+            local window=AddonGazetteWindow
+            local card=window.content.cards[1]
+            card.scripts.OnClick(card)
+            assert(window.content.actionCount==1)
+            window.overview.scripts.OnClick(window.overview)
+            local old=window.content.buttons[2]
+            assert(old.title.text:find("Zurückgezogen",1,true))
+            old.scripts.OnClick(old)
+            assert(window.content.actionCount==0)
         """)

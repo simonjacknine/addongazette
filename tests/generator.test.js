@@ -6,7 +6,7 @@ function example() {
         profile: {title:'Map "Tools"', category:"quests", locale:"deDE", logo:"123"},
         releases: [
             {id:"2", version:"1.1β", fixed:"Fix paths \\ and quotes \"\nText ]]"},
-            {id:"1", version:"1.0", new:"Map pins"}
+            {id:"1", version:"1.0", added:"Map pins"}
         ]
     };
 }
@@ -47,9 +47,9 @@ test("reject invalid fields, duplicate IDs, empty or oversized content and inval
 
 test("reject lone surrogates that Lua 5.1 cannot read as JSON escapes", () => {
     const data=example();
-    data.releases[1].new="\ud800";
+    data.releases[1].added="\ud800";
     assert.ok(g.build(data,"").errors.length);
-    data.releases[1].new="📚";
+    data.releases[1].added="📚";
     assert.deepEqual(g.build(data,"").errors,[]);
 });
 
@@ -81,7 +81,7 @@ test("import plain and grouped releases with numeric IDs and original category o
     assert.ok(lua.indexOf("First") < lua.indexOf("Neu") && lua.indexOf("Neu") < lua.indexOf("Last"));
     assert.ok(!lua.includes("draft"));
     assert.equal(g.fromChangelog(source,"v1.9.9","enUS").project.releases.length,1);
-    data.releases[0].new="Mixed";
+    data.releases[0].added="Mixed";
     assert.ok(g.build(data,"").errors.length);
     assert.throws(()=>g.fromChangelog(source,"1.2.3","enUS"),/not found/);
     assert.throws(()=>g.fromChangelog(source,"","unknown"),/language/);
@@ -105,7 +105,7 @@ test("workflow downloads are pinned, read-only and use checked paths", () => {
     const example = require("node:fs").readFileSync("docs/provider-generate.yml","utf8");
     assert.equal(yaml, example.replace(/\r\n/g, "\n"));
     assert.match(yaml,/contents: read/);
-    assert.equal(yaml.match(/simonjacknine\/addongazette@[a-f0-9]{40}/g).length,2);
+    assert.equal(yaml.match(/simonjacknine\/addongazette@[a-f0-9]{40}/g).length,3);
     assert.ok(yaml.indexOf("mode: generate")<yaml.indexOf("mode: verify-zip"));
     assert.match(workflow.build({...options,source:"github"}),/types: \[published\]/);
     assert.match(workflow.build({...options,source:"tag"}),/fetch-depth: 0/);
@@ -131,4 +131,107 @@ test("directory links are optional and only added to the final ZIP check", () =>
     assert.match(yaml,/mode: verify-zip\n +directory-registration: 'true'\n +curseforge-project-id: '1849454'/);
     for (const projectId of ["0","-12","123456789012","1\nrun: bad","foo"])
         assert.throws(() => workflow.build({...options,projectId}));
+});
+
+const starter = require("node:fs").readFileSync("examples/CHANGELOG.md","utf8");
+test("all six Keep a Changelog categories reach Lua and the Markdown export", () => {
+    const file=starter.replace("2026-11-02","2026-11-02 [YANKED]");
+    const {project}=g.fromChangelog(file,"","enUS");
+    const saved=g.openProject(JSON.stringify(project));
+    assert.equal(g.toChangelog(saved),file);
+    assert.deepEqual(g.items(saved.releases[1]).map(item=>item.kind),
+        ["added","changed","deprecated","removed","fixed","security"]);
+    const code=g.build(saved,"").lua;
+    assert.ok(code.includes("yanked = true") && code.includes('type = "security"'));
+    assert.ok(!code.includes("Preview a route") && !code.includes("Security ·"));
+    saved.releases[1].added="Changed by the author & **literal** [link](URL)";
+    const edited=g.toChangelog(saved);
+    assert.match(edited,/Preview a route/);
+    assert.match(edited,/## \[1\.0\.0\] - 2026-11-02 \[YANKED\]/);
+    assert.ok(edited.includes("[1.1.0]: https://"));
+    assert.deepEqual(g.fromChangelog(edited,"","enUS").project.releases,saved.releases);
+    assert.throws(()=>g.fromChangelog(file,"1.0.0","enUS"),/YANKED/);
+    const old=g.fromChangelog(starter,"1.0.0","enUS").project;
+    assert.ok(!g.toChangelog(old).includes("## [1.1.0]"));
+    old.releases[0].yanked="true";
+    assert.match(g.build(old,"").errors[0],/YANKED/);
+});
+
+test("format diagnostics are optional, line-specific and separate from schema errors", () => {
+    const warnings=[];
+    changelog.parse(starter,{warnings});
+    assert.deepEqual(warnings,[]);
+    const sample="## [1.0.0]\n### Fixed\n### Added\n- A\n## 1.1.0\n- B";
+    assert.equal(changelog.parse(sample,{warnings}).length,2);
+    for(const pattern of [/:1 · Missing release date/,/:2 · Remove empty/,/:5 · List the newest/,/Unreleased/])
+        assert.ok(warnings.some(text=>pattern.test(text)));
+    assert.throws(()=>changelog.parse("## 1.0.0\n### Fixxed\n- Typo"),/:2 · unknown change category/);
+    const german="## [1.0.0]\n"+["Hinzugefügt","Geändert","Veraltet","Entfernt","Behoben","Sicherheit"]
+        .map(h=>"### "+h+"\n- A").join("\n");
+    assert.deepEqual(changelog.parse(german)[0].changes.map(c=>c.type),g.kinds.slice(0,6));
+});
+
+test("release extraction preserves author Markdown, selected links and real headings", () => {
+    const log=[
+        "# Changes","## [Unreleased]","- hidden","## [2.0.0]","- later",
+        "## [1.2.0] - 2026-12-01","headline: Map notes","### Fixed",
+        "- **Save** the [route][map]","<!-- editor only -->","~~~md","## [9.9.9]","~~~",
+        "## [1.1.0] - 2026-10-25 [YANKED]","- earlier",
+        "[map]: https://example.org","[unused]: https://example.org/draft"
+    ].join("\n");
+    const result=changelog.releaseNotes(log,{target:"v1.2.0"});
+    assert.equal(result,"**Map notes**\n\n### Fixed\n- **Save** the [route][map]\n~~~md\n## [9.9.9]\n~~~\n\n[map]: https://example.org\n");
+    assert.throws(()=>changelog.releaseNotes(log,{target:"1.1.0"}),/YANKED/);
+    assert.throws(()=>changelog.releaseNotes(log,{target:"9.9.9"}),/not found/);
+});
+
+test("GitHub wrappers, extra sections and author headings stay distinct", () => {
+    const body="An overview\n## What’s new\n### 🧭 Added\n- A\n## Try it in game\n### Added\n- hidden\n"+
+        "## Install or update\n1. Download\n## Security\n- B\n## Extra details\n- C\n## For addon developers\n- dev";
+    const [row]=changelog.parse(body,{github:true,bodyVersion:"1.0.0"});
+    assert.equal(row.headline,"An overview");
+    assert.deepEqual(row.changes,[{type:"added",text:"A"},{type:"security",text:"B"},
+        {type:"important",text:"Extra details · C"}]);
+});
+
+test("workflow check is opt-in and GitHub events don't refetch notes", () => {
+    const w=require("../site/workflow.js");
+    const opts={addon:"Probe",changelog:"CHANGELOG.md",locale:"enUS",source:"changelog"};
+    assert.match(w.build({...opts,formatCheck:"strict"}),/format-check: strict/);
+    assert.match(w.build(opts),/release-notes-path/);
+    assert.doesNotMatch(w.build({...opts,source:"github"}),/mode: release-notes/);
+    assert.throws(()=>w.build({...opts,formatCheck:"warn\nbad"}));
+});
+
+test("GitHub introductory bullet remains a change instead of a headline", () => {
+    const [row]=changelog.parse("- Review your settings\n### Fixed\n- A bug",{bodyVersion:"1.2.3",github:true});
+    assert.equal(row.headline,undefined);
+    assert.deepEqual(row.changes,[{type:"important",text:"Review your settings"},{type:"fixed",text:"A bug"}]);
+});
+
+test("v1 project imports keep change order and migrate old category names", () => {
+    const old={profile:{},releases:[{id:"1",version:"1.0.0",new:"Map",improved:"Zone",order:"improved new"}]};
+    const project=g.openProject(JSON.stringify(old));
+    assert.deepEqual(g.items(project.releases[0]),[{kind:"changed",text:"Zone"},{kind:"added",text:"Map"}]);
+    assert.match(g.toChangelog(project),/### Changed[\s\S]+### Added/);
+    old.releases[0].added="Ambiguous";
+    assert.throws(()=>g.openProject(JSON.stringify(old)),/Conflicting/);
+});
+
+test("GitHub draft sections never enter player notes", () => {
+    const source="## [Unreleased]\n### Added\n- Private\n## What’s new\n### Changed\n- Released";
+    const [row]=changelog.parse(source,{bodyVersion:"1.2.0",github:true});
+    assert.deepEqual(row.changes,[{type:"changed",text:"Released"}]);
+});
+
+test("trimming a withdrawn release keeps its ID and validates saved projects before Lua output", () => {
+    const source=Array.from({length:257},(_,i)=>"## 1.0."+i+(i===0?" [YANKED]":"")+"\n- Example").join("\n");
+    const {project}=g.fromChangelog(source,"","enUS");
+    const adapter="local yankedIds = {--[[trimmed withdrawals]]}";
+    const saved=g.openProject(JSON.stringify(project));
+    assert.match(g.build(saved,adapter).lua,/local yankedIds = \{1000000\}/);
+    for (const invalid of [[-1],[1000001],[1,1],["1} print(1) --"],{}]) {
+        saved.earlierWithdrawals=invalid;
+        assert.equal(g.build(saved,adapter).lua,"");
+    }
 });

@@ -22,7 +22,10 @@ class PackageTests(unittest.TestCase):
             script = root / "tools/build.py"
             for name in ("build.py", "directory.py", "registration.py"):
                 shutil.copyfile(ROOT / "tools" / name, script.with_name(name))
-            archives = [root / "dist/AddonGazette-1.1.0.zip", root / "examples/GazetteExamples.zip"]
+            toc = (root / "AddonGazette/AddonGazette.toc").read_text(encoding="utf-8")
+            version = next(line.removeprefix("## Version: ").strip() for line in toc.splitlines()
+                           if line.startswith("## Version: "))
+            archives = [root / f"dist/AddonGazette-{version}.zip", root / "examples/GazetteExamples.zip"]
             subprocess.run([sys.executable, script], check=True, stdout=subprocess.DEVNULL)
             first = [path.read_bytes() for path in archives]
             with ZipFile(archives[0]) as package:

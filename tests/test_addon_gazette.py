@@ -178,9 +178,11 @@ class GazetteTests(unittest.TestCase):
             NS.SetUnread(name,1000000,false)
             start(saved)
             assert(NS.RegisterGazette())
-            assert(NS.UnreadCount(name)==1 and not NS.IsUnread(name,1000000),
+            assert(NS.UnreadCount(name)==#NS.Releases(name)-1 and not NS.IsUnread(name,1000000),
                 "an existing 1.0.0 installation did not receive new release notes")
-            assert(NS.Releases(name,true)[1].version=="1.1.0" and NS.DB.newsLayout=="automatic")
+            assert(NS.IsUnread(name,1001000) and NS.GetRelease(name,1001000).version=="1.1.0")
+            assert(NS.Releases(name,true)[1].version==AddonGazette.GetStatus(name).currentVersion)
+            assert(NS.DB.newsLayout=="automatic")
             assert(NS.GetRelease(name,1000000).lines[1]=="Published 1.0.0")
             assert(NS.DB.pageSize==10 and AddonGazette.apiVersion==1)
         """)

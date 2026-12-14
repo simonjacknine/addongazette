@@ -116,6 +116,36 @@ for record fields, optional artwork, review and discovery. Check search, the
 empty result, a badge link, missing images, both themes and narrow screens
 when changing either site's shared navigation.
 
+### Publish Addon Gazette to CurseForge
+
+1. Build the release commit with `python3 tools/build.py`. Attach
+   `dist/AddonGazette-X.Y.Z.zip` to a GitHub draft tagged `vX.Y.Z`.
+   For a `vX.Y.Z-hotfix` tag, rename the ZIP to `AddonGazette-X.Y.Z-hotfix.zip`
+   and keep the TOC version numeric.
+2. Add player-facing release notes in Markdown. Publish the stable release.
+   [Publish GitHub release to CurseForge](../.github/workflows/curseforge-publish.yml)
+   checks GitHub's SHA-256, every packaged file against the tagged commit,
+   the TOC and the WoW Forever version. It uploads the original ZIP and
+   uses the release notes as the changelog.
+3. Check the Actions summary for the CurseForge file ID. Public approval
+   may take longer. Check [the files page](https://www.curseforge.com/wow/addons/addon-gazette/files/all)
+   before announcing availability.
+
+The workflow uses the Actions secret `CF_API_TOKEN` (CurseForge Upload API)
+and variables `CURSEFORGE_PROJECT_ID=1870178` and `CURSEFORGE_ENABLED=true`.
+Directory discovery uses separate credentials. When updating the Forever
+interface, update the matching version and interface in
+[`publish_curseforge.py`](../tools/publish_curseforge.py) alongside the TOC.
+
+**Run workflow** checks an existing stable release and queries the game
+version without reserving or uploading anything. Tags `v1.0.0` and `v1.1.0`
+remain manual. Tag pushes, drafts and prereleases do not trigger uploads.
+
+Each upload reserves the Git tag `curseforge/vX.Y.Z/Forever` first. If the
+job fails after reservation, check the CurseForge dashboard, including files
+awaiting approval. Only remove that specific reservation and rerun the
+failed release job after confirming CurseForge received no file.
+
 ### In-client checklist
 
 Use WoW Forever (Camelot) and the [installation instructions](../README.md#install).

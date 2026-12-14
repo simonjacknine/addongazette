@@ -71,16 +71,20 @@ jobs:
           test "$RELATION" = '{"slug":"test-gazette","type":"optionalDependency"}'
           test -z "$DIRECTORY_URL"
       - name: Run editor, archive and CLI tests
+        id: package
         run: |
           python3 -m pip install --only-binary=:all: -r tests/requirements.txt
           node --test tests/generator.test.js
           python3 -m unittest discover -s tests -v
           python3 tools/build.py
+          version="$(sed -n 's/^## Version: //p' AddonGazette/AddonGazette.toc | tr -d '\r')"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "archive=dist/AddonGazette-$version.zip" >> "$GITHUB_OUTPUT"
       - name: Check Gazette's own provider in the game ZIP
         uses: ./
         with:
           mode: verify-zip
-          archive: dist/AddonGazette-1.1.0.zip
+          archive: ${{ steps.package.outputs.archive }}
           toc: AddonGazette/AddonGazette.toc
       - name: Stage the verified Pages files
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'simonjacknine/addongazette'

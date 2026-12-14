@@ -3,6 +3,11 @@
 Publish patch notes with the addon you already ship. Gazette reads them locally
 on WoW Forever and gives players a searchable archive and an opt-in news feed.
 
+**Provider API v1.1 follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) for structured patch notes.**
+Each of the six standard headings maps to a distinct [change type](#structured-changes)
+and in-game filter. For example, `### Security` becomes `type = "security"`.
+Gazette adds numeric release IDs, optional headlines and the `important` type.
+
 **Using a coding assistant?** [AI – Start here](AI_START.md) includes a copyable
 prompt and steps for integrating and testing this API in your addon.
 
@@ -17,10 +22,11 @@ are independent.
 
 ## Quickstart
 
-**Recommended source** · [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/)
-works with [Studio and the generator](GENERATION.md#changelog-format). Import
-the file before packaging. The Lua `markdown` field renders one release and
-would expose drafts if given the whole file.
+**Starting from a CHANGELOG.md?** Import the [full file](../examples/CHANGELOG.md)
+with [Studio or the generator](GENERATION.md#changelog-format) before packaging.
+Both omit `[Unreleased]` from Lua and preserve `[YANKED]` as
+[`yanked = true`](#withdrawn-releases) on historical releases. The Lua
+`markdown` field renders one release and would expose drafts if given the whole file.
 
 **For automated builds** use [`gazette generate`](GENERATION.md) or
 the [release workflow](provider-generate.yml). The generator uses this same

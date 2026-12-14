@@ -1,7 +1,10 @@
 # Choose a provider
 
-Already maintaining Markdown or release notes? [Generate the provider at
-build time](GENERATION.md) or import a changelog in [Provider studio](https://simonjacknine.github.io/addongazette/).
+The [structured provider](../examples/Structured/GazetteProvider.lua) follows
+[Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/). Each standard
+heading becomes a [lowercase Lua change type](API.md#structured-changes).
+If you already maintain a `CHANGELOG.md`, [generate the provider at build time](GENERATION.md)
+or import the file in [Provider Studio](https://simonjacknine.github.io/addongazette/).
 
 [Download all five runnable projects](https://raw.githubusercontent.com/simonjacknine/addongazette/main/examples/GazetteExamples.zip) or copy just the Lua file you need. The ZIP contains five separate
 addon folders. Extract them into `_forever_/Interface/AddOns`, enable the

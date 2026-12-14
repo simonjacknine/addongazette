@@ -94,6 +94,8 @@ local function parseMarkdown(markdown, release)
     return #release.lines > 0
 end
 
+-- The first six types follow Keep a Changelog 1.1.0 (https://keepachangelog.com/en/1.1.0/).
+-- Gazette adds "important" for player alerts.
 NS.ChangeTypes = {"added", "changed", "deprecated", "removed", "fixed", "security", "important"}
 NS.Changes = {
     added = {label="Added", symbol="+", color="#70DD70"},

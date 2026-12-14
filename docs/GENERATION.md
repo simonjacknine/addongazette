@@ -2,7 +2,9 @@
 
 **Addon Gazette 1.2.0 · API v1.1** · [Provider studio](https://simonjacknine.github.io/addongazette/) · [Ready-to-use workflow](provider-generate.yml) · [Action inputs](../action.yml)
 
-We recommend [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/).
+The changelog importer follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/).
+It maps all six standard headings to [API v1.1 change types](API.md#structured-changes).
+
 Start with [the editable template](../examples/CHANGELOG.md). Write for players,
 put the latest version first, date each release, group related changes and
 link versions to their comparisons. State whether you use semantic versioning.

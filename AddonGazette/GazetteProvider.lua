@@ -1,3 +1,5 @@
+-- Provider API v1.1 follows Keep a Changelog 1.1.0 for structured changes.
+-- https://keepachangelog.com/en/1.1.0/
 -- Gazette owns the receiver. Register directly once it has drained the public queue.
 local addonName, NS = ...
 

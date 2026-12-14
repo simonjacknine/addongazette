@@ -15,6 +15,8 @@ for _, row in ipairs(history) do
 end
 
 -- Addon Gazette API v1.1. The host addon also works without Gazette.
+-- Structured changes follow Keep a Changelog 1.1.0 (https://keepachangelog.com/en/1.1.0/).
+-- Use added, changed, deprecated, removed, fixed or security. Gazette also supports important.
 local addonName = ...
 local api = _G.AddonGazette
 if api == nil and C_AddOns and C_AddOns.DoesAddOnExist then

@@ -31,7 +31,10 @@ Give me the exact /gazette check command for my addon. Leave publishing to me.
 
 ## Start with a changelog
 
-We recommend [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/).
+**[Provider API v1.1](docs/API.md#structured-changes) follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) for structured patch notes.**
+Players can filter updates by Added, Changed, Deprecated, Removed, Fixed and
+Security, just as you group them in Markdown.
+
 [Copy the template](examples/CHANGELOG.md), edit the entries and keep upcoming
 work in `[Unreleased]`. Move it under a dated version when you ship.
 [Import it in Studio](https://simonjacknine.github.io/addongazette/) or

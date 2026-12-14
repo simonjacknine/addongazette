@@ -1,6 +1,8 @@
 # Provider examples
 
-[Start with the Keep a Changelog template](CHANGELOG.md) for a generated provider. Replace the example entries and comparison links.
+The [structured example](Structured/GazetteProvider.lua) shows all six change types from
+[Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/). To generate a provider
+from Markdown, [copy the template](CHANGELOG.md) and replace the example entries and comparison links.
 
 [Download the five example addons](https://raw.githubusercontent.com/simonjacknine/addongazette/main/examples/GazetteExamples.zip) · [Choose an integration](../docs/PROVIDER_TEMPLATE.md)
 

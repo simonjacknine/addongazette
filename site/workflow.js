@@ -2,7 +2,7 @@
 const GazetteWorkflow = (() => {
     // A migration run via a pinned Action can reuse the caller's exact revision.
     const ref = typeof module !== "undefined" && process.env.GAZETTE_ACTION_REF;
-    const revision = /^[0-9a-f]{40}$/.test(ref) ? ref : "dc74a3c6d63e806f241f1df4a2f6187af3eb2998";
+    const revision = /^[0-9a-f]{40}$/.test(ref) ? ref : "221bd860a4e6a4b886426f1d56a4bb76822fb17a";
     const action = "simonjacknine/addongazette@" + revision;
     function build({addon,source,changelog,locale,projectId="",tagSuffix="",formatCheck="off",migrated=false,translations={},aliases={}}) {
         if (!/^!*[A-Za-z0-9_][A-Za-z0-9_-]*$/.test(addon) || addon.length>128)

@@ -15,7 +15,7 @@ Handwritten providers are welcome. Use the same form to report changes or reques
 In Provider Studio, open **GitHub workflow → List your addon after publishing** and enter your numeric CurseForge project ID. For an existing [workflow](GENERATION.md), add the last two inputs below to a successful `validate`, `generate` or `verify-zip` step. Replace the sample ID with your own.
 
 ```yaml
-- uses: simonjacknine/addongazette@dc74a3c6d63e806f241f1df4a2f6187af3eb2998
+- uses: simonjacknine/addongazette@221bd860a4e6a4b886426f1d56a4bb76822fb17a
   id: check
   with:
     mode: verify-zip

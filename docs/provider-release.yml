@@ -81,7 +81,7 @@ jobs:
           toc.write_bytes(toc.read_bytes().replace(b"@project-version@", version.encode()))
           PY
       - name: Generate the provider and check every translation
-        uses: simonjacknine/addongazette@dc74a3c6d63e806f241f1df4a2f6187af3eb2998
+        uses: simonjacknine/addongazette@221bd860a4e6a4b886426f1d56a4bb76822fb17a
         env:
           GH_TOKEN: ${{ github.token }}
         with:
@@ -107,7 +107,7 @@ jobs:
       - name: Build the game ZIP
         working-directory: ${{ runner.temp }}/gazette-stage
         run: zip -qr "$ADDON.zip" "$ADDON"
-      - uses: simonjacknine/addongazette@dc74a3c6d63e806f241f1df4a2f6187af3eb2998
+      - uses: simonjacknine/addongazette@221bd860a4e6a4b886426f1d56a4bb76822fb17a
         with:
           mode: verify-zip
           toc: ${{ runner.temp }}/gazette-stage/${{ inputs.addon }}/${{ inputs.addon }}.toc
@@ -115,7 +115,7 @@ jobs:
       - name: Prepare release notes from the tagged section
         if: inputs.source == 'changelog'
         id: notes
-        uses: simonjacknine/addongazette@dc74a3c6d63e806f241f1df4a2f6187af3eb2998
+        uses: simonjacknine/addongazette@221bd860a4e6a4b886426f1d56a4bb76822fb17a
         with:
           mode: release-notes
           tag: ${{ inputs.tag }}

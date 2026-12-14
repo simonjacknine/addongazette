@@ -72,7 +72,7 @@ the newest entry. On branch builds you can supply `tag` explicitly.
 ```yaml
 - name: Generate the patch notes
   id: gazette
-  uses: simonjacknine/addongazette@dc74a3c6d63e806f241f1df4a2f6187af3eb2998
+  uses: simonjacknine/addongazette@221bd860a4e6a4b886426f1d56a4bb76822fb17a
   with:
     mode: generate
     changelog: CHANGELOG.md
@@ -83,7 +83,7 @@ the newest entry. On branch builds you can supply `tag` explicitly.
 After your packaging step, compare the exact TOC and Lua bytes in the ZIP.
 
 ```yaml
-- uses: simonjacknine/addongazette@dc74a3c6d63e806f241f1df4a2f6187af3eb2998
+- uses: simonjacknine/addongazette@221bd860a4e6a4b886426f1d56a4bb76822fb17a
   with:
     mode: verify-zip
     archive: dist/MyAddon.zip
@@ -359,7 +359,7 @@ the result. When uploading the folder as an artifact, include hidden files
 from this new folder only. The Action never commits the migration.
 
 ```yaml
-- uses: simonjacknine/addongazette@dc74a3c6d63e806f241f1df4a2f6187af3eb2998
+- uses: simonjacknine/addongazette@221bd860a4e6a4b886426f1d56a4bb76822fb17a
   id: migrate
   with:
     mode: migrate

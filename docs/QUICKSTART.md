@@ -39,8 +39,8 @@ Choose plain notes or structured changes with automatic text fallbacks.
    in **Search**. Select the star on your card to see unread updates.
 
 For reproducible builds, these links point to the API v1.1 snapshots of the
-[starter](https://raw.githubusercontent.com/simonjacknine/addongazette/221bd860a4e6a4b886426f1d56a4bb76822fb17a/examples/Basic/GazetteProvider.lua)
-and the [five example addons](https://raw.githubusercontent.com/simonjacknine/addongazette/221bd860a4e6a4b886426f1d56a4bb76822fb17a/examples/GazetteExamples.zip).
+[starter](https://raw.githubusercontent.com/simonjacknine/addongazette/66d47ca7fdfa7018fd8f6d12f82c2a7e8090f971/examples/Basic/GazetteProvider.lua)
+and the [five example addons](https://raw.githubusercontent.com/simonjacknine/addongazette/66d47ca7fdfa7018fd8f6d12f82c2a7e8090f971/examples/GazetteExamples.zip).
 The links on the project home page follow the latest source.
 
 ## Next release

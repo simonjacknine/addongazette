@@ -18,7 +18,7 @@ the account-wide `AddonGazetteDB` variable and the Lua load order.
 | `UI/Navigation.lua` | Page state, view history and shared dimensions |
 | `UI/Compat.lua` | Loaded template and atlas checks, native and portable navigation controls |
 | `UI/PatchNotes.lua` | Pooled labels, rows, actions, logos and formatted release bodies |
-| `UI/NewsList.lua` | Visible rows, measured release heights and reading position in Daily News |
+| `UI/NewsList.lua` | Shared reader controls and version rows, Daily News row heights and reading position |
 | `UI/Catalog.lua`, `UI/DailyNews.lua`, `UI/Search.lua` | View-specific controls and drawing |
 | `UI/Window.lua` | Window creation, screen bounds, dragging, shared controls and refresh |
 | `UI/Settings.lua`, `UI/Launcher.lua` | Native settings and minimap book |
@@ -47,14 +47,20 @@ stores IDs so navigation skips deleted details.
 Daily News keeps the native scroll frame. The list stores lightweight
 headers and expanded releases, estimates the height of unmeasured notes
 and draws only the viewport plus a small buffer. A binary search locates
-the first row. Measurements use the same formatted text as version history.
+the first row. Both readers use the same headline and inline change layout.
 Heights are cached by release and invalidated on a scale or font change.
 Stable row keys restore the reading position after a refresh or Back.
 
 Automatic chooses a layout once per opening, based on unread releases
 across subscribed addons. A saved 1.0 collapse preference becomes
 **Collapse all**. The former latest-only filter becomes **Automatic**.
-History retains its page size. The public provider contract is unchanged.
+Catalog history renders one page at a time with all versions initially open.
+Back restores the page, folded release IDs and scroll position. The history
+footer uses the selected addon's unread archive across all pages, including
+versions above the installed version after a downgrade.
+Bulk actions check the exact records again on click. They apply immediately
+and keep the last change available for Undo.
+The public provider contract is unchanged.
 
 The demo has its own subscriptions, read state, profiles and participants.
 The public receiver, diagnostic snapshots and minimap always refer to the
@@ -216,16 +222,28 @@ beta clients are out of scope.
   window. Check scrollbars, dropdowns, wrapped titles and footer spacing.
 - Subscribe with the star or text button, search by type, open a result and go back. Switch
   pages and verify the previous position. Check collapse, read and undo.
+- Open a catalog card. Check **Subscribed** for mute and pause. Fold a
+  release, open **Version overview**, pick a version and return. Verify the
+  folded release stays closed. Confirm the footer action leaves other addons
+  unread, then undo it.
 - In demo Daily News, verify 30 unread updates across 15 groups. Expand
   **Quest Atlas** and its four earlier updates. A sixth, already read
   release is available through version history. Use Back, scroll by
-  wheel and drag to the end. Cancel and accept the global confirmation, then use Undo.
+  wheel and drag to the end. Mark all as read in one click, then use Undo.
   Check all four layouts and verify history page size has no effect here.
+- In **View**, select **Show latest**. Use **…** beside a single older version
+  and verify it opens the correct menu. Scroll until the row is reused and
+  check the old action cannot run. Try both languages and all three text sizes.
+  When testing with Gazette and Next!, check that both latest releases and
+  the two earlier-update links fit in the default window.
 - Return with `/gazette` and check that demo actions left live data alone.
   Verify minimap clicks, drag, settings, combat deferral and a late import.
 - Hover over checkboxes and labels, the four Daily News layouts and the
   archive controls. Check that the cleanup tooltip changes on preview
   without moving the cursor and explains disabled controls during the demo.
+- Toggle **Open at login** in the bottom left of Daily News and check
+  that the options panel stays in sync in both directions. The demo shows
+  **Exit demo** in its place.
 - Enable **Open at login** with an unread subscription. Log in, close
   Gazette and run `/reload`. Verify it stays closed. Update the provider
   to a higher release ID, reload and check the new badge and notes. Repeat

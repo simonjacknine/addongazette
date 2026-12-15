@@ -7,6 +7,28 @@ Addon versions use three numeric components. The provider API has its own versio
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-15
+
+### Added
+
+- Click a version in the Addon Catalog to fold or expand its notes. Use
+  **Version overview** to jump to a release and **Back** to return to
+  your reading position.
+- Mark all unread versions of one addon as read across its entire history.
+  Other addons keep their unread updates.
+
+### Changed
+
+- Daily News and version history now give patch notes more room. Headings
+  stand out, change labels sit next to the text and long lines wrap across
+  the full reading area.
+- Use **…** beside a version for read actions. **Mark all as read** now
+  works in one click, including collapsed updates. **Undo** restores the
+  notes you just marked as read.
+- **Open at login** is now at the bottom left of Daily News. The **View**
+  menu controls which updates are expanded.
+- Open **Subscribed** in the catalog to mute alerts or pause a subscription.
+
 ## [1.2.0] - 2026-12-15
 
 ### Added
@@ -143,7 +165,8 @@ Addon versions use three numeric components. The provider API has its own versio
   temporary window positions and cancel pending clicks on refreshed rows.
   Search disables outdated results while typing.
 
-[unreleased]: https://github.com/simonjacknine/addongazette/compare/v1.2.0...HEAD
+[unreleased]: https://github.com/simonjacknine/addongazette/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/simonjacknine/addongazette/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/simonjacknine/addongazette/compare/v1.1.1...v1.2.0
 [1.1.1]: https://github.com/simonjacknine/addongazette/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/simonjacknine/addongazette/compare/v1.0.0...v1.1.0

@@ -33,6 +33,7 @@ function UI.navigate(view, addon, release, versions)
     end
     state.highlight = state.view == "search" and release and NS.Query(state.query) or nil
     state.view, state.addon, state.releaseId = view, addon, release and release.id
+    state.folded = nil
     state.page, state.versions, state.scroll = 1, versions, nil
     UI.window.search:ClearFocus()
     UI.window.catalogSearch:ClearFocus()
@@ -64,7 +65,7 @@ function UI.toggleVersions()
     if state.versions and not state.releaseId and history[#history].releaseId then
         -- A search hit can go straight to the overview. Allow browsing the
         -- full history too, while keeping Back pointed at the original hit.
-        state.versions, state.page = nil, 1
+        state.versions, state.page, state.folded = nil, 1, nil
         UI.refresh(true)
     elseif state.versions then
         UI.back()

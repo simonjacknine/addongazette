@@ -1,4 +1,4 @@
-# Addon Gazette 1.2.0&ensp;[![Verified addons in the directory](https://simonjacknine.github.io/addongazette/addons/count.svg)](https://simonjacknine.github.io/addongazette/addons/)
+# Addon Gazette 1.3.0&ensp;[![Verified addons in the directory](https://simonjacknine.github.io/addongazette/addons/count.svg)](https://simonjacknine.github.io/addongazette/addons/)
 
 **In-game patch notes for [five live WoW clients](#install).** Players can follow your addon and search past updates locally.
 Publish with **one Lua file and one TOC entry**. Gazette stays optional for your players.
@@ -101,7 +101,7 @@ Replace the Lua file and save your project again. The TOC stays the same.
 
 ## Install
 
-**[Download Addon Gazette 1.2.0](https://github.com/simonjacknine/addongazette/releases/download/v1.2.0/AddonGazette-1.2.0.zip)** for all five clients.
+**[Download Addon Gazette 1.3.0](https://github.com/simonjacknine/addongazette/releases/download/v1.3.0/AddonGazette-1.3.0.zip)** for all five clients.
 Close the game and extract the ZIP into
 `Interface/AddOns/` in each client folder you use. For example, on Retail you should have
 `World of Warcraft/_retail_/Interface/AddOns/AddonGazette/AddonGazette.toc`.
@@ -131,8 +131,8 @@ The [directory](docs/DIRECTORY.md) currently verifies integrations on WoW Foreve
 
 1. Open `/gazette` and select **Choose addons** or **Subscribe to all**.
    You can always find **Addon Gazette** under **Utilities**.
-2. Select the star or the **Subscribe** / **Subscribed** button to follow or pause an addon. Open a card to browse versions,
-   mute alerts or mark an older release unread.
+2. Select a star to follow or pause an addon. Inside a card, choose **Subscribe**
+   to follow it. **Subscribed** opens a menu to mute alerts or pause the subscription.
 3. Open **Daily News** for unread updates. Use **Search** for your local,
    account-wide archive. Search by name, version, headline or text.
    Filter by Added, Changed, Deprecated, Removed, Fixed or Security.
@@ -142,14 +142,21 @@ The [directory](docs/DIRECTORY.md) currently verifies integrations on WoW Foreve
 <summary>Daily News, reading controls and Undo</summary>
 
 **Daily News** groups unread releases by addon in one scrolling list. Click
-an addon to read its newest unread release. Select **Show earlier updates**
-and open any older version in place. **Version history** also includes read
-notes. **Back** returns to your reading position.
+an addon to read its newest unread release. Click a single older version
+directly or expand the count to choose among several earlier updates.
+Use **…** beside any version to mark it as read, clear the addon's unread
+updates or open **Version history**. History also includes read notes.
+**Back** returns to your reading position.
 
-Opening and scrolling leave notes unread. Mark one update, all updates for
-an addon or the entire list as read. The last option asks for confirmation
-and includes collapsed updates. **Undo** restores the last selection even
-after archive cleanup. Entering or leaving the demo clears Undo.
+Open an addon in the **Addon Catalog** to read its patch notes in order,
+newest first. Click a version to fold its text or choose **Version overview**
+to jump to one release. Use **…** to mark a version read or unread. The
+footer in this view marks updates for just this addon, across all pages.
+
+Opening and scrolling leave notes unread. **Mark all as read** takes effect
+immediately and includes collapsed updates. **Undo** restores the notes
+from your last action, even after archive cleanup. Entering or leaving the
+demo clears Undo.
 
 Run `/gazette demo` and select **Daily News** to explore 30 unread updates
 across 15 subscriptions. Open **Quest Atlas** to try five unread updates,
@@ -174,8 +181,10 @@ English and German. Each provider chooses the language of its notes.
 **Automatic** adapts Daily News when you open it. With up to five unread
 updates, each addon shows its latest. With six to fifteen, the first addon
 opens. Larger backlogs start collapsed. Choose **Expand latest updates**,
-**Collapse all** or **Expand all** for a fixed starting layout. The two
-buttons above the list only affect the current visit.
+**Collapse all** or **Expand all** for a fixed starting layout. The **View**
+menu lets you show the latest updates, expand all or collapse all for
+this visit. The **Open at login** checkbox at the bottom left of Daily News
+shares its setting with the options panel.
 
 Drag the window to move it. Adjust scale and text size in settings. Version
 history shows five releases per page by default. With **Remember window position** off,

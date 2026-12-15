@@ -296,7 +296,7 @@ class ClientTests(unittest.TestCase):
                 login(lua)
                 lua.execute("""
                     assert(#NS.Catalog()==1 and NS.NewsCount()==0)
-                    assert(w.content.actions[3].text=="Try the demo")
+                    assert(w.newsLinks[3].text=="Try the demo")
                     local book=AddonGazetteMinimapButton
                     click(book)
                     assert(not NS.IsOpen())
@@ -307,6 +307,172 @@ class ClientTests(unittest.TestCase):
                     click(w.content.cards[1].star)
                     assert(NS.IsSubscribed("AddonGazette") and NS.NewsCount()==1)
                 """)
+
+    def test_news_reading_layout_with_one_and_multiple_earlier_releases(self):
+        for client in CLIENTS:
+            for locale in ("enUS", "deDE"):
+                with self.subTest(client=client, locale=locale):
+                    lua = session(client, f'function GetLocale() return "{locale}" end')
+                    login(lua)
+                    lua.execute("""
+                        mockWrap=true
+                        local german=GetLocale()=="deDE"
+                        local provider={
+                            schemaVersion=1.1, currentVersion="3.0", currentReleaseId=3,
+                            profile={title="Compass", locale=GetLocale()},
+                            getReleases=function()
+                                return {
+                                    {id=3,version="3.0",date="2026-12-15",changes={
+                                        {type="fixed",text=string.rep("Gamepad ",17)}}},
+                                    {id=2,version="2.0",lines={"Previous"}},
+                                    {id=1,version="1.0",lines={"First"}},
+                                }
+                            end,
+                        }
+                        assert(AddonGazette.Register("Compass",provider))
+                        NS.SetSubscribed("Compass",true)
+                        NS.SetSubscribed("AddonGazette",true)
+                        NS.SetUnread("Compass",2,true)
+                        NS.SetUnread("Compass",1,true)
+                        local prior=NS.Releases("AddonGazette")[2]
+                        NS.SetUnread("AddonGazette",prior.id,true)
+                        flush()
+                        NS.Open("news")
+                        local c=w.content
+                        for _,size in ipairs({14,16,18}) do
+                            NS.SetOption("fontSize",size)
+                            assert(not hasPanelButton(c) and w.approve.template==nil)
+                            assert(w.headline.text==NS.NewsCaption(5,2))
+                            assert(c.foldCount==4 and c.folds[1].logo.width==30)
+                            assert(c.folds[1].detail.size==12 and not c.folds[1].count:IsShown())
+                            assert(c.folds[1].detail.text:find(german and "15. Dez. 2026" or "Dec 15, 2026",1,true))
+                            assert(not c.folds[1].detail.text:find(GetLocale()))
+                            c.folds[1].scripts.OnEnter(c.folds[1])
+                            assert(GameTooltip.lines[1]:find(GetLocale()))
+                            c.folds[1].scripts.OnLeave(c.folds[1])
+                            assert(c.labels[1].size==size+5 and c.labels[2].size==size)
+                            assert(c.labels[2].text:find(german and "Neu" or "Added"))
+                            assert(c.labels[4].text:find(german and "Behoben" or "Fixed"))
+                            assert(c.labels[4].text:find("Gamepad") and c.labelCount==4)
+                            assert(c.labels[1].point[4]==c.labels[4].point[4] and c.labels[4].width>750)
+                            assert(c.folds[2].title.text:find(prior.headline,1,true))
+                            assert(c.folds[4].title.text==(german and "2 frühere Updates" or "2 earlier updates"))
+                            assert(not c.folds[4].more:IsShown())
+                            if size==14 then assert(c:GetHeight()<=w.scroll:GetHeight()) end
+                        end
+                        click(c.folds[2])
+                        assert(c.labels[4].text==prior.headline and NS.NewsCount()==5)
+                        local menu=openMenu(c.folds[2].more)
+                        assert(menu[1].text:find(prior.version,1,true))
+                        assert(menu[2].text:find("Addon Gazette") and menu[2].text:find("2"))
+                        menu[1].action()
+                        assert(NS.UnreadCount("AddonGazette")==1 and c.folds[2].key=="Compass")
+                        click(w.undo)
+                        assert(c.labels[4].text==prior.headline and NS.NewsCount()==5)
+                        openMenu(w.newsView)[1].action()
+                        assert(c.labelCount==4 and c.foldCount==4 and NS.DB.newsLayout=="automatic")
+                        click(c.folds[3])
+                        assert(c.folds[3].preview.text:find("Gamepad") and c.folds[3].count:IsShown())
+                        assert(NS.NewsCount()==5)
+                    """)
+
+    def test_catalog_reader_shares_news_layout_and_limits_actions_to_this_addon(self):
+        for client in CLIENTS:
+            for locale in ("enUS", "deDE"):
+                with self.subTest(client=client, locale=locale):
+                    lua = session(client, f'function GetLocale() return "{locale}" end')
+                    login(lua)
+                    lua.execute("""
+                        mockWrap=true
+                        local notes={}
+                        for i=1,7 do
+                            notes[i]={id=i,version=tostring(i),lines={"Release "..i}}
+                        end
+                        notes[7]={id=7,version="7",date="2026-12-15",headline="Direction",
+                            changes={{type="fixed",text=string.rep("Gamepad ",20)}}}
+                        assert(AddonGazette.Register("Compass",{
+                            schemaVersion=1.1, currentVersion="7", currentReleaseId=7,
+                            profile={title="Compass",author="Ada",description="Directions",locale=GetLocale()},
+                            getReleases=function() return notes end,
+                        }))
+                        for i=1,7 do NS.SetUnread("Compass",i,true) end
+                        NS.SetSubscribed("AddonGazette",true)
+                        flush()
+                        NS.Open("catalog")
+                        local c=w.content
+                        assert(c.cards[2].addon=="Compass")
+                        click(c.cards[2])
+                        assert(w.newsHeader:IsShown() and w.newsFooter:IsShown() and not w.headline:IsShown())
+                        assert(not w.newsLogin:IsShown() and not w.newsView:IsShown() and not w.subscribe.arrow:IsShown())
+                        for _,b in ipairs({w.overview,w.back,w.subscribe,w.approve}) do
+                            assert(b:IsShown() and not b.template)
+                        end
+                        click(w.subscribe)
+                        assert(NS.NewsCount()==8 and w.subscribe.arrow:IsShown())
+                        openMenu(w.subscribe)[1].action()
+                        assert(NS.IsMuted("Compass") and NS.IsSubscribed("Compass"))
+                        openMenu(w.subscribe)[1].action()
+                        assert(not NS.IsMuted("Compass"))
+                        local first=c.folds[1]
+                        for _,size in ipairs({14,16,18}) do
+                            NS.SetOption("fontSize",size)
+                            assert(c.logos[1].width==30 and c.labels[1].text=="Compass")
+                            assert(c.labels[2].text:find("Ada") and c.labels[2].text:find("7"))
+                            assert(c.labels[3].text=="Directions" and c.labels[4].text=="Direction")
+                            assert(c.labels[4].size==size+5 and c.labels[5].size==size)
+                            assert(c.labels[5].text:find("Gamepad") and c.labels[5].width>750)
+                            assert(c.labels[5].point[4]==c.labels[4].point[4] and c.labels[6].text=="Release 6")
+                            assert(c.foldCount==5 and first.row.expanded and first.more:IsShown())
+                            assert(first.detail.size==12 and not first.detail.text:find(GetLocale()))
+                            assert(first.count:IsShown() and w.approve:GetText():find("7"))
+                        end
+                        local stale=openMenu(first.more)[1]
+                        w.scroll:SetVerticalScroll(18)
+                        stale.action()
+                        click(first)
+                        assert(not first.row.expanded and first.title.text:find("Direction"))
+                        assert(c.labels[4].text=="Release 6" and NS.NewsCount()==8)
+                        click(w.overview)
+                        assert(c.foldCount==7 and c.labelCount==3)
+                        click(c.folds[2])
+                        assert(c.foldCount==1 and not w.approve:IsShown() and c.labels[4].text=="Release 6")
+                        click(w.back)
+                        click(w.overview)
+                        assert(not first.row.expanded and w.scroll:GetVerticalScroll()==18)
+                        openMenu(first.more)[1].action()
+                        assert(not first.count:IsShown() and NS.NewsCount()==7 and w.undo:IsShown())
+                        openMenu(first.more)[1].action()
+                        assert(first.count:IsShown() and NS.NewsCount()==8 and not w.undo:IsShown())
+                        local all=openMenu(first.more)[2]
+                        assert(all.text:find("7") and all.text:find("Compass"))
+                        NS.SetUnread("Compass",2,false)
+                        all.action()
+                        assert(NS.NewsCount()==7 and w.approve:GetText():find("6"))
+                        -- Equal unread counts can still refer to different versions.
+                        NS.SetUnread("Compass",2,true)
+                        NS.SetUnread("Compass",1,false)
+                        click(w.approve)
+                        assert(NS.NewsCount()==7 and not NS.CanUndo() and NS.IsUnread("Compass",2))
+                        openMenu(first.more)[2].action()
+                        assert(NS.NewsCount()==1 and NS.UnreadCount("Compass")==0 and w.undo:IsShown())
+                        click(w.undo)
+                        assert(NS.NewsCount()==7 and not NS.IsUnread("Compass",1))
+                        click(w.next)
+                        markAll(w)
+                        assert(NS.NewsCount()==1 and NS.UnreadCount("Compass")==0 and w.undo:IsShown())
+                        click(w.undo)
+                        assert(NS.NewsCount()==7 and not NS.IsUnread("Compass",1) and w.page.text=="2 / 2")
+                        local staleAll=openMenu(first.more)[2]
+                        click(w.back)
+                        staleAll.action()
+                        assert(not w.newsHeader:IsShown() and NS.NewsCount()==7)
+                        selectView(1)
+                        assert(w.newsView:IsShown() and w.headline:IsShown() and not w.subscribe:IsShown())
+                        assert(w.newsLogin:IsShown() and not w.newsLogin.template and #openMenu(w.newsView)==3)
+                        click(w.newsLogin)
+                        assert(w.newsLogin.check:IsShown() and NS.DB.autoOpen and NS.NewsCount()==7)
+                        assert(c.folds[1].logo:IsShown() and not c.folds[1].row.history)
+                    """)
 
     def test_demo_tabs_folds_filters_and_read_undo(self):
         for client in CLIENTS:
@@ -320,10 +486,13 @@ class ClientTests(unittest.TestCase):
                     assert(w.content.cardCount==4 and NS.UI.state.category=="quests")
                     selectView(1)
                     assert(w.newsList and w.content.foldCount>0)
+                    assert(#openMenu(w.newsView)==3 and not w.newsLogin:IsShown() and w.newsExit:IsShown())
                     click(w.content.folds[1])
-                    assert(w.newsList.rows[1].expanded)
+                    assert(w.newsList.rows[1].expanded and not hasPanelButton(w.content))
+                    local menu=openMenu(w.content.folds[1].more)
+                    assert(#menu==3 and menu[3].text=="Version history")
                     markAll(w)
-                    assert(NS.NewsCount()==0)
+                    assert(NS.NewsCount()==0 and not w.newsView:IsShown() and not w.newsLogin:IsShown())
                     click(w.undo)
                     assert(NS.NewsCount()==30)
                     selectView(3)
@@ -357,6 +526,10 @@ class ClientTests(unittest.TestCase):
             assert(button:GetText()=="Subscribe")
             click(button)
             assert(button:GetText()=="Subscribed" and NS.IsSubscribed("AddonGazette"))
+            selectView(1)
+            assert(w.newsLogin.check.asset and not w.newsLogin.check:IsShown())
+            click(w.newsLogin)
+            assert(w.newsLogin.check:IsShown() and NS.DB.autoOpen)
             local output={}
             function print(s) output[#output+1]=s end
             SlashCmdList.ADDONGAZETTE("check Missing")

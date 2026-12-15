@@ -1,9 +1,9 @@
-# Addon Gazette 1.2.0 · Provider API v1.1
+# Addon Gazette 1.3.0 · Provider API v1.1
 
 Publish patch notes with the addon you already ship. Gazette reads them locally
 and gives players a searchable archive and an opt-in news feed.
 
-The [1.2.0 reader](../README.md#install) targets Retail, Classic Era (including
+The [1.3.0 reader](../README.md#install) targets Retail, Classic Era (including
 Hardcore), Burning Crusade Classic Anniversary, Mists of Pandaria Classic and
 WoW Forever. The same API accepts schemas `1` and `1.1` on all five clients.
 Keep your addon's own Interface values. List `GazetteProvider.lua` exactly once
@@ -211,19 +211,20 @@ still has searchable patch notes.
   providers in one scrollable list. The highest eligible unread ID leads
   each group. Its date determines group order. Earlier releases expand
   inline in descending ID order. Keep using the same API v1.1 callback.
-- Opening or scrolling leaves read state unchanged. Players can mark one
-  release, a whole addon or the entire list as read. The last action asks
-  for confirmation and includes collapsed entries. A refreshed feed cancels
-  the pending dialog so a late import cannot be marked by an earlier click.
-  Undo restores the releases changed by the last action.
+- Opening, folding or scrolling leaves read state unchanged. Players can
+  mark one release, a whole addon or all of Daily News as read. Bulk actions
+  apply immediately and include collapsed entries. In version history,
+  they cover all pages of that addon. If an import changes the selection
+  before a click, Gazette refreshes the list and keeps those notes unread.
+  Undo restores the releases changed by the last read action.
 - News and date-sorted search prefer `YYYY-MM-DD` and also recognize
   `DD.MM.YYYY` and English dates such as `Dec 11, 2026`. They use the import
   day when the supplied date is missing or invalid. Older notes with neither
   date appear last. Ties use technical addon name, then descending ID.
 - Manual cleanup requires a fresh confirmation if the exact set of releases
   changes. Automatic cleanup on registration defaults to off. Both protect
-  the 20 newest IDs per addon, the installed ID, unread notes and the last
-  confirmation available for Undo.
+  the 20 newest IDs per addon, the installed ID, unread notes and the
+  releases available for Undo.
 - Demo subscriptions and read actions live in memory. Public registrations
   and diagnostics always use the live account archive. Both cleanup modes
   pause during the demo. Closing the demo clears its navigation and Undo.

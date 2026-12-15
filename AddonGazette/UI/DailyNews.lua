@@ -1,30 +1,26 @@
+-- Daily News groups the unread archive for one visit. Reading, scrolling
+-- and changing the layout never acknowledge a release.
 local _, NS = ...
-local UI, L = NS.UI, NS.L
+local UI, L, safe = NS.UI, NS.L, NS.SafeText
 local state = UI.state
+local activeMenu, undoView, undoAddon
 
 local function welcome()
     local names = NS.Catalog()
-    local actions = {}
+    local w, c = UI.window, UI.window.content
     if #names > 0 then
         UI.text(L("Follow the addons you use and read their updates here."))
         UI.text(L("Participating addons found: %d", #names), "title")
-        actions[#actions+1] = {L("Subscribe to all"), 190, function()
-            for _, name in ipairs(names) do NS.SetSubscribed(name, true) end
-            NS.DB.welcomed = true
-            UI.refresh(true)
-        end}
-        actions[#actions+1] = {L("Choose addons"), 190, function()
-            NS.DB.welcomed = true
-            UI.navigate("catalog")
-        end}
     else
         UI.text(L("Only addons that publish notes to Gazette appear here. Try the demo to explore sample updates."))
     end
-    actions[#actions+1] = {L("Try the demo"), 165, function()
-        NS.ShowDemo(true)
-        NS.Open("catalog")
-    end}
-    UI.actions(actions)
+    for i, link in ipairs(w.newsLinks) do
+        if #names > 0 or i == 3 then
+            link:SetPoint("TOPLEFT", 0, -c.offset)
+            link:Show()
+            c.offset = c.offset + 32
+        end
+    end
 end
 
 -- Choose the layout once on opening. Reading past a threshold must never
@@ -41,18 +37,12 @@ local function newView(total)
 end
 
 local function setAll(mode)
-    local view = state.news
-    view.mode, view.addons = mode, {}
+    state.news.mode, state.news.addons = mode, {}
     UI.refresh()
 end
 
-local function mark(groups)
-    state.news.undoAnchor = UI.newsPosition() or false
-    NS.MarkRead(groups, true)
-    UI.refresh()
-end
-
-local function toggle(row)
+function UI.toggleNewsRow(row)
+    if not row then return end
     local flags = row.flags
     if row.kind == "group" then flags.open = not flags.open
     elseif row.kind == "earlier" then flags.earlier = not flags.earlier
@@ -60,136 +50,8 @@ local function toggle(row)
     UI.refresh()
 end
 
-local function makeFold(c)
-    local template = "ExpandBarTemplate"
-    local button = CreateFrame("Button", nil, c, UI.hasTemplate(template) and template or nil)
-    -- Route arrow clicks through the same revision check as the entire row.
-    if button.ExpandButton and button.ExpandButton.SetExpandedState then
-        button.ExpandButton:EnableMouse(false)
-        button.ExpandButton:SetSize(24, 24)
-    else
-        if button.ExpandButton then button.ExpandButton:Hide() end
-        local background = button:CreateTexture(nil, "BACKGROUND")
-        background:SetAllPoints()
-        background:SetColorTexture(0.25, 0.30, 0.33, 0.55)
-        button.indicator = button:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
-        button.indicator:SetPoint("RIGHT", -16, 0)
-    end
-    UI.setPageClick(button, function(self) self.activate() end)
-    local highlight = button:CreateTexture(nil, "HIGHLIGHT")
-    highlight:SetTexture("Interface/Buttons/UI-Listbox-Highlight2")
-    highlight:SetBlendMode("ADD")
-    highlight:SetAlpha(0.35)
-    highlight:SetAllPoints()
-    button.logo = button:CreateTexture(nil, "ARTWORK")
-    button.logo:SetPoint("LEFT", 6, 0)
-    button.logo:SetSize(UI.logoSize, UI.logoSize)
-    local function label(font)
-        local text = button:CreateFontString(nil, "ARTWORK", font)
-        text:SetJustifyH("LEFT")
-        text:SetWordWrap(false)
-        return text
-    end
-    button.title = label("GameFontNormalLarge")
-    button.detail = label("GameFontHighlightSmall")
-    button.count = label("GameFontHighlight")
-    button.count:SetTextColor(0.44, 0.87, 0.44)
-    button.count:SetPoint("RIGHT", -52, 0)
-    button:HookScript("OnEnter", function(self)
-        if self.title:IsTruncated() or self.detail:IsTruncated() then
-            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-            GameTooltip:SetText(self.title:GetText())
-            GameTooltip:AddLine(self.detail:GetText(), 1, 1, 1, true)
-            GameTooltip:Show()
-        end
-    end)
-    button:HookScript("OnLeave", function(self)
-        if GameTooltip:IsOwned(self) then GameTooltip:Hide() end
-    end)
-    return button
-end
-
-local function metadata(release)
-    local date = release.date or release.importedOn
-    local text = date and NS.SafeText(date) or ""
-    if release.locale then text = text == "" and release.locale or text .. "  ·  " .. release.locale end
-    return text
-end
-
-local function drawFold(row)
-    local c, group, release = UI.window.content, row.group, row.release
-    local primary = row.kind == "group"
-    c.foldCount = c.foldCount + 1
-    local button = c.folds[c.foldCount] or makeFold(c)
-    c.folds[c.foldCount] = button
-    if GameTooltip:IsOwned(button) then GameTooltip:Hide() end
-    local inset = primary and 0 or 20
-    local top = c.offset
-    if primary and row.index > 1 then UI.divider() end
-    button:SetSize(UI.contentWidth - inset, primary and 56 or 32)
-    button:SetPoint("TOPLEFT", c, "TOPLEFT", inset, -top - (primary and 9 or 0))
-    if button.indicator then button.indicator:SetText(row.expanded and "-" or "+")
-    else button.ExpandButton:SetExpandedState(row.expanded) end
-    button.activate = function() toggle(row) end
-    button.logo:SetShown(primary)
-    button.count:SetShown(primary)
-    local title, detail = button.title, button.detail
-    title:ClearAllPoints()
-    detail:ClearAllPoints()
-    title:SetFontObject(primary and "GameFontNormalLarge" or "GameFontNormal")
-    if primary then
-        UI.setLogo(button.logo, group.name)
-        title:SetText(NS.SafeText(NS.Title(group.name)))
-        title:SetPoint("LEFT", 66, 10)
-        title:SetWidth(UI.contentWidth - 296)
-        local info = metadata(release)
-        detail:SetText(NS.SafeText(release.version) .. (info ~= "" and "  ·  " .. info or ""))
-        detail:SetPoint("LEFT", 66, -11)
-        detail:SetWidth(UI.contentWidth - 296)
-        button.count:SetText(L("%d unread", #group.releases))
-    else
-        title:SetPoint("LEFT", 10, 0)
-        title:SetWidth(UI.contentWidth - 300)
-        detail:SetPoint("RIGHT", -52, 0)
-        detail:SetWidth(198)
-        if row.kind == "earlier" then
-            local earlier = #group.releases - 1
-            title:SetText(row.expanded and L("Hide earlier updates") or
-                (earlier == 1 and L("Show 1 earlier update") or L("Show %d earlier updates", earlier)))
-            detail:SetText("")
-        else
-            title:SetText(row.expanded and NS.SafeText(release.version) or UI.releaseTitle(release))
-            detail:SetText(metadata(release))
-        end
-    end
-    button:Show()
-end
-
-local function drawBody(row)
-    local group, release = row.group, row.release
-    local name = group.name
-    if release.headline then UI.text(NS.SafeText(release.headline), "version") end
-    UI.releaseBody(release)
-    local actions = {
-        {L("Mark as read"), 194, function() mark({{name=name, releases={release}}}) end},
-    }
-    if release == group.release then
-        actions[2] = {L("Version history"), 166, function() UI.navigate("catalog", name) end}
-        if #group.releases > 1 then
-            actions[3] = {L("Mark all %d for this addon as read", #group.releases), 350,
-                function() mark({group}) end}
-        end
-    end
-    UI.actions(actions)
-end
-
-local function drawRow(row)
-    if row.body then drawBody(row) else drawFold(row) end
-end
-
 local function populate(list)
     local view, rows = list.view, list.rows
-    local all, any = true, false
     for index, group in ipairs(list.groups) do
         local name, releases = group.name, group.releases
         local flags = view.addons[name]
@@ -199,65 +61,236 @@ local function populate(list)
                 earlier=expand, versions={}}
             view.addons[name] = flags
         end
-        local function fold(key, kind, release, expanded)
-            rows[#rows+1] = {key=key, kind=kind, index=index, group=group, release=release,
-                flags=flags, expanded=expanded, height=kind == "group" and 70 or 36}
-            if not expanded then all = false end
+        local function add(key, kind, release, expanded)
+            local row = {key=key, kind=kind, index=index, group=group, release=release,
+                flags=flags, expanded=expanded, body=kind == "body"}
+            if row.body then
+                -- Reuse estimates too. A collapse or a mark must not rescan
+                -- every line of a long history outside the visible region.
+                if not view.heights[release] then view.heights[release] = UI.newsRowHeight(row) end
+                row.height = view.heights[release]
+            else
+                row.height = UI.newsRowHeight(row)
+            end
+            rows[#rows+1] = row
         end
         local function body(release)
-            local height = view.heights[release] or 56 + (release.headline and 25 or 0) +
-                #release.lines * (NS.DB.fontSize + (release.kinds and 10 or 7))
-            rows[#rows+1] = {key=name .. ":body:" .. release.id, body=true, index=index,
-                group=group, release=release, height=height}
+            add(name .. ":body:" .. release.id, "body", release)
         end
-        fold(name, "group", group.release, flags.open)
+        add(name, "group", group.release, flags.open)
         if flags.open then
-            any = true
             body(group.release)
-            if #releases > 1 then
-                fold(name .. ":earlier", "earlier", nil, flags.earlier)
-                if flags.earlier then
-                    for i = 2, #releases do
-                        local release = releases[i]
-                        local expanded = flags.versions[release.id]
-                        if expanded == nil then expanded = view.mode == "all" end
-                        fold(name .. ":version:" .. release.id, "version", release, expanded)
-                        if expanded then body(release) end
-                    end
+            -- With a single older release the version itself is the link.
+            if #releases > 2 then add(name .. ":earlier", "earlier", nil, flags.earlier) end
+            if #releases == 2 or flags.earlier then
+                for i = 2, #releases do
+                    local release = releases[i]
+                    local expanded = flags.versions[release.id]
+                    if expanded == nil then expanded = view.mode == "all" end
+                    add(name .. ":version:" .. release.id, "version", release, expanded)
+                    if expanded then body(release) end
                 end
             end
         end
     end
-    UI.window.expandAll:SetEnabled(not all)
-    UI.window.collapseAll:SetEnabled(any)
 end
 
-local popup = "ADDONGAZETTE_MARK_ALL"
-local pending
+-- Registration can change the archive before its deferred refresh runs.
+-- Compare the exact releases, even when the displayed count is unchanged.
+local function sameReleases(current, shown)
+    if #current ~= #shown then return false end
+    for i, release in ipairs(current) do
+        if release ~= shown[i] then return false end
+    end
+    return true
+end
 
-function UI.cancelNewsConfirmation()
-    if not pending then return end
-    pending = nil
-    StaticPopup_Hide(popup)
+local function sameFeed(list)
+    local groups, total = NS.Feed()
+    if total ~= list.total or #groups ~= #list.groups then return false end
+    for index, group in ipairs(groups) do
+        local old = list.groups[index]
+        if old.name ~= group.name or not sameReleases(group.releases, old.releases) then return false end
+    end
+    return true
+end
+
+local function mark(list, groups)
+    if not sameFeed(list) then return UI.refresh() end
+    -- Keep just one snapshot of open rows. It survives the empty state
+    -- and subsequent layout changes without retaining any release bodies.
+    local view = list.view
+    undoAddon = nil
+    undoView = {mode=view.mode, addons={}, anchor=UI.newsPosition(), heights=view.heights,
+        font=view.font, scale=view.scale}
+    for name, flags in pairs(view.addons) do
+        local versions = {}
+        for id, open in pairs(flags.versions) do versions[id] = open end
+        undoView.addons[name] = {open=flags.open, earlier=flags.earlier, versions=versions}
+    end
+    NS.MarkRead(groups, true)
+    UI.refresh()
+end
+
+local function markHistory(name, releases)
+    undoAddon, undoView = name, nil
+    NS.MarkRead({{name=name, releases=releases}}, true)
+    UI.refresh()
+end
+
+local function undo()
+    if not NS.CanUndo() then return end
+    if undoView then
+        undoView.layout = NS.DB.newsLayout
+        state.news, undoView = undoView, nil
+    end
+    undoAddon = nil
+    NS.UndoRead()
+    UI.refresh()
+end
+
+-- A context menu can outlive its owner when scrolling reuses that button.
+-- Only this specific menu may act, and only on its original list.
+function UI.closeNewsMenu()
+    local token = activeMenu
+    activeMenu = nil
+    local menu = token and token.menu
+    if menu and menu:GetOwnerRegion() == token.owner then menu:Close() end
+end
+
+function UI.readerMenu(owner, build)
+    local w = UI.window
+    UI.closeNewsMenu()
+    if not w:IsShown() or not w.newsHeader:IsShown() then return end
+    if GameTooltip:IsOwned(owner) then GameTooltip:Hide() end
+    local token = {owner=owner, list=w.newsList, addon=state.addon}
+    activeMenu = token
+    local function guard(action)
+        return function()
+            if token ~= activeMenu or token.list ~= w.newsList or token.addon ~= state.addon
+                or not w:IsShown() then return end
+            activeMenu = nil
+            action()
+        end
+    end
+    token.menu = MenuUtil.CreateContextMenu(owner, function(_, root)
+        build(root, guard, token.list)
+    end)
+    if token.menu then
+        token.menu:SetClosedCallback(function()
+            if activeMenu == token then activeMenu = nil end
+        end)
+    end
+end
+
+-- The archive can contain releases newer than a downgraded installation.
+-- Match the unread labels in history, including those omitted from the feed.
+local function unreadHistory(name)
+    local unread = {}
+    for _, release in ipairs(NS.Releases(name)) do
+        if NS.IsUnread(name, release.id) then unread[#unread+1] = release end
+    end
+    return unread
+end
+
+local function markAll()
+    local w, name = UI.window, state.addon
+    if not w:IsShown() then return end
+    local list = w.newsList
+    if list then return mark(list, list.groups) end
+    if not name or not w.historyUnread then return end
+    local current = unreadHistory(name)
+    if not sameReleases(current, w.historyUnread) then return UI.refresh() end
+    markHistory(name, current)
+end
+
+local function toggleRead(name, release, unread)
+    local id = release.id
+    if NS.GetRelease(name, id) ~= release or release.yanked or NS.IsUnread(name, id) ~= unread then
+        return UI.refresh()
+    end
+    if unread then return markHistory(name, {release}) end
+    NS.SetUnread(name, id, true)
+    UI.refresh()
+end
+
+function UI.openReleaseMenu(owner, row)
+    if not row or not row.release or row.release.yanked then return end
+    local name, release = row.group.name, row.release
+    UI.readerMenu(owner, function(root, guard, list)
+        local unread = NS.IsUnread(name, release.id)
+        local action = unread and "Mark %s as read" or "Mark %s as unread"
+        root:CreateButton(L(action, safe(release.version)), guard(function()
+            if row.history then return toggleRead(name, release, unread) end
+            mark(list, {{name=name, releases={release}}})
+        end))
+        local releases = row.group.releases or UI.window.historyUnread
+        if releases and #releases > 1 then
+            local text = L("Mark all %d from %s as read", #releases, safe(NS.Title(name)))
+            root:CreateButton(text, guard(function()
+                if row.history then return markAll() end
+                mark(list, {row.group})
+            end))
+        end
+        if row.history then return end
+        root:CreateDivider()
+        root:CreateButton(L("Version history"), guard(function() UI.navigate("catalog", name) end))
+    end)
+end
+
+local function openView(owner)
+    UI.readerMenu(owner, function(root, guard)
+        root:CreateButton(L("Show latest"), guard(function() setAll("latest") end))
+        root:CreateButton(L("Expand all"), guard(function() setAll("all") end))
+        root:CreateButton(L("Collapse all"), guard(function() setAll("collapsed") end))
+    end)
+end
+
+-- A history page covers just one addon. Keep the footer clear of the
+-- paging controls and never offer to undo a different addon's action.
+local function footer(total, offset)
+    local w = UI.window
+    if not NS.CanUndo() then undoView, undoAddon = nil, nil end
+    w.undo:SetShown(NS.CanUndo() and (not state.addon or state.addon == undoAddon))
+    w.undo:ClearAllPoints()
+    if total == 0 then
+        w.undo:SetPoint("RIGHT", w.newsFooter, "RIGHT", offset, 0)
+        return
+    end
+    w.approve:SetPoint("RIGHT", offset, 0)
+    w.approve:SetText(total == 1 and L("Mark 1 update as read") or L("Mark all %d as read", total))
+    w.approve:SetWidth(math.ceil(w.approve.label:GetStringWidth()) + 44)
+    w.approve:Show()
+    w.undo:SetPoint("RIGHT", w.approve, "LEFT", -12, 0)
+end
+
+function UI.drawHistoryFooter(name)
+    local w = UI.window
+    local releases = not state.releaseId and unreadHistory(name)
+    if releases and #releases > 1 then w.historyUnread = releases end
+    footer(w.historyUnread and #w.historyUnread or 0, w.page:IsShown() and -200 or -48)
 end
 
 function UI.drawNews()
     local w = UI.window
+    w.newsLogin.check:SetShown(NS.DB.autoOpen == true)
     if not NS.IsDemo() and not NS.DB.welcomed and not next(NS.DB.subscriptions) then
         w.headline:SetText(L("Welcome to Addon Gazette!"))
+        footer(0, -48)
         return welcome()
     end
     local groups, total = NS.Feed()
     w.headline:SetText(NS.NewsCaption(total, #groups))
-    w.undo:SetShown(NS.CanUndo())
-    w.auto:SetShown(not NS.IsDemo())
-    w.auto:SetChecked(NS.DB.autoOpen == true)
+    w.newsView:SetShown(total > 0)
+    footer(total, -48)
     if total == 0 then
         UI.text(L("No unread news from your subscriptions."))
-        UI.actions({{L("Manage subscriptions"), 205, function() UI.navigate("catalog") end}})
+        local c = w.content
+        w.manageNews:SetPoint("TOPLEFT", 0, -c.offset)
+        w.manageNews:Show()
+        c.offset = c.offset + 32
         return
     end
-
     local view = state.news
     if not view or view.layout ~= NS.DB.newsLayout then
         view = newView(total)
@@ -267,21 +300,12 @@ function UI.drawNews()
         view.font, view.scale = NS.DB.fontSize, w:GetScale()
         view.heights = setmetatable({}, {__mode="k"})
     end
-    if view.restore ~= nil then
-        view.anchor, view.restore = view.restore, nil
-    end
-    w.expandAll:Show()
-    w.collapseAll:Show()
-    w.approve:SetText(total == 1 and L("Mark 1 update as read") or L("Mark all %d as read", total))
-    w.approve:Show()
-    local list = {groups=groups, total=total, view=view, rows={}, draw=drawRow}
+    local list = {groups=groups, total=total, view=view, rows={}}
     populate(list)
     UI.showNewsList(list)
 end
 
-function UI.createNews(w)
-    w.scroll:HookScript("OnVerticalScroll", UI.scrollNews)
-    w:HookScript("OnHide", UI.cancelNewsConfirmation)
+local function createHeader(w)
     local header = CreateFrame("Frame", nil, w)
     w.newsHeader = header
     header:SetSize(UI.contentWidth, 46)
@@ -292,50 +316,103 @@ function UI.createNews(w)
         if divider.SetMarginSpacing then divider:SetMarginSpacing(0) end
     else
         divider = header:CreateTexture(nil, "ARTWORK")
-        divider:SetHeight(2)
-        divider:SetColorTexture(0.75, 0.55, 0.25, 0.8)
+        divider:SetHeight(1)
+        divider:SetColorTexture(0.75, 0.55, 0.25, 0.65)
     end
     divider:SetWidth(UI.contentWidth)
     divider:SetPoint("CENTER", header, "BOTTOM")
-
-    w.collapseAll = UI.button(header, 152, function() setAll("collapsed") end, L("Collapse all"))
-    w.collapseAll:SetPoint("RIGHT", -4, 0)
-    w.expandAll = UI.button(header, 152, function() setAll("all") end, L("Expand all"))
-    w.expandAll:SetPoint("RIGHT", w.collapseAll, "LEFT", -8, 0)
-    w.headline = header:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    w.newsView = UI.newsButton(header, 102, L("View"), openView)
+    w.newsView:SetPoint("RIGHT", -8, 0)
+    UI.newsViewArrow(w.newsView)
+    w.headline = header:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    local font, _, flags = GameFontHighlight:GetFont()
+    w.headline:SetFont(font, 13, flags)
+    w.headline:SetTextColor(0.91, 0.85, 0.77)
     w.headline:SetPoint("LEFT", 36, 0)
-    w.headline:SetPoint("RIGHT", w.expandAll, "LEFT", -16, 0)
+    w.headline:SetPoint("RIGHT", w.newsView, "LEFT", -16, 0)
     w.headline:SetJustifyH("LEFT")
+end
 
-    -- Confirm the exact set shown in the header. Scrolling keeps it valid,
-    -- but a new import, navigation or leaving the demo cancels the dialog.
-    StaticPopupDialogs[popup] = {
-        text=L("Mark all updates as read?") .. "\n\n%s\n" .. L("This includes collapsed updates."),
-        button1=ACCEPT, button2=CANCEL, timeout=0, whileDead=true, hideOnEscape=true,
-        OnAccept=function(_, token)
-            if not pending or token ~= pending or not w.newsList or not w:IsShown() then return end
-            pending = nil
-            mark(w.newsList.groups)
-        end,
-        OnCancel=function() pending = nil end,
-    }
+local function goldCheck(button)
+    local check = button:CreateTexture(nil, "ARTWORK")
+    if UI.hasAtlas("uitools-icon-checkmark") then
+        check:SetAtlas("uitools-icon-checkmark", false)
+        check:SetSize(14, 14)
+        check:SetVertexColor(0.92, 0.77, 0.53)
+    else
+        check:SetTexture(130751) -- UI-CheckBox-Check
+        check:SetSize(20, 20)
+    end
+    return check
+end
+
+local function loginToggle(parent)
     local settings = NS.SettingsText
-    w.auto = UI.check(w, settings.shortLogin, function(value) NS.SetOption("autoOpen",value) end, 244)
-    UI.setHelp(w.auto, settings.shortLogin, settings.autoOpen.tip)
-    w.auto:SetPoint("BOTTOMLEFT", 22, 15)
-    w.approve = UI.button(w, 280)
-    UI.setPageClick(w.approve, function()
-        local list = w.newsList
-        if not list then return end
-        UI.cancelNewsConfirmation()
-        pending = {}
-        StaticPopup_Show(popup, NS.NewsCaption(list.total, #list.groups), nil, pending)
+    local button = UI.newsButton(parent, 180, settings.shortLogin, function()
+        NS.SetOption("autoOpen", not NS.DB.autoOpen)
     end)
-    w.approve:SetPoint("BOTTOM", 0, 19)
-    w.undo = UI.button(w, 126, function()
-        if state.news then state.news.restore = state.news.undoAnchor end
-        NS.UndoRead()
-        UI.refresh()
-    end, L("Undo"))
-    w.undo:SetPoint("LEFT", w.approve, "RIGHT", 8, 0)
+    button:SetWidth(math.ceil(button.label:GetStringWidth()) + 40)
+    button:SetPoint("LEFT", 48, 0)
+    local outline = button:CreateTexture(nil, "BACKGROUND")
+    outline:SetSize(16, 16)
+    outline:SetPoint("LEFT", 8, 0)
+    outline:SetColorTexture(0.92, 0.77, 0.53, 0.8)
+    local fill = button:CreateTexture(nil, "BORDER")
+    fill:SetSize(14, 14)
+    fill:SetPoint("CENTER", outline)
+    fill:SetColorTexture(0.10, 0.08, 0.06, 1)
+    button.check = goldCheck(button)
+    button.check:SetPoint("CENTER", outline)
+    button.label:ClearAllPoints()
+    button.label:SetPoint("LEFT", outline, "RIGHT", 8, 0)
+    UI.setHelp(button, settings.shortLogin, settings.autoOpen.tip)
+    return button
+end
+
+local function createFooter(w)
+    local footer = CreateFrame("Frame", nil, w)
+    w.newsFooter = footer
+    footer:SetPoint("BOTTOMLEFT", 6, 6)
+    footer:SetPoint("TOPRIGHT", w, "BOTTOMRIGHT", -6, 52)
+    local shade = footer:CreateTexture(nil, "BACKGROUND")
+    shade:SetAllPoints()
+    shade:SetColorTexture(0.06, 0.04, 0.02, 0.25)
+    local edge = footer:CreateTexture(nil, "ARTWORK")
+    edge:SetPoint("TOPLEFT")
+    edge:SetPoint("TOPRIGHT")
+    edge:SetHeight(1)
+    edge:SetColorTexture(0.82, 0.64, 0.37, 0.38)
+
+    w.newsExit = UI.newsButton(footer, 145, L("Exit demo"), NS.ToggleLive)
+    w.newsExit:SetPoint("LEFT", 14, 0)
+    w.newsLogin = loginToggle(footer)
+    w.approve = UI.newsButton(footer, 260, "", markAll)
+    w.approve.label:ClearAllPoints()
+    w.approve.label:SetPoint("RIGHT", -8, 0)
+    local check = goldCheck(w.approve)
+    check:SetPoint("RIGHT", w.approve.label, "LEFT", -6, 0)
+    w.undo = UI.newsButton(footer, 126, L("Undo"), undo)
+end
+
+function UI.createNews(w)
+    w.scroll:HookScript("OnVerticalScroll", UI.scrollNews)
+    w:HookScript("OnHide", UI.closeNewsMenu)
+    createHeader(w)
+    createFooter(w)
+    w.newsLinks = {
+        UI.newsButton(w.content, 184, L("Subscribe to all"), function()
+            for _, name in ipairs(NS.Catalog()) do NS.SetSubscribed(name, true) end
+            NS.DB.welcomed = true
+            UI.refresh(true)
+        end),
+        UI.newsButton(w.content, 184, L("Choose addons"), function()
+            NS.DB.welcomed = true
+            UI.navigate("catalog")
+        end),
+        UI.newsButton(w.content, 184, L("Try the demo"), function()
+            NS.ShowDemo(true)
+            NS.Open("catalog")
+        end),
+    }
+    w.manageNews = UI.newsButton(w.content, 190, L("Manage subscriptions"), function() UI.navigate("catalog") end)
 end

@@ -3,16 +3,16 @@
 local _, NS = ...
 local UI, L, safe = NS.UI, NS.L, NS.SafeText
 local width = UI.contentWidth
+local margin = 12
 local roles = {
-    heading = {size=22, color="#FFD100"}, title = {size=19, color="#FFDF80"},
-    version = {size=18, color="#FFDF80"}, date = {size=12, color="#AAAAAA"},
-    warning = {color="#FF8080"}, unread = {color="#70DD70"},
+    title = {size=19, color="#FFDF80"}, date = {size=12, color="#CFBFA8"},
+    warning = {color="#FF8080"},
 }
 
 -- A frame may represent another addon or release by mouse-up. Only accept
 -- a press from the same rendering. Keyboard clicks have no mouse-down.
 local revision = 0
-local pools = {"label", "button", "card", "logo", "action", "rule", "fold"}
+local pools = {"label", "button", "card", "logo", "rule", "fold"}
 function UI.setPageClick(button, handler)
     button:HookScript("OnMouseDown", function(self) self.pressRevision = revision end)
     button:SetScript("OnClick", function(self, ...)
@@ -41,7 +41,11 @@ function UI.endPage()
         for index = c[key .. "Count"] + 1, c[key .. "Previous"] do
             local item = pool[index]
             item.activate = nil
-            if key == "fold" and GameTooltip:IsOwned(item) then GameTooltip:Hide() end
+            if key == "fold" then
+                item.key, item.row = nil, nil
+                if GameTooltip:IsOwned(item) or GameTooltip:IsOwned(item.more) then GameTooltip:Hide() end
+                item.more:Hide()
+            end
             item:Hide()
             if item.underline then item.underline:Hide() end
         end
@@ -56,17 +60,16 @@ function UI.divider()
     local rule = c.rules[c.ruleCount]
     if not rule then
         rule = c:CreateTexture(nil, "ARTWORK")
-        rule:SetTexture("Interface/Common/UI-TooltipDivider-Transparent")
-        rule:SetVertexColor(1, 0.79, 0.41, 0.75)
-        rule:SetSize(width, 10)
+        rule:SetColorTexture(0.82, 0.64, 0.37, 0.38)
+        rule:SetSize(width - 2*margin, 1)
         c.rules[c.ruleCount] = rule
     end
-    rule:SetPoint("TOPLEFT", 0, -c.offset)
+    rule:SetPoint("TOPLEFT", margin, -c.offset - 8)
     rule:Show()
-    c.offset = c.offset + 18
+    c.offset = c.offset + 20
 end
 
-local function applyFont(label, style)
+local function applyFont(label, style, defaultColor)
     local preset = style and NS.BlockFonts[style.font] or "GameFontHighlight"
     local font = _G[preset]
     label:SetFontObject(preset)
@@ -78,15 +81,16 @@ local function applyFont(label, style)
         if not ok or not applied then label:SetFont(file, size, flags) end
     end
     local r, g, b, a = GameFontHighlight:GetTextColor()
-    if style and style.color then
-        local rgb = tonumber(style.color:sub(2), 16)
+    local color = style and style.color or defaultColor
+    if color then
+        local rgb = tonumber(color:sub(2), 16)
         r, g, b = math.floor(rgb / 65536) / 255, math.floor(rgb / 256) % 256 / 255, rgb % 256 / 255
     end
     label:SetTextColor(r, g, b, a)
     return r, g, b, a
 end
 
-function UI.text(value, role, inset, columnWidth)
+function UI.text(value, role, inset, columnWidth, layout)
     local c = UI.window.content
     c.labelCount = c.labelCount + 1
     local label = c.labels[c.labelCount]
@@ -102,10 +106,12 @@ function UI.text(value, role, inset, columnWidth)
     local available = columnWidth or (width - (inset or 0))
     label:SetWidth(available)
     label:SetPoint("TOPLEFT", c, "TOPLEFT", inset or 0, -c.offset)
-    local r, g, b, a = applyFont(label, style)
+    local r, g, b, a = applyFont(label, style, layout and layout.color)
+    -- A label used for news can be reused by the catalog or search.
+    label:SetSpacing(layout and layout.spacing or 0)
     label:SetText(value)
     label:Show()
-    c.offset = c.offset + math.max(14, math.ceil(label:GetStringHeight())) + 7
+    c.offset = c.offset + math.max(14, math.ceil(label:GetStringHeight())) + (layout and layout.gap or 7)
 
     if label.underline then label.underline:Hide() end
     if style and style.underline then
@@ -119,34 +125,10 @@ function UI.text(value, role, inset, columnWidth)
         line:SetColorTexture(r, g, b, a)
         line:Show()
     end
+    return label
 end
 
 local function activate(self) self.activate() end
-
-function UI.actions(items)
-    local c, x = UI.window.content, 0
-    for _, item in ipairs(items) do
-        local buttonWidth = math.min(item[2], width)
-        if x > 0 and x + buttonWidth > width then
-            x = 0
-            c.offset = c.offset + 30
-        end
-        c.actionCount = c.actionCount + 1
-        local button = c.actions[c.actionCount]
-        if not button then
-            button = UI.button(c, buttonWidth)
-            UI.setPageClick(button, activate)
-            c.actions[c.actionCount] = button
-        end
-        button:SetWidth(buttonWidth)
-        button:SetPoint("TOPLEFT", c, "TOPLEFT", x, -c.offset)
-        button:SetText(item[1])
-        button.activate = item[3]
-        button:Show()
-        x = x + buttonWidth + 8
-    end
-    c.offset = c.offset + 42
-end
 
 -- Real wrapped rows instead of placing arbitrary provider text inside
 -- a single-line panel button. Grow the hit area with both lines.
@@ -197,22 +179,42 @@ function UI.setLogo(texture, name)
     if not profile or not profile.logo or not texture:SetTexture(profile.logo) then texture:SetTexture(133741) end
 end
 
-function UI.heading(name)
+function UI.heading(name, info)
     local c = UI.window.content
     c.logoCount = c.logoCount + 1
     local logo = c.logos[c.logoCount]
     if not logo then
         logo = c:CreateTexture(nil, "ARTWORK")
-        logo:SetSize(UI.logoSize, UI.logoSize)
+        logo:SetSize(30, 30)
         c.logos[c.logoCount] = logo
     end
-    local top = c.offset
-    logo:SetPoint("TOPLEFT", c, "TOPLEFT", 0, -top)
+    local top, inset = c.offset, 54
+    local available = width - inset - margin
+    logo:SetPoint("TOPLEFT", c, "TOPLEFT", margin, -top)
     UI.setLogo(logo, name)
     logo:Show()
-    c.offset = top + 10
-    UI.text(safe(NS.Title(name)), "title", UI.logoSize+12)
-    c.offset = math.max(c.offset, top + UI.logoSize + 8)
+    c.offset = top + 7
+    local title = UI.text(safe(NS.Title(name)), {size=16, color="#F5D6A6"}, inset, available)
+    if info and info ~= "" then
+        -- Start stacked so long names and metadata wrap without truncation.
+        -- Move the byline alongside the title only if both fit on one line.
+        local titleBottom = c.offset
+        local detail = UI.text(info, {size=12, color="#CFBFA8"}, inset, available)
+        title:SetWidth(0)
+        detail:SetWidth(0)
+        local titleWidth = math.ceil(title:GetStringWidth()) + 2
+        local used = titleWidth + 10
+        if used + math.ceil(detail:GetStringWidth()) + 2 <= available then
+            title:SetWidth(titleWidth)
+            detail:SetWidth(available - used)
+            detail:SetPoint("TOPLEFT", c, "TOPLEFT", inset + used, -top - 10)
+            c.offset = titleBottom
+        else
+            title:SetWidth(available)
+            detail:SetWidth(available)
+        end
+    end
+    c.offset = math.max(c.offset, top + 36)
 end
 
 function UI.releaseTitle(release, query)
@@ -222,20 +224,21 @@ function UI.releaseTitle(release, query)
     return title
 end
 
--- Both columns wrap independently. Advance by the taller of the two.
-local function changeRow(kind, value)
-    local c = UI.window.content
-    local top, tagWidth = c.offset, NS.DB.fontSize * 8
-    UI.text(kind.symbol .. " " .. L(kind.label), kind, 0, tagWidth)
-    local tagBottom = c.offset
-    c.offset = top
-    UI.text(value, nil, tagWidth + 12)
-    c.offset = math.max(tagBottom, c.offset) + 3
+-- News and the catalog share the same reading width. Inline change tags
+-- let wrapped lines return to the same edge as the headline.
+local newsTitle = {color="#FFE2A0", spacing=3, gap=12}
+local newsLine = {color="#FAF0DB", spacing=3, gap=10}
+
+local function newsTag(kind)
+    local label = kind == NS.Changes.added and GetLocale() == "deDE" and "New" or kind.label
+    return kind.symbol .. " " .. L(label)
 end
 
-function UI.releaseBody(release, query)
-    local c = UI.window.content
-    c.offset = c.offset + 6
+function UI.newsBody(release, inset, query)
+    local available = width - inset - margin
+    if release.headline then
+        UI.text(NS.Highlight(release.headline, query), {size=NS.DB.fontSize+5}, inset, available, newsTitle)
+    end
     for i, line in ipairs(release.lines) do
         local style = release.blocks and release.blocks[i]
         local value = NS.Highlight(line, query)
@@ -243,20 +246,28 @@ function UI.releaseBody(release, query)
             value = NS.MarkdownText(style.markdown)
         end
         if release.kinds then
-            changeRow(NS.Changes[release.kinds[i]], value)
-        else
-            UI.text(value, style)
+            local kind = NS.Changes[release.kinds[i]]
+            value = "|cff" .. kind.color:sub(2) .. newsTag(kind) .. "|r  " .. value
         end
+        UI.text(value, style, inset, available, newsLine)
     end
-    c.offset = c.offset + 8
 end
 
-function UI.release(release, collapsed, query)
-    UI.text(UI.releaseTitle(release, query), "version")
-    local metadata = release.date and safe(release.date)
-    if release.locale then
-        metadata = metadata and metadata .. "  ·  " .. release.locale or release.locale
+-- Offscreen rows need no FontStrings. Approximate wrapping until NewsList
+-- replaces this estimate with the height measured at the active font scale.
+local function estimateLine(length, size, available, layout)
+    local lines = math.max(1, math.ceil(length * size * 0.53 / available))
+    return math.max(14, lines * size + (lines - 1) * layout.spacing) + layout.gap
+end
+
+function UI.estimateNewsHeight(release, inset)
+    local available, size = width - inset - margin, NS.DB.fontSize
+    local height = release.headline and estimateLine(#release.headline, size+5, available, newsTitle) or 0
+    for i, line in ipairs(release.lines) do
+        local style = release.blocks and release.blocks[i]
+        local length = #line
+        if release.kinds then length = length + #newsTag(NS.Changes[release.kinds[i]]) + 2 end
+        height = height + estimateLine(length, style and style.size or size, available, newsLine)
     end
-    if metadata then UI.text(metadata, "date") end
-    if not collapsed then UI.releaseBody(release, query) end
+    return height
 end

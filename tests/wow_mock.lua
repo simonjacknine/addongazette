@@ -13,7 +13,11 @@ local mt={__index=function(_,key)
 end}
 local function object() return setmetatable({scripts={},shown=true},mt) end
 function methods:SetScript(event,fn) self.scripts[event]=fn end
-function methods:SetText(text) self.text=text end
+function methods:SetFontString(label) self.fontString=label end
+function methods:SetText(text)
+    self.text=text
+    if self.fontString then self.fontString:SetText(text) end
+end
 function methods:SetScale(value) self.scale=value end
 function methods:SetAlpha(value) self.alpha=value end
 function methods:SetPoint(...) self.point={...} end
@@ -46,8 +50,18 @@ function methods:GetHeight() return self.height or 1080 end
 UIParent=object()
 function CreateFrame(kind,name,parent,template)
     local f=object(); f.template=template
+    if parent and template=="UIPanelButtonTemplate" then
+        parent.panelButtons=parent.panelButtons or {}
+        table.insert(parent.panelButtons,f)
+    end
     if name then _G[name]=f end
     return f
+end
+function hasPanelButton(parent)
+    for _,button in ipairs(parent.panelButtons or {}) do
+        if button:IsShown() then return true end
+    end
+    return false
 end
 
 -- Exercise navigation, reused regions and timers without the WoW renderer.
@@ -65,9 +79,10 @@ function methods:SetVerticalScroll(n)
     if self.scripts.OnVerticalScroll then self.scripts.OnVerticalScroll(self,n) end
 end
 function methods:GetVerticalScroll() return self.scrollOffset or 0 end
+function methods:SetSpacing(value) self.spacing=value end
 function methods:GetStringHeight()
     local lines = mockWrap and self.width and math.max(1,math.ceil(self:GetStringWidth()/self.width)) or 1
-    return (self.size or 14)*lines
+    return (self.size or 14)*lines + (self.spacing or 0)*(lines-1)
 end
 function methods:GetStringWidth() return #self:GetText() * 7 end
 function methods:GetWrappedWidth() return 100 end
@@ -184,26 +199,45 @@ function choose(menu,text)
     assert(menu.options[text],"missing menu option "..text)()
     menu:GenerateMenu()
 end
+
+-- Context menus are built at click time. Retain the actual callbacks so a
+-- test can dispatch an old selection after a pooled row has been reassigned.
+MenuUtil = {}
+function MenuUtil.CreateContextMenu(owner,build)
+    local entries,root={},{}
+    function root:CreateButton(text,action)
+        local item={text=text,action=action,enabled=true}
+        function item:SetTooltip(fn) self.tooltip=fn end
+        function item:SetEnabled(enabled) self.enabled=enabled end
+        entries[#entries+1]=item
+        return item
+    end
+    function root:CreateDivider() end
+    build(owner,root)
+    MenuUtil.current=entries
+    local menu=object()
+    function menu:GetOwnerRegion() return owner end
+    function menu:SetClosedCallback(fn) self.onClose=fn end
+    function menu:Close()
+        if MenuUtil.current==entries then MenuUtil.current=nil end
+        self:Hide()
+        if self.onClose then self.onClose() end
+    end
+    MenuUtil.menu=menu
+    return menu
+end
+function openMenu(button)
+    MenuUtil.current=nil
+    click(button)
+    return assert(MenuUtil.current,"expected a context menu")
+end
 function GameTooltip:AddDoubleLine(left,right) self.lastRow={left,right} end
 
 StaticPopupDialogs={}
-ACCEPT,CANCEL="Accept","Cancel"
-function StaticPopup_Show(key,first,second,data)
-    local info=assert(StaticPopupDialogs[key])
-    popup={key=key,text=info.text:format(first,second),data=data}
-    return popup
-end
-function StaticPopup_Hide(key)
-    if popup and popup.key==key then popup=nil end
-end
-function answerPopup(accept)
-    local dialog=assert(popup,"missing confirmation")
-    popup=nil
-    local info=StaticPopupDialogs[dialog.key]
-    if accept then info.OnAccept(dialog,dialog.data)
-    elseif info.OnCancel then info.OnCancel(dialog,dialog.data) end
+function StaticPopup_Show(key)
+    error("unexpected confirmation: "..key)
 end
 function markAll(window)
+    assert(not StaticPopupDialogs.ADDONGAZETTE_MARK_ALL)
     click(window.approve)
-    answerPopup(true)
 end

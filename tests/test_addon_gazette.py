@@ -88,11 +88,12 @@ class GazetteTests(unittest.TestCase):
             local w=AddonGazetteWindow
             assert(w.portrait=="Interface/AddOns/AddonGazette/Media/AddonGazette.tga")
             assert(w.newsHeader:IsShown() and w.headline.text=="Welcome to Addon Gazette!")
-            assert(not w.expandAll:IsShown() and not w.approve:IsShown())
-            assert(w.content.actions[1].text=="Subscribe to all")
-            assert(w.content.actions[3].text=="Try the demo")
+            assert(not w.newsView:IsShown() and not w.approve:IsShown())
+            assert(w.newsLogin:IsShown() and not w.newsLogin.check:IsShown())
+            assert(w.newsLinks[1].text=="Subscribe to all")
+            assert(w.newsLinks[3].text=="Try the demo")
             assert(not NS.IsSubscribed("AddonGazette") and NS.NewsCount()==0)
-            click(w.content.actions[3])
+            click(w.newsLinks[3])
             assert(NS.IsDemo() and w.content.cardCount==20 and #NS.Search("preview")>0)
             assert(not w.newsHeader:IsShown())
             assert(not NS.Status("AddonGazette") and AddonGazette.GetStatus("AddonGazette").state=="ready")
@@ -102,7 +103,7 @@ class GazetteTests(unittest.TestCase):
             assert(#fixes>0 and w.content.buttonCount==math.min(20,#fixes))
             click(w.content.buttons[1])
             assert(w.content.labels[1].text:len()>0)
-            click(w.exitDemo)
+            click(w.newsExit)
             assert(not NS.IsDemo() and w.content.cardCount==1 and NS.NewsCount()==0)
             local card=w.content.cards[1]
             assert(card.addon=="AddonGazette" and card.label.text=="Addon Gazette")
@@ -111,12 +112,12 @@ class GazetteTests(unittest.TestCase):
             click(card.star)
             assert(NS.IsSubscribed("AddonGazette") and NS.NewsCount()==1)
             click(card)
-            click(w.mute)
+            openMenu(w.subscribe)[1].action()
             assert(NS.IsMuted("AddonGazette") and not NS.AlertIds("AddonGazette"))
             NS.Open("news")
             assert(w.content.foldCount==1 and w.content.folds[1].title.text=="Addon Gazette")
             assert(w.newsHeader:IsShown() and w.headline.text==NS.NewsCaption(1,1))
-            assert(w.collapseAll:IsShown() and w.content.folds[1].logo.asset==w.portrait)
+            assert(openMenu(w.newsView)[3].text=="Collapse all" and w.content.folds[1].logo.asset==w.portrait)
             markAll(w)
             assert(NS.NewsCount()==0 and w.headline.text==NS.NewsCaption(0,0))
             assert(not NS.UI.state.filters.kind)
@@ -244,6 +245,9 @@ class GazetteTests(unittest.TestCase):
                 local previous=archive.releases[1001001]
                 local current=archive.releases[1002000]
                 -- The local API preview shipped 1.1.1 notes under a provisional ID.
+                for id in pairs(archive.releases) do
+                    if id > 1002000 then archive.releases[id]=nil end
+                end
                 previous.id,previous.version=1002000,"1.2.0"
                 archive.releases[1002000],archive.releases[1001001]=previous,nil
                 archive.unread={}
@@ -252,7 +256,10 @@ class GazetteTests(unittest.TestCase):
                 assert(NS.GetRelease(name,1002000).headline==current.headline)
                 assert(NS.GetRelease(name,1001001).version=="1.1.1")
                 assert(not NS.IsUnread(name,1001001) and NS.IsUnread(name,1002000))
-                NS.SetUnread(name,1002000,false)
+                for _,release in ipairs(NS.Releases(name)) do
+                    if release.id>1002000 then assert(NS.IsUnread(name,release.id)) end
+                end
+                NS.MarkRead(NS.News(),false)
                 start(saved)
                 assert(NS.RegisterGazette() and NS.NewsCount()==0)
             end
@@ -435,7 +442,13 @@ class GazetteTests(unittest.TestCase):
                         described[GameTooltip.description]=true
                         choices=choices+1
                     end
-                    assert(choices==4 and hover(w.auto):find("/reload",1,true))
+                    local login=w.newsLogin
+                    assert(choices==4 and #openMenu(w.newsView)==3)
+                    assert(login:IsShown() and login:GetText()==NS.SettingsText.shortLogin)
+                    assert(not login.template and not login.check:IsShown())
+                    assert(login:GetWidth()>login.label:GetStringWidth())
+                    assert(hover(login)==NS.SettingsText.autoOpen.tip and GameTooltip.title==NS.SettingsText.shortLogin)
+                    assert(GameTooltip.description:find("/reload",1,true))
                     if locale=="enUS" then englishHelp=described
                     else
                         for text in pairs(described) do
@@ -542,7 +555,7 @@ class GazetteTests(unittest.TestCase):
             clean()
             NS.Toggle()
             assert(w.search:IsShown() and w.search:GetText()=="change 1", "stale detail")
-            assert(w.content.buttonCount==10 and w.content.actionCount==0)
+            assert(w.content.buttonCount==10 and not hasPanelButton(w.content))
         """)
 
     def test_back_skips_deleted_search_hit_under_overview(self):
@@ -692,7 +705,7 @@ class GazetteTests(unittest.TestCase):
             flush()
             assert(hit:IsEnabled() and w.content.buttonCount==1)
             click(hit)
-            assert(w.content.labels[4].text:find("24",1,true))
+            assert(w.content.labels[w.content.labelCount].text:find("24",1,true))
             click(w.back)
             assert(w.search:GetText()=="change 24" and w.content.buttonCount==1)
         """)
@@ -764,17 +777,20 @@ class GazetteTests(unittest.TestCase):
     def test_rebound_news_buttons_cannot_acknowledge_new_arrivals(self):
         self.open_account()
         self.lua.execute("""
-            local action=w.content.actions[1]
-            for _,button in ipairs({action,w.approve}) do
+            local more=w.content.folds[1].more
+            local old=openMenu(more)[1]
+            MenuUtil.current=nil
+            for _,button in ipairs({more,w.approve}) do
                 if button.scripts.OnMouseDown then button.scripts.OnMouseDown(button,"LeftButton") end
             end
             NS.SetSubscribed("Aardvark",true)
             assert(AddonGazette.Register("Aardvark",versions(1)))
             flush()
-            click(action)
+            click(more)
             click(w.approve)
-            assert(not popup and NS.NewsCount()==2, "click acknowledged a different release")
-            click(action)
+            old.action()
+            assert(not MenuUtil.current and NS.NewsCount()==2, "click acknowledged a different release")
+            openMenu(more)[1].action()
             assert(NS.NewsCount()==1 and NS.IsUnread("One",24))
         """)
 
@@ -799,6 +815,25 @@ class GazetteTests(unittest.TestCase):
             start(db)
             assert(AddonGazette.Register("One",source(25,{25})))
             assert(calls[3]==24 and NS.UnreadCount("One")==3)
+        """)
+
+    def test_catalog_all_includes_archived_versions_above_the_installed_version(self):
+        self.open_account()
+        self.lua.execute("""
+            NS.SetUnread("One",2,true)
+            start(NS.DB)
+            assert(AddonGazette.Register("One",source(3,{})))
+            assert(NS.UnreadCount("One")==1 and NS.IsUnread("One",24))
+            NS.Open("catalog")
+            typeText(w.catalogSearch,"One")
+            click(w.content.cards[1])
+            assert(w.approve:IsShown() and w.approve:GetText():find("2"))
+            markAll(w)
+            assert(not NS.IsUnread("One",2) and not NS.IsUnread("One",24))
+            openMenu(w.content.folds[1].more)[1].action()
+            assert(NS.IsUnread("One",24) and w.undo:IsShown())
+            click(w.undo)
+            assert(NS.IsUnread("One",2) and NS.IsUnread("One",24))
         """)
 
     def test_downgrade_bad_response_can_retry_without_mutating_the_archive(self):
@@ -1118,12 +1153,16 @@ class GazetteTests(unittest.TestCase):
             assert(#messages==0, "translation triggered a second alert")
             SlashCmdList.ADDONGAZETTE("check One")
             assert(table.concat(messages):find("deDE") and table.concat(messages):find("24"))
-            local labels={}
-            NS.UI.text=function(line,style) labels[style]=line end
-            NS.UI.release(NS.GetRelease("One",24),true)
-            assert(labels.date=="deDE")
-            NS.UI.release({version="x",locale="frFR",date="2026-03-04"},true)
-            assert(labels.date:find("frFR") and labels.date:find("2026%-03%-04"))
+            NS.Open("catalog")
+            NS.UI.beginPage()
+            NS.UI.historyRow("One", NS.GetRelease("One",24), false)
+            NS.UI.historyRow("One", {id=23,version="x",locale="frFR",date="2026-03-04",lines={"Notes"}}, false)
+            NS.UI.endPage()
+            local current, older = w.content.folds[1], w.content.folds[2]
+            assert(not current.detail.text:find("deDE"))
+            current.scripts.OnEnter(current)
+            assert(GameTooltip.lines[1]:find("deDE"))
+            assert(older.detail.text:find("frFR") and older.detail.text:find("4. März 2026",1,true))
         """)
 
     def test_validate_checks_data_only_without_callback_registration_or_writes(self):
@@ -1172,7 +1211,7 @@ class GazetteTests(unittest.TestCase):
             assert(w.headline.text==NS.NewsCaption(30,5))
             assert(not w.page:IsShown() and not w.next:IsShown() and not w.previous:IsShown(),
                 "Daily News still uses archive pagination")
-            assert(c.foldCount==5 and c.actionCount==0 and c.folds[1].title.text=="Atlas")
+            assert(c.foldCount==5 and not hasPanelButton(c) and c.folds[1].title.text=="Atlas")
             assert(c.folds[1].count.text=="5 ungelesen")
             click(c.folds[1])
             assert(c.labels[1].text=="Change 5" and c.folds[2].title.text:find("4"))
@@ -1180,18 +1219,18 @@ class GazetteTests(unittest.TestCase):
             assert(c.folds[3].title.text=="4" and c.folds[6].title.text=="1")
             click(c.folds[4])
             assert(c.labels[2].text=="Change 3" and NS.NewsCount()==30)
-            click(c.actions[4])
+            openMenu(c.folds[4].more)[1].action()
             assert(not NS.IsUnread("Atlas",3) and NS.UnreadCount("Atlas")==4)
             click(w.undo)
             assert(NS.IsUnread("Atlas",3) and c.labels[2].text=="Change 3")
-            click(c.actions[1])
+            openMenu(c.folds[1].more)[1].action()
             assert(not NS.IsUnread("Atlas",5) and c.labels[1].text=="Change 4")
-            click(c.actions[3])
+            openMenu(c.folds[1].more)[2].action()
             assert(NS.UnreadCount("Atlas")==0 and NS.NewsCount()==25)
             click(w.undo)
             assert(NS.UnreadCount("Atlas")==4 and NS.NewsCount()==29)
-            click(w.collapseAll)
-            assert(c.actionCount==0 and c.foldCount==5)
+            openMenu(w.newsView)[3].action()
+            assert(not hasPanelButton(c) and c.foldCount==5)
         """)
 
     def test_news_layout_migrates_and_keeps_notifications_independent(self):
@@ -1261,12 +1300,12 @@ class GazetteTests(unittest.TestCase):
             choose(panel.newsLayout,"Alles ausklappen")
             assert(c.labelCount==2 and c.labels[2].text=="Change 23")
             choose(panel.newsLayout,"Alles einklappen")
-            assert(c.actionCount==0)
-            click(w.expandAll)
+            assert(c.labelCount==0 and not hasPanelButton(c))
+            openMenu(w.newsView)[2].action()
             assert(c.labelCount==2 and NS.DB.newsLayout=="collapsed")
             NS.Toggle()
             NS.Toggle()
-            assert(c.actionCount==0)
+            assert(c.labelCount==0 and not hasPanelButton(c))
             choose(panel.newsLayout,"Neueste Updates ausklappen")
             assert(c.labelCount==1 and c.labels[1].text=="Change 24")
             click(c.folds[1])
@@ -1275,54 +1314,149 @@ class GazetteTests(unittest.TestCase):
             assert(not NS.DB.chat and not NS.DB.autoOpen and not NS.DB.sound)
         """)
 
-    def test_global_confirmation_covers_hidden_items_and_undo_but_never_other_archives(self):
+    def test_mark_all_is_immediate_includes_collapsed_news_and_keeps_archives_separate(self):
         self.open_account()
         self.lua.execute("""
             NS.SetUnread("One",17,true)
             assert(AddonGazette.Register("Other",versions(1)))
             NS.SetSubscribed("Other",true)
             flush()
-            assert(w.collapseAll, "no grouped controls")
-            click(w.collapseAll)
-            click(w.approve)
-            assert(popup and popup.text:find("3") and popup.text:find("2") and NS.NewsCount()==3)
-            answerPopup(false)
-            assert(NS.NewsCount()==3 and not NS.CanUndo())
+            local collapse=openMenu(w.newsView)[3]
+            assert(collapse.text=="Alles einklappen", "no grouped controls")
+            collapse.action()
+            assert(w.approve:GetText():find("3") and NS.NewsCount()==3 and not NS.CanUndo())
             markAll(w)
             assert(NS.NewsCount()==0 and w.undo:IsShown() and not w.approve:IsShown())
+            assert(not w.newsView:IsShown() and w.newsLogin:IsShown())
             assert(NS.UnreadCount("AddonGazette")==1)
             click(w.undo)
-            assert(NS.NewsCount()==3 and w.content.actionCount==0)
-            click(w.approve)
+            assert(NS.NewsCount()==3 and w.content.labelCount==0 and not hasPanelButton(w.content))
+            w.approve.scripts.OnMouseDown(w.approve,"LeftButton")
             SlashCmdList.ADDONGAZETTE("demo")
             NS.Open("news")
-            assert(not popup and NS.NewsCount(true)==3 and NS.NewsCount()==30)
+            click(w.approve)
+            assert(NS.NewsCount(true)==3 and NS.NewsCount()==30 and not w.newsLogin:IsShown())
             markAll(w)
             assert(NS.NewsCount(true)==3 and NS.NewsCount()==0)
         """)
 
-    def test_only_confirm_rendered_news(self):
+    def test_mark_all_only_acknowledges_the_rendered_feed(self):
         self.open_ui()
         self.lua.execute("""
             assert(AddonGazette.Register("Late",source(1,{1})))
+            -- The archive can change before the scheduled screen refresh.
+            click(w.approve)
+            assert(NS.IsUnread("Next",40) and NS.IsUnread("Late",1) and not NS.CanUndo())
+            -- A matching count is insufficient if a different release replaced one.
+            NS.SetUnread("Next",40,false)
+            NS.SetUnread("Next",39,true)
+            click(w.approve)
+            assert(NS.IsUnread("Next",39) and NS.IsUnread("Late",1) and not NS.CanUndo())
             markAll(w)
-            assert(#NS.News()==1 and NS.News()[1].name=="Late")
+            assert(NS.NewsCount()==0 and NS.CanUndo())
+            click(w.undo)
+            assert(NS.IsUnread("Next",39) and not NS.IsUnread("Next",40) and NS.IsUnread("Late",1))
         """)
 
-    def test_pending_confirmation_is_cancelled_on_import_and_hiding(self):
+    def test_login_footer_and_options_share_one_setting_without_modifying_unread_state(self):
         self.open_account()
         self.lua.execute("""
-            click(w.approve)
-            local old=assert(popup)
-            NS.SetSubscribed("Late",true)
-            assert(AddonGazette.Register("Late",versions(1)))
-            flush()
-            assert(not popup and NS.NewsCount()==2)
-            click(w.approve)
-            StaticPopupDialogs[old.key].OnAccept(old,old.data)
-            assert(NS.NewsCount()==2)
+            local login,option=w.newsLogin
+            local inFooter=false
+            for _,control in ipairs(w.newsFooter.children) do
+                if control==login then inFooter=true end
+            end
+            assert(inFooter and login.point[1]=="LEFT" and w.approve.point[1]=="RIGHT")
+            for _,control in ipairs(panel.children) do
+                if control.label and control.label.text==NS.SettingsText.autoOpen.label then option=control end
+            end
+            assert(option and not option:GetChecked() and not login.check:IsShown())
+            click(login)
+            assert(NS.DB.autoOpen and option:GetChecked() and login.check:IsShown())
+            option:SetChecked(false)
+            click(option)
+            assert(not NS.DB.autoOpen and not login.check:IsShown())
+            assert(NS.NewsCount()==1 and not NS.CanUndo())
+            markAll(w)
+            click(login)
+            assert(NS.DB.autoOpen and login.check:IsShown() and w.undo:IsShown())
+            click(w.undo)
+            assert(NS.NewsCount()==1 and login.check:IsShown() and not w.undo:IsShown())
+            NS.Open("catalog")
+            assert(not login:IsShown())
+            NS.Open("search")
+            assert(not login:IsShown())
+            NS.Open("news")
+            assert(login:IsShown() and login.check:IsShown())
+        """)
+
+    def test_news_fold_reuse_invalidates_open_menus_and_restores_undo_after_reopen(self):
+        self.open_ui()
+        self.lua.execute("""
+            for id=1,40 do NS.SetUnread("Next",id,true) end
+            NS.Open("news")
+            openMenu(w.newsView)[2].action()
+            local c=w.content
+            local old=openMenu(c.folds[1].more)
+            w.scroll:SetVerticalScroll(w.newsList.rows[34].top)
+            assert(not MenuUtil.current and c.folds[1].key~="Next")
+            old[1].action()
+            assert(NS.NewsCount()==40)
+            old=openMenu(c.folds[1].more)
+            MenuUtil.menu:Close()
+            old[2].action()
+            assert(NS.NewsCount()==40)
+            local offset=w.scroll:GetVerticalScroll()
+            assert(offset>0)
+            markAll(w)
             NS.Toggle()
-            assert(not popup and NS.NewsCount()==2)
+            NS.Toggle()
+            assert(w.undo:IsShown() and not w.approve:IsShown() and w.manageNews:IsShown())
+            click(w.undo)
+            assert(NS.NewsCount()==40 and w.scroll:GetVerticalScroll()==offset)
+            assert(w.newsList.rows[34].expanded and not w.manageNews:IsShown())
+            assert(#openMenu(w.newsView)==3)
+            click(w.newsLogin)
+            assert(NS.DB.autoOpen and w.newsLogin.check:IsShown())
+            click(w.newsLogin)
+            assert(not NS.DB.autoOpen and not w.newsLogin.check:IsShown())
+            assert(w.scroll:GetVerticalScroll()==offset and NS.NewsCount()==40)
+        """)
+
+    def test_daily_news_localizes_inline_types_and_handles_long_metadata_and_author_styles(self):
+        self.open_ui()
+        self.lua.execute("""
+            local p=source(3,function() return {
+                {id=3,version="3",date="2026-03-04",locale="enUS",headline="Patch |r",changes={
+                    {type="security",text="Do not hide |Hlinks"}, {type="important",text="Warning"}}},
+                {id=2,version="2",blocks={{text="Styled",size=20,align="right",color="#112233",underline=true}}},
+                {id=1,version="1",markdown="A **strong** word"},
+            } end)
+            p.profile={title=string.rep("W",94)}
+            assert(AddonGazette.Register("Long",p))
+            NS.SetSubscribed("Next",false)
+            NS.SetSubscribed("Long",true)
+            NS.SetUnread("Long",1,true)
+            NS.SetUnread("Long",2,true)
+            NS.Open("news")
+            local c=w.content
+            local head=c.folds[1]
+            assert(head.title.width+head.detail.width<head.width-54)
+            assert(head.detail.text:find("4. März 2026",1,true) and head.detail.text:find("enUS"))
+            assert(c.labels[1].text=="Patch ||r")
+            assert(c.labels[2].text:find("Sicherheit") and c.labels[2].text:find("||Hlinks",1,true))
+            assert(c.labels[3].text:find("Wichtig") and c.labels[3].spacing>0)
+            head.more.scripts.OnEnter(head.more)
+            assert(GameTooltip.title=="Aktionen zum Update")
+            openMenu(w.newsView)[2].action()
+            assert(c.labels[4].align=="RIGHT" and c.labels[4].underline:IsShown() and c.labels[4].size==20)
+            assert(c.labels[5].text:find("|cffffd100strong|r",1,true))
+            openMenu(w.newsView)[3].action()
+            assert(head.preview.text=="Patch ||r" and c.labelCount==0)
+            openMenu(head.more)[3].action()
+            assert(w.back:IsShown() and c.labels[1].spacing==0)
+            click(w.back)
+            assert(head.preview:IsShown() and NS.NewsCount()==3)
         """)
 
     def test_scrolled_older_version_advances_in_place_and_undo_restores_it(self):
@@ -1330,22 +1464,29 @@ class GazetteTests(unittest.TestCase):
         self.lua.execute("""
             for id=1,40 do NS.SetUnread("Next",id,true) end
             NS.Open("news")
-            click(w.expandAll)
+            openMenu(w.newsView)[2].action()
             local c=w.content
             local function find(items, text)
                 for _,item in ipairs(items) do
                     if item:IsShown() and (item.title or item).text==text then return item end
                 end
             end
-            w.scroll:SetVerticalScroll(1840)
+            local target
+            for _,row in ipairs(w.newsList.rows) do
+                if row.key=="Next:body:24" then target=row end
+            end
+            w.scroll:SetVerticalScroll(assert(target).top)
             local body=assert(find(c.labels,"Change 24"))
             local offset=-body.point[5]
             w.scroll:SetVerticalScroll(offset)
-            for _,button in ipairs(c.actions) do
-                if button:IsShown() and -button.point[5]>offset then click(button); break end
+            for _,button in ipairs(c.folds) do
+                if button:IsShown() and button.key=="Next:version:24" then
+                    openMenu(button.more)[1].action()
+                    break
+                end
             end
             assert(not NS.IsUnread("Next",24) and NS.NewsCount()==39)
-            assert(w.scroll:GetVerticalScroll()>1600 and find(c.labels,"Change 23"),
+            assert(NS.UI.newsPosition().older==23 and find(c.labels,"Change 23"),
                 "reading a past update jumped back to the addon header")
             click(w.undo)
             assert(w.scroll:GetVerticalScroll()==offset and find(c.labels,"Change 24"))
@@ -1368,16 +1509,16 @@ class GazetteTests(unittest.TestCase):
             NS.SetSubscribed("Wide",true)
             for id=1,60 do NS.SetUnread("Wide",id,true) end
             NS.Open("news")
-            click(w.expandAll)
+            openMenu(w.newsView)[2].action()
             local c=w.content
             w.scroll:SetVerticalScroll(c:GetHeight()-472)
             local last=c.labels[c.labelCount]
             assert(last.text:find("^Note 1 "), "scroll thumb reached the end without the oldest update")
             assert(last.align=="RIGHT" and last.size==22 and last.underline:IsShown())
             assert(w.scroll:GetVerticalScroll()==c:GetHeight()-472)
-            assert(-last.point[5]+last:GetStringHeight() < -c.actions[c.actionCount].point[5])
+            assert(not hasPanelButton(c) and -last.point[5]+last:GetStringHeight() < c:GetHeight())
             assert(NS.NewsCount()==60)
-            click(w.collapseAll)
+            openMenu(w.newsView)[3].action()
             assert(not last.underline:IsShown() and c.labelCount==0 and w.scroll:GetVerticalScroll()==0)
         """)
 
@@ -1398,10 +1539,10 @@ class GazetteTests(unittest.TestCase):
             click(w.content.cards[1])
             click(w.overview)
             click(w.next)
-            local version=w.content.buttons[1].title.text
-            click(w.content.buttons[1])
+            local version=w.content.folds[1].title.text
+            click(w.content.folds[1])
             click(w.back)
-            assert(w.content.buttons[1].title.text==version and w.page.text:sub(1,1)=="2")
+            assert(w.content.folds[1].title.text==version and w.page.text:sub(1,1)=="2")
             click(w.back)
             click(w.back)
             assert(w.scroll:GetVerticalScroll()==20)
@@ -1488,35 +1629,29 @@ class GazetteTests(unittest.TestCase):
         """)
 
 
-    def test_action_buttons_wrap_only_on_overflow_and_reuse_rows(self):
+    def test_catalog_profile_wraps_long_metadata_and_resets_pooled_labels(self):
         self.open_ui()
         self.lua.execute("""
             local ui, c = NS.UI, w.content
-            local clicked = false
-            local function draw(items)
+            mockWrap=true
+            local function draw(info)
                 ui.beginPage()
-                c.offset = 15
-                ui.actions(items)
+                ui.heading("Next", info)
+                ui.divider()
                 ui.endPage()
             end
-            local function at(index,x,y)
-                local button=c.actions[index]
-                assert(button.point[4]==x and button.point[5]==-y, "position of button "..index)
-                assert(x+button:GetWidth()<=ui.contentWidth)
-            end
-            draw({{"A",128},{"B",158},{"C",194},{"D",318},{"Exact",30},
-                {"Next",250,function() clicked=true end},{"More",400},{"Wide",ui.contentWidth+1}})
-            at(4,504,15)
-            at(5,830,15)
-            at(6,0,45)
-            at(7,258,45)
-            at(8,0,75)
-            assert(c:GetHeight()==75+42)
-            click(c.actions[6])
-            assert(clicked)
-            draw({{"A",128},{"B",158},{"C",194},{"D",318}})
-            at(4,504,15)
-            assert(c:GetHeight()==15+42 and not c.actions[6]:IsShown() and not c.actions[6].activate)
+            draw("Version 2")
+            local title, byline = c.labels[1], c.labels[2]
+            local short = c:GetHeight()
+            assert(byline.point[4]>title.point[4] and byline.point[4]+byline:GetWidth()<=ui.contentWidth)
+            draw(string.rep("Author ", 45))
+            assert(byline.point[4]==title.point[4] and byline.point[5]<title.point[5])
+            assert(-byline.point[5]+byline:GetStringHeight() < -c.rules[1].point[3])
+            assert(c:GetHeight()>short)
+            draw("Version 3")
+            assert(c:GetHeight()==short and c.labels[2]==byline and byline.point[4]>title.point[4])
+            draw(nil)
+            assert(not byline:IsShown() and c.labelCount==1)
         """)
 
     def test_paginated_history_and_continuous_news_bound_widgets(self):
@@ -1534,15 +1669,18 @@ class GazetteTests(unittest.TestCase):
             assert(w.page.text=="1 / 52" and w.content.labelCount < 520)
             for i=1,51 do click(w.next) end
             assert(#w.content.labels < 520 and w.page.text=="52 / 52")
-            assert(w.content.labels[3].text=="1")
+            assert(w.content.folds[1].title.text=="1" and w.content.foldCount==1)
             NS.SetSubscribed("Big",true)
             for i=1,256 do NS.SetUnread("Big",i,true) end
             NS.Open("news")
             local c=w.content
             assert(not w.page:IsShown() and c.labelCount==0 and c.foldCount==2)
-            local rendered,original=0,NS.Highlight
-            NS.Highlight=function(...) rendered=rendered+1; return original(...) end
-            click(w.expandAll)
+            local rendered,original=0,NS.UI.newsBody
+            NS.UI.newsBody=function(release,inset)
+                rendered=rendered+#release.lines
+                return original(release,inset)
+            end
+            openMenu(w.newsView)[2].action()
             assert(rendered<400 and c.labels[1].text=="Note 256.1", "formatted offscreen notes")
             local height=c:GetHeight()
             assert(height>500000)
@@ -1553,11 +1691,14 @@ class GazetteTests(unittest.TestCase):
             assert(c.labels[c.labelCount].text=="Change 40" and NS.NewsCount()==257)
             assert(c.labels[c.labelCount-1].text=="Note 1.100")
             local offset=w.scroll:GetVerticalScroll()
-            click(c.actions[c.actionCount])
+            assert(c.folds[c.foldCount].key=="Next" and not hasPanelButton(c))
+            local menu=openMenu(c.folds[c.foldCount].more)
+            assert(#menu==2 and menu[2].text=="Versionsverlauf")
+            menu[2].action()
             assert(w.back:IsShown())
             click(w.back)
             assert(w.scroll:GetVerticalScroll()==offset and c.labels[c.labelCount].text=="Change 40")
-            click(c.actions[c.actionCount-1])
+            openMenu(c.folds[c.foldCount].more)[1].action()
             assert(NS.UnreadCount("Big")==256 and NS.UnreadCount("Next")==0)
             assert(w.scroll:GetVerticalScroll()>500000)
             click(w.undo)
@@ -1567,7 +1708,7 @@ class GazetteTests(unittest.TestCase):
             assert(w.scroll:GetVerticalScroll()==0, "empty state is above the viewport")
             click(w.undo)
             assert(NS.NewsCount()==257 and w.scroll:GetVerticalScroll()==offset)
-            click(w.collapseAll)
+            openMenu(w.newsView)[3].action()
             assert(c.foldCount==2 and c.labelCount==0 and w.scroll:GetVerticalScroll()==0)
         """)
 
@@ -1577,8 +1718,9 @@ class GazetteTests(unittest.TestCase):
             NS.SetSubscribed("Next",false)
             NS.SetSubscribed("Late",false)
             NS.Open("news")
-            assert(w.content.actionCount==3)
-            click(w.content.actions[1])
+            assert(not hasPanelButton(w.content) and #w.newsLinks==3)
+            for _,link in ipairs(w.newsLinks) do assert(link:IsShown()) end
+            click(w.newsLinks[1])
             assert(NS.IsSubscribed("Next") and NS.DB.welcomed)
             NS.Open("catalog")
             typeText(w.catalogSearch,"zzz")
@@ -1589,9 +1731,9 @@ class GazetteTests(unittest.TestCase):
             click(card.star)
             assert(not NS.IsSubscribed("Next"))
             click(card)
-            click(w.content.actions[1])
+            openMenu(w.content.folds[1].more)[1].action()
             assert(not NS.IsUnread("Next",40))
-            click(w.content.actions[1])
+            openMenu(w.content.folds[1].more)[1].action()
             assert(NS.IsUnread("Next",40))
         """)
 
@@ -1693,7 +1835,7 @@ class GazetteTests(unittest.TestCase):
             assert(card.logo.atlas=="QuestNormal" and w.content.labels[1].text:find("developer"))
         """)
 
-    def test_catalog_alignment_and_patch_note_columns(self):
+    def test_catalog_alignment_and_inline_patch_notes(self):
         self.open_ui()
         self.lua.execute("""
             NS.Open("catalog")
@@ -1706,17 +1848,22 @@ class GazetteTests(unittest.TestCase):
 
             local c = w.content
             ui.beginPage()
-            ui.release({version="1", lines={"First", "Second"}, kinds={"new", "improved"}})
-            local tag, body, nextTag, nextBody = unpack(c.labels, 2, 5)
-            assert(tag.text:find("Hinzugefügt") and body.text == "First")
-            assert(nextTag.text:find("Geändert") and nextBody.text == "Second")
-            assert(tag.point[5] == body.point[5] and nextTag.point[5] < body.point[5])
-            assert(body.point[4] > tag.width and nextBody.point[4] == body.point[4])
-            assert(body.width + body.point[4] == ui.contentWidth)
-            ui.beginPage()
-            ui.release({version="2", lines={"Plain"}})
+            ui.historyRow("Next", {id=1,version="1",headline="First release",
+                lines={"First", "Second"}, kinds={"new", "improved"}}, true, false, "first")
             ui.endPage()
-            assert(tag.width == ui.contentWidth and tag.point[4] == 0 and not body:IsShown())
+            local title, first, second = unpack(c.labels, 1, 3)
+            assert(c.labelCount==3 and title.text=="|cff70dd70First|r release")
+            assert(first.text:find("Neu|r  |cff70dd70First|r",1,true))
+            assert(second.text:find("Geändert|r  Second",1,true))
+            assert(title.point[5] > first.point[5] and first.point[5] > second.point[5])
+            assert(first.point[4] == 54 and second.point[4] == title.point[4])
+            assert(first.width + first.point[4] == ui.contentWidth - 12)
+            ui.beginPage()
+            ui.newsBody({lines={"First", "Second"},
+                blocks={{markdown="**First**"},{markdown="**Second**"}}}, 54, "first")
+            ui.endPage()
+            assert(title.text=="|cff70dd70First|r" and first.text=="|cffffd100Second|r")
+            assert(not second:IsShown())
         """)
 
     def test_structured_changes_diagnostics_and_live_status(self):
@@ -1904,7 +2051,7 @@ class GazetteTests(unittest.TestCase):
             assert(excerpt:find("||Hitem:1||",1,true))
             assert(#excerpt<200 and row.title.text:find(title,1,true))
             click(row)
-            assert(w.content.labels[4].text:find("|cff70dd70selten|r",1,true))
+            assert(w.content.labels[w.content.labelCount].text:find("|cff70dd70selten|r",1,true))
         """)
         # Lupa decodes to Unicode here, so broken UTF-8 at either edge fails.
         excerpt = self.lua.globals().excerpt
@@ -2142,7 +2289,7 @@ class GazetteTests(unittest.TestCase):
             local window = AddonGazetteWindow
             local function clickRow(index)
                 local row = window.content.cards[index]
-                if not row or not row:IsShown() then row = window.content.buttons[index] end
+                if not row or not row:IsShown() then row = window.content.folds[index] end
                 assert(row:IsShown())
                 row.scripts.OnClick(row)
             end
@@ -2180,11 +2327,11 @@ class GazetteTests(unittest.TestCase):
                 "a three-release history should fit on the first page in descending order")
             assert(window.overview:IsShown())
             window.overview.scripts.OnClick(window.overview)
-            assert(not textPosition("Change 3") and window.content.buttons[1].title.text == "3")
+            assert(not textPosition("Change 3") and window.content.folds[1].title.text == "3  ·  Change 3")
             clickRow(2)
             assert(textPosition("Change 2") and not textPosition("Change 3"))
             window.back.scripts.OnClick(window.back)
-            assert(window.content.buttons[1].title.text == "3" and not textPosition("Change 2"))
+            assert(window.content.folds[1].title.text == "3  ·  Change 3" and not textPosition("Change 2"))
             window.overview.scripts.OnClick(window.overview)
             assert(textPosition("Change 3") and textPosition("Change 1"))
             NS.SetSubscribed("Next", true)
@@ -2206,7 +2353,7 @@ class GazetteTests(unittest.TestCase):
             assert(window.catalogHeading.text == "Abonniert" and window.content.cardCount == 15)
             local subscribedAddon = window.content.cards[1].addon
             clickRow(1)
-            window.subscribe.scripts.OnClick(window.subscribe)
+            openMenu(window.subscribe)[2].action()
             window.back.scripts.OnClick(window.back)
             assert(window.content.cardCount == 14 and not NS.IsSubscribed(subscribedAddon))
             allTab.scripts.OnClick(allTab)
@@ -2275,7 +2422,7 @@ class GazetteTests(unittest.TestCase):
             window.back.scripts.OnClick(window.back)
             assert(not first.underline:IsShown())
             clickRow(2)
-            assert(first.align == "LEFT" and first.path == "Standard.ttf" and first.color[2] == 1)
+            assert(first.align == "LEFT" and first.path == "Standard.ttf" and first.color[2] == 240/255)
         """)
 
     def test_markdown_archive_supports_search_and_escapes_game_markup(self):
@@ -2383,7 +2530,7 @@ class GazetteTests(unittest.TestCase):
             SlashCmdList.ADDONGAZETTE("demo")
             NS.Open("news")
             local c=w.content
-            assert(w.headline.text==NS.NewsCaption(30,15) and c.actionCount==0)
+            assert(w.headline.text==NS.NewsCaption(30,15) and not hasPanelButton(c))
             local group=NS.Feed()[1]
             assert(NS.Title(group.name)=="Quest Atlas" and #group.releases==5)
             local history=NS.Releases(group.name)
@@ -2394,13 +2541,13 @@ class GazetteTests(unittest.TestCase):
             click(c.folds[2])
             assert(c.folds[3].title.text:find(history[2].version,1,true))
             click(c.folds[3])
-            assert(NS.NewsCount()==30 and c.actions[4]:IsShown())
-            click(c.actions[4])
+            assert(NS.NewsCount()==30 and not hasPanelButton(c) and c.folds[3].more:IsShown())
+            openMenu(c.folds[3].more)[1].action()
             assert(NS.NewsCount()==29 and not NS.IsUnread(group.name,history[2].id))
             click(w.undo)
             assert(NS.NewsCount()==30 and NS.IsUnread(group.name,history[2].id))
             assert(#NS.Search("Quest",{addon=group.name,kind="fixed",unread=true})>0)
-            click(w.exitDemo)
+            click(w.newsExit)
             assert(NS.NewsCount()==live)
         """)
 
@@ -2576,10 +2723,10 @@ class GazetteTests(unittest.TestCase):
             local window=AddonGazetteWindow
             local card=window.content.cards[1]
             card.scripts.OnClick(card)
-            assert(window.content.actionCount==1)
+            assert(window.content.folds[1].more:IsShown() and not window.content.folds[2].more:IsShown())
             window.overview.scripts.OnClick(window.overview)
-            local old=window.content.buttons[2]
+            local old=window.content.folds[2]
             assert(old.title.text:find("Zurückgezogen",1,true))
             old.scripts.OnClick(old)
-            assert(window.content.actionCount==0)
+            assert(not hasPanelButton(window.content) and not window.content.folds[1].more:IsShown())
         """)

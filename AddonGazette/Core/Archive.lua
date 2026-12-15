@@ -119,14 +119,19 @@ local function validate(name, provider, batch, after)
     return true
 end
 
-local function markWithdrawn(archive, id)
-    local release = archive.releases[id]
-    if not release then return end
-    release.yanked, archive.unread[id] = true, nil
+-- A manual reversal from the catalog consumes just that part of Undo.
+local function forgetUndo(release)
     if undo and undo[release] then
         undo[release] = nil
         if not next(undo) then undo = nil end
     end
+end
+
+local function markWithdrawn(archive, id)
+    local release = archive.releases[id]
+    if not release then return end
+    release.yanked, archive.unread[id] = true, nil
+    forgetUndo(release)
 end
 
 -- Only touch records after the entire response, including retained versions,
@@ -432,6 +437,7 @@ end
 function NS.SetUnread(name, releaseId, value)
     local archive = db.addons[name]
     if archive and archive.releases[releaseId] then
+        if value then forgetUndo(archive.releases[releaseId]) end
         archive.unread[releaseId] = value and not archive.releases[releaseId].yanked and true or nil
     end
 end
@@ -514,7 +520,7 @@ function NS.News(live)
     return result, total
 end
 
--- Keep the last confirmation independent of navigation and SavedVariables.
+-- Keep the last read action independent of navigation and SavedVariables.
 -- Cleanup skips this set until it is undone, replaced or the archive changes.
 function NS.MarkRead(news, remember)
     local changes = {}
@@ -535,8 +541,9 @@ end
 
 function NS.UndoRead()
     if not undo then return end
-    for release, name in pairs(undo) do NS.SetUnread(name, release.id, true) end
+    local changes = undo
     undo = nil
+    for release, name in pairs(changes) do NS.SetUnread(name, release.id, true) end
 end
 
 -- Accept the unambiguous German and English dates used by Next! while

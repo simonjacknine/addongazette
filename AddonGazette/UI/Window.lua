@@ -137,11 +137,11 @@ local function createWindow()
     scroll:EnableMouseWheel(true)
     local c = CreateFrame("Frame", nil, scroll)
     c:SetSize(UI.contentWidth, 1)
-    c.labels, c.buttons, c.cards, c.logos, c.actions, c.rules, c.folds = {}, {}, {}, {}, {}, {}, {}
+    c.labels, c.buttons, c.cards, c.logos, c.rules, c.folds = {}, {}, {}, {}, {}, {}
     scroll:SetScrollChild(c)
     w.scroll, w.content = scroll, c
-    UI.createCatalog(w)
     UI.createNews(w)
+    UI.createCatalog(w)
     UI.createSearch(w)
     w.exitDemo = UI.button(w, 145, NS.ToggleLive, L("Exit demo"))
     w.exitDemo:SetPoint("BOTTOMLEFT", 20, 19)
@@ -151,7 +151,7 @@ local function createWindow()
     w.next:SetScript("OnClick", function() UI.changePage(1) end)
     w.next:SetPoint("BOTTOMRIGHT", -38, 18)
     w.previous:SetPoint("RIGHT", w.next, "LEFT", -5, 0)
-    w.page = w:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+    w.page = w:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     w.page:SetPoint("RIGHT", w.previous, "LEFT", -10, 0)
     tinsert(UISpecialFrames, w:GetName())
     return w
@@ -161,6 +161,7 @@ function UI.refresh(resetScroll)
     if state.releaseId and not NS.GetRelease(state.addon, state.releaseId) then return UI.back() end
     local index = state.view == "catalog" and not state.addon
     local news = state.view == "news"
+    local reading = news or (state.view == "catalog" and state.addon ~= nil)
     UI.detachNews()
     UI.beginPage()
     if w.catalogPaper then w.catalogPaper:SetShown(index) end
@@ -173,10 +174,15 @@ function UI.refresh(resetScroll)
     for _, button in ipairs(w.catalogTabs) do button:SetShown(index) end
     w.unsupportedTab:SetShown(index and not NS.IsDemo())
     for _, control in ipairs(w.searchControls) do control:SetShown(state.view == "search") end
-    for _, key in ipairs({"back","overview","subscribe","mute","retry","previous","next","page",
-        "auto","expandAll","collapseAll","approve","undo"}) do w[key]:Hide() end
-    w.exitDemo:SetShown(NS.IsDemo())
-    w.newsHeader:SetShown(news)
+    for _, key in ipairs({"back","overview","subscribe","retry","previous","next","page",
+        "newsView","approve","undo","manageNews"}) do w[key]:Hide() end
+    for _, link in ipairs(w.newsLinks) do link:Hide() end
+    w.exitDemo:SetShown(NS.IsDemo() and not reading)
+    w.newsHeader:SetShown(reading)
+    w.headline:SetShown(news)
+    w.newsFooter:SetShown(reading)
+    w.newsLogin:SetShown(news and not NS.IsDemo())
+    w.newsExit:SetShown(reading and NS.IsDemo())
     local top = state.view == "search" and 126 or index and UI.catalogContentTop or 90
     w.scroll:SetPoint("TOPLEFT", 30, -top)
     local count = NS.NewsCount()
@@ -195,6 +201,9 @@ function UI.refresh(resetScroll)
     else UI.drawSearch() end
     if not w.newsList then
         UI.endPage()
+        -- Back can replace a short version index with a long page. Update
+        -- the native scroll range before restoring its previous offset.
+        if state.scroll then w.scroll:UpdateScrollChildRect() end
         if resetScroll or news then w.scroll:SetVerticalScroll(0) end
     end
     if NS.UpdateLauncher then NS.UpdateLauncher() end

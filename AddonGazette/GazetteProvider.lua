@@ -12,6 +12,18 @@ function NS.RegisterGazette()
     -- Add new releases first. Keep published IDs and translations together.
     local releases = {
         {
+            id=1003000, version="1.3.0", date="2026-12-15",
+            headline=german and "Mehr Platz für Patchnotes" or "More room for patch notes",
+            changes={
+                change("added",
+                    "Click a version in the Addon Catalog to fold or expand its notes. Use the … menu to mark it read or unread.",
+                    "Klicke im Addon-Katalog auf eine Version, um ihre Patchnotes ein- oder auszuklappen. Über „…“ markierst du sie als gelesen oder ungelesen."),
+                change("changed",
+                    "Open at login is now at the bottom left of Daily News. Mark all as read works in one click. Use Undo to bring those updates back.",
+                    "„Beim Login öffnen“ findest du jetzt unten links in den Tagesmeldungen. „Alle als gelesen markieren“ wirkt sofort. Mit „Rückgängig“ holst du die Updates zurück."),
+            },
+        },
+        {
             id=1002000, version="1.2.0", date="2026-12-15",
             headline=german and "Jetzt auch für Retail und Classic" or "Now available on Retail and Classic",
             changes={

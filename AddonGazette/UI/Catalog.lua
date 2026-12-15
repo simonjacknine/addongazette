@@ -265,58 +265,80 @@ local errors = {
     invalid_provider="Invalid registration. Check the provider fields.",
 }
 
-local function showRelease(name, release)
-    UI.divider()
-    UI.release(release, false, state.releaseId and state.highlight)
-    if release.yanked then return end
-    local unread = NS.IsUnread(name, release.id)
-    UI.actions({{L(unread and "Mark as read" or "Mark as unread"), 210, function()
-        NS.SetUnread(name, release.id, not unread)
-        UI.refresh()
-    end}})
+function UI.toggleHistoryRow(row)
+    local name, release = row.group.name, row.release
+    if name ~= state.addon or NS.GetRelease(name, release.id) ~= release then return UI.refresh() end
+    if row.overview then return UI.navigate("catalog", name, release, true) end
+    state.folded = state.folded or {}
+    state.folded[release.id] = row.expanded or nil
+    UI.refresh()
+end
+
+local function subscription(owner)
+    local name = state.addon
+    if not NS.IsSubscribed(name) then return UI.subscribe(name) end
+    UI.readerMenu(owner, function(root, guard)
+        local muted = NS.IsMuted(name)
+        root:CreateButton(L(muted and "Enable alerts" or "Mute alerts"), guard(function()
+            NS.SetMuted(name, not muted)
+            UI.refresh()
+        end))
+        root:CreateButton(L("Pause subscription"), guard(function() UI.subscribe(name) end))
+    end)
+end
+
+local function profileHeading(name, w)
+    local profile, status = NS.Profile(name), NS.Status(name)
+    local info = {}
+    if status and not status.error then info[1] = L("Installed: %s", safe(status.version)) end
+    if profile and profile.author then info[#info+1] = L("By %s", safe(profile.author)) end
+    if profile and profile.locale and profile.locale:sub(1,2) ~= GetLocale():sub(1,2) then
+        info[#info+1] = profile.locale
+    end
+    UI.heading(name, table.concat(info, "  ·  "))
+    if profile and profile.description then
+        UI.text(safe(profile.description), {size=13, color="#E8D9C5"}, 54, UI.contentWidth - 66)
+    end
+    if status and status.error then
+        local code = status.error .. (status.detail and " / " .. status.detail or "")
+        UI.text(L(errors[status.error]) .. "  (" .. code .. ")", "warning", 54)
+        w.retry:SetShown(status.provider ~= nil)
+    elseif not status then
+        UI.text(L("This addon has not registered this session."), "date", 54)
+    end
 end
 
 function UI.drawCatalog()
     local name, w = state.addon, UI.window
     if not name then return indexView() end
+    local overview = state.versions and not state.releaseId
+    local subscribed = NS.IsSubscribed(name)
     w.back:Show()
     w.overview:Show()
-    w.overview:SetText(L(state.versions and not state.releaseId and "Patch notes" or "Version overview"))
+    w.overview:SetText(L(overview and "Patch notes" or "Version overview"))
     w.subscribe:Show()
-    w.subscribe:SetText(L(NS.IsSubscribed(name) and "Pause subscription" or "Subscribe"))
-    w.mute:SetShown(NS.IsSubscribed(name))
-    w.mute:SetText(L(NS.IsMuted(name) and "Enable alerts" or "Mute alerts"))
-    UI.heading(name)
-    local profile, status = NS.Profile(name), NS.Status(name)
-    if profile and (profile.author or profile.locale) then
-        local byline = profile.author and L("By %s", safe(profile.author)) or ""
-        if profile.locale then byline = byline .. (profile.author and "  ·  " or "") .. profile.locale end
-        UI.text(byline, "date")
-    end
-    if profile and profile.description then UI.text(safe(profile.description)) end
-    if status and status.error then
-        local code = status.error .. (status.detail and " / " .. status.detail or "")
-        UI.text(L(errors[status.error]) .. "  (" .. code .. ")", "warning")
-        w.retry:SetShown(status.provider ~= nil)
-    elseif status then
-        UI.text(L("Installed: %s", safe(status.version)), "date")
-    else
-        UI.text(L("This addon has not registered this session."), "date")
+    w.subscribe:SetText(L(subscribed and "Subscribed" or "Subscribe"))
+    w.subscribe.arrow:SetShown(subscribed)
+    UI.setHelp(w.subscribe, safe(NS.Title(name)), L(subscribed and "Manage your subscription and alerts."
+        or "Follow the addons you use and read their updates here."))
+    profileHeading(name, w)
+    UI.divider()
+
+    -- Open the complete page for reading. Only the version index starts
+    -- collapsed and links directly to the chosen release.
+    local function showRelease(release)
+        if not overview and w.content.foldCount > 0 then UI.divider() end
+        local folded = state.folded and state.folded[release.id]
+        UI.historyRow(name, release, not overview and not folded, overview, state.releaseId and state.highlight)
     end
     if state.releaseId then
-        showRelease(name, NS.GetRelease(name, state.releaseId))
-        return
+        showRelease(NS.GetRelease(name, state.releaseId))
+    else
+        local releases = NS.Releases(name)
+        if #releases == 0 then UI.text(L("No archived releases."), "date", 54) end
+        UI.paginate(releases, overview and 20 or NS.DB.pageSize, showRelease)
     end
-    local releases = NS.Releases(name)
-    if #releases == 0 then UI.text(L("No archived releases.")) end
-    if state.versions then
-        UI.paginate(releases, 20, function(release)
-            UI.link(UI.releaseTitle(release), function() UI.navigate("catalog", name, release, true) end,
-                release.date and safe(release.date))
-        end)
-    elseif UI.paginate(releases, NS.DB.pageSize, function(release) showRelease(name, release) end) then
-        UI.actions({{L("Older releases"), 180, function() UI.changePage(1) end}})
-    end
+    UI.drawHistoryFooter(name)
 end
 
 function UI.createCatalog(w)
@@ -387,17 +409,16 @@ function UI.createCatalog(w)
 
     w.catalogSearch = UI.searchBox(w, "catalogQuery", 265)
     w.catalogSearch:SetPoint("RIGHT", w, "TOPRIGHT", -50, -tabTop - tabHeight / 2)
-    w.back = UI.button(w, 90, UI.back, L("Back"))
-    w.back:SetPoint("TOPLEFT", 70, -48)
-    w.overview = UI.button(w, 165, UI.toggleVersions)
-    w.overview:SetPoint("LEFT", w.back, "RIGHT", 8, 0)
-    w.subscribe = UI.button(w, 156, function() UI.subscribe(state.addon) end)
-    w.subscribe:SetPoint("LEFT", w.overview, "RIGHT", 8, 0)
-    w.mute = UI.button(w, 165, function()
-        NS.SetMuted(state.addon, not NS.IsMuted(state.addon))
+    w.back = UI.newsButton(w.newsHeader, 94, "‹  " .. L("Back"), UI.back)
+    w.back:SetPoint("LEFT", 23, 0)
+    w.subscribe = UI.newsButton(w.newsHeader, 124, "", subscription)
+    w.subscribe:SetPoint("RIGHT", -8, 0)
+    w.subscribe.arrow = UI.newsViewArrow(w.subscribe)
+    w.overview = UI.newsButton(w.newsHeader, 170, "", UI.toggleVersions)
+    w.overview:SetPoint("RIGHT", w.subscribe, "LEFT", -8, 0)
+    w.retry = UI.newsButton(w.newsHeader, 152, L("Retry import"), function()
+        NS.Retry(state.addon)
         UI.refresh()
     end)
-    w.mute:SetPoint("LEFT", w.subscribe, "RIGHT", 8, 0)
-    w.retry = UI.button(w, 148, function() NS.Retry(state.addon); UI.refresh() end, L("Retry import"))
-    w.retry:SetPoint("LEFT", w.mute, "RIGHT", 8, 0)
+    w.retry:SetPoint("LEFT", w.back, "RIGHT", 8, 0)
 end

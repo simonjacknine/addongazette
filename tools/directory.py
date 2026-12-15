@@ -140,15 +140,9 @@ def curseforge(item):
     return "https://www.curseforge.com/wow/addons/" + item["slug"]
 
 
-def github_release(info):
-    return f"https://github.com/{info['repository']}/releases/tag/{quote(info['tag'], safe='')}"
-
-
-def github_download(info):
-    return (
-        f"https://github.com/{info['repository']}/releases/download/"
-        f"{quote(info['tag'], safe='')}/{quote(info['asset'], safe='')}"
-    )
+def download(item):
+    """CurseForge selects the file. The original review never pins a player's download."""
+    return curseforge(item) + "/download/"
 
 
 def markdown(projects):
@@ -165,8 +159,10 @@ def markdown(projects):
         "",
     ]
     for item in projects:
-        url = curseforge(item) if "fileId" in item else github_release(item["github"])
-        lines.append(f"- [{plain(item['name'])}]({url}) — {plain(item['description'])}")
+        lines.append(
+            f"- [{plain(item['name'])}]({curseforge(item)}) — {plain(item['description'])} "
+            f"Verified since {plain(item['version'])} · [Download]({download(item)})"
+        )
     lines.extend(["", f"[Browse the addon directory]({PUBLIC}) · [List your addon]({FORM})", ""])
     return "\n".join(lines)
 
@@ -198,7 +194,7 @@ def card(template, item):
     ]
     data["date"] = f"{checked.day} {month} {checked.year}"
     data["image"] = (
-        (f'<img class="art" src="{image_path(item)}" alt="" width="68" height="68" hidden>')
+        (f'<img class="art" src="{image_path(item)}" alt="" width="68" height="68" loading="lazy">')
         if "image" in item
         else ""
     )
@@ -206,17 +202,15 @@ def card(template, item):
     if "fileId" in item:
         evidence.append(f'<a href="{data["project"]}/files/{data["fileId"]}">CurseForge file</a>')
     if github := item.get("github"):
-        evidence.append(f'<a href="{github_release(github)}">GitHub release</a>')
+        url = f"https://github.com/{github['repository']}/releases/tag/{quote(github['tag'], safe='')}"
+        evidence.append(f'<a href="{url}">GitHub release</a>')
     data["evidence"] = " · ".join(evidence)
     data["download"] = data["badge"] = ""
     if item["status"] == "verified":
-        if "fileId" in item:
-            url, host = f'{data["project"]}/download/{data["fileId"]}', "CurseForge"
-        else:
-            url, host = github_download(item["github"]), "GitHub"
+        data["statusText"] = f'Verified since {data["version"]}'
         data["download"] = (
-            f'<a class="download" href="{url}" '
-            f'aria-label="Download {data["name"]} {data["version"]} on {host}">'
+            f'<a class="download" href="{download(item)}" '
+            f'aria-label="Download {data["name"]} on CurseForge">'
             '<svg aria-hidden="true"><use href="#download-icon"/></svg>Download</a>'
         )
         snippet = f"[![Addon Gazette]({PUBLIC}badge.svg)]({PUBLIC}#addon-{data['projectId']})"

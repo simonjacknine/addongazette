@@ -28,9 +28,8 @@ article:target{outline:2px solid var(--gold);outline-offset:3px}
 h2{font-size:clamp(21px,2.1vw,26px);line-height:1.15;letter-spacing:-.75px}
 .identity h2{margin-top:4px}
 .description{min-height:3.1em;margin:19px 0 17px;line-height:1.55}
-.meta{gap:12px;margin-bottom:21px;font-size:13px;flex-wrap:wrap}
-time{margin-left:auto}
-.status{gap:5px;color:var(--new);font-weight:600}
+.meta{margin-bottom:21px;font-size:14px}
+.status{gap:6px;color:var(--new);font-weight:600}
 [data-status=review] .status{color:var(--fixed)}
 [data-status=archived] .status{color:var(--muted)}
 .links{display:flex;gap:10px;margin-bottom:21px;flex-wrap:wrap}
@@ -88,4 +87,4 @@ footer a{text-underline-offset:3px}
     .guide{align-items:start;gap:12px;flex-direction:column}.guide>svg{display:none}.guide a{margin:0}
     footer{flex-wrap:wrap;gap:14px}footer span{order:1;flex-basis:100%;text-align:center}
 }
-@media(max-width:380px){.identity{gap:10px}.art{width:50px;height:50px}.identity h2{font-size:21px}.links{gap:7px}.links a{font-size:13px;padding:6px}.meta{gap:8px}}
+@media(max-width:380px){.identity{gap:10px}.art{width:50px;height:50px}.identity h2{font-size:21px}.links{gap:7px}.links a{font-size:13px;padding:6px}}

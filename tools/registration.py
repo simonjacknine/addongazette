@@ -54,5 +54,6 @@ if __name__ == "__main__":
     if "directory-url" in values and os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
             print(f"### [List your addon in Addon Gazette]({values['directory-url']})\n\n"
-                  "Check both public links after publishing. Submit the form once for review. "
+                  "Check both public links after publishing. Submit once per addon. "
+                  "Already listed? Skip this form for future releases. "
                   "No issue has been opened.", file=summary)

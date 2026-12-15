@@ -119,7 +119,8 @@ checks on `main`. It never deploys pull requests or tags.
 
 The same build produces `dist/pages/addons/index.html`, the project artwork,
 badges, public JSON and CurseForge Markdown. See [directory maintenance](DIRECTORY.md#maintain-the-list)
-for record fields, optional artwork, review and discovery. Check search, the
+for the one-time integration check, artwork and discovery. Keep the original
+verification version and date when an addon updates. Check search, the
 empty result, a badge link, missing images, both themes and narrow screens
 when changing either site's shared navigation.
 

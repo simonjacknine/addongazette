@@ -99,7 +99,7 @@ inputs:
     description: Final game ZIP for verify-zip
     required: false
   directory-registration:
-    description: Prepare a directory submission link for review after a successful check
+    description: Prepare a link for the one-time directory submission after a successful check
     required: false
     default: 'false'
   curseforge-project-id:

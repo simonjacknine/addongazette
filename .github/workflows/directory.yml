@@ -1,4 +1,4 @@
-name: Directory review
+name: Directory discovery
 on:
   schedule:
     - cron: '27 6 * * *'
@@ -15,7 +15,7 @@ concurrency:
   group: directory-review-${{ github.ref }}
   cancel-in-progress: false
 jobs:
-  audit:
+  discover:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -25,7 +25,7 @@ jobs:
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.12'
-      - name: Restore file IDs from the last successful directory review
+      - name: Restore previously inspected candidate file IDs
         env:
           GH_TOKEN: ${{ github.token }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
@@ -44,17 +44,18 @@ jobs:
               cp "$RUNNER_TEMP/previous-directory-review/curseforge-seen.json" dist/directory-review/
             fi
           fi
-      - name: Check public releases and search for candidates
+      - name: Discover unlisted addons
         env:
           GH_TOKEN: ${{ github.token }}
           CURSEFORGE_API_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
-          GAZETTE_CURSEFORGE_ID: ${{ vars.GAZETTE_CURSEFORGE_ID }}
         run: |
           python3 tools/audit_directory.py --discover --curseforge-discover
           cat dist/directory-review/report.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: directory-review
-          path: dist/directory-review/
+          path: |
+            dist/directory-review/report.md
+            dist/directory-review/curseforge-seen.json
           if-no-files-found: error
           retention-days: 14

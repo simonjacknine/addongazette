@@ -115,8 +115,9 @@ through step environment variables and quote them in shell commands.
 
 ## List a published addon
 
-[Prepare a directory submission](DIRECTORY.md#get-the-form-link-in-your-workflow)
-with `directory-registration` and `curseforge-project-id`. The action can also
+[Prepare a one-time directory submission](DIRECTORY.md#get-the-form-link-in-your-workflow)
+with `directory-registration` and `curseforge-project-id`. Once listed, you can
+remove both inputs and keep verifying your own builds. The action can also
 [prepare an optional relation](DIRECTORY.md#optional-curseforge-dependency)
 for your existing CurseForge uploader.
 

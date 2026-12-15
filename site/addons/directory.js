@@ -1,10 +1,9 @@
 "use strict";
 (() => {
-    // Display only successfully loaded original project artwork.
+    // Let the browser load nearby artwork and collapse missing images.
     for (const image of document.querySelectorAll(".identity img")) {
-        const show = () => { image.hidden = !image.naturalWidth; };
-        image.addEventListener("load", show);
-        if (image.complete) show();
+        image.addEventListener("error", () => { image.hidden = true; });
+        if (image.complete && !image.naturalWidth) image.hidden = true;
     }
     const byId = id => document.getElementById(id);
     const query = byId("query"), category = byId("category"), state = byId("state");

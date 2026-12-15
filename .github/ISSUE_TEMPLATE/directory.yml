@@ -5,7 +5,9 @@ body:
   - type: markdown
     attributes:
       value: |
-        We check the public release before listing it. Handwritten providers are welcome.
+        Submit once per addon. We check the integration when we list it and display the version as “Verified since”.
+        Downloads follow the current CurseForge file automatically. Later releases need no new submission.
+        Handwritten providers are welcome.
         Only include public information. Never post tokens, private builds or player data.
   - type: input
     id: project
@@ -19,7 +21,7 @@ body:
     id: release
     attributes:
       label: Release with Gazette support
-      description: Link to the published CurseForge file or GitHub release containing the game ZIP.
+      description: For the initial check, link to a specific CurseForge file or GitHub release containing the game ZIP.
       placeholder: https://www.curseforge.com/wow/addons/your-addon/files/12345678
     validations:
       required: true

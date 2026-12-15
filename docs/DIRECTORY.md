@@ -2,9 +2,10 @@
 
 [Browse WoW Forever addons](https://simonjacknine.github.io/addongazette/addons/) · [List your addon](https://github.com/simonjacknine/addongazette/issues/new?template=directory.yml) · [Provider Studio](https://simonjacknine.github.io/addongazette/)
 
-The [reader targets five clients](../README.md#install). Directory entries
-currently document verified WoW Forever releases only. Check each addon's
-own release page for other supported clients.
+We check each WoW Forever integration once, when the addon joins the directory.
+**Verified since** shows the version we first checked. **Download** opens the
+current download on CurseForge. The [reader supports five clients](../README.md#install).
+Check the addon's project page for its supported clients.
 
 ## List your addon
 
@@ -12,7 +13,7 @@ own release page for other supported clients.
 2. [Submit two public links](https://github.com/simonjacknine/addongazette/issues/new?template=directory.yml) for the CurseForge project and a release that includes the integration. A CurseForge file or a GitHub release with a game ZIP works. Mention any custom provider path in the notes.
 3. After review, open **Integration details → Copy README badge** on your card. The badge links straight to your entry, even if the project name changes.
 
-Handwritten providers are welcome. Use the same form to report changes or request archival. Keep API keys and private links out of the issue. The directory uses public release information. It collects no player or installation data.
+**Submit once per addon.** Future releases need no new submission. Handwritten providers are welcome. Use the same form to report a rename, a broken integration or a request to archive the listing. Keep API keys and private links out of the issue. The directory uses public release information. It collects no player or installation data.
 
 ## Get the form link in your workflow
 
@@ -29,7 +30,9 @@ In Provider Studio, open **GitHub workflow → List your addon after publishing*
     curseforge-project-id: '123456'
 ```
 
-The opt-in step writes a link to the job summary and `${{ steps.check.outputs.directory-url }}`. The project ID opens a stable CurseForge redirect. For tag builds, the step can suggest a GitHub release URL. Check both links, replace the release URL if needed and submit once the build is public. The action never posts issues or requests cross-repository write access.
+The opt-in step writes a link to the job summary and `${{ steps.check.outputs.directory-url }}`. The project ID opens a stable CurseForge redirect. For tag builds, the step can suggest a GitHub release URL. Check both links and submit after publishing. The action never posts issues or requests cross-repository write access.
+
+Once listed, you can remove the two directory inputs. Keep your usual provider and package checks in your own release workflow.
 
 ## Optional CurseForge dependency
 
@@ -59,29 +62,34 @@ For an existing file, preserve its current relations and include `fileID` when c
 
 ## Verification
 
-A **Verified** card links to a specific release with evidence of a Gazette integration on WoW Forever. **Download** opens the checked CurseForge file or, while a matching file is pending, the exact game ZIP from GitHub. The date is the last check. Open **Integration details** for the public sources and a command to test your installed copy. Verification covers the listed release. It cannot guarantee that newer builds will work, or that a specific player has enabled the provider.
+**Verified since 1.0.1** means we confirmed Gazette support in version **1.0.1** when adding the project. Support may have started earlier. We do not retest each update. **Integration details** shows the original check date, the release sources and a command to check your installed copy.
+
+**Download** always uses `https://www.curseforge.com/wow/addons/<slug>/download/`. CurseForge chooses the file. If an author publishes on GitHub first, CurseForge may still offer an older build. Check the version and game client on the project page if the addon is missing from Gazette.
 
 For the initial three projects we inspected the GitHub game ZIPs, checked their SHA-256 digests and compared filenames, versions and flavor with their CurseForge file pages. That comparison alone does not establish byte equality. A TOC marker, an Action reference or an optional dependency is a discovery hint. Confirm the provider itself before listing an addon.
 
 ## Maintain the list
 
-- Review the published WoW Forever release. Check the TOC, provider and registration path, or manually confirm a custom integration. Never run untrusted addon code in a workflow.
-- Edit [addons.json](../site/addons/addons.json). Reuse the numeric `projectId` across renames. Record the current slug, exact technical folder, category, short description, version and UTC date (`checkedOn`). Use `WoW Forever` for the Gazette flavor.
-- Include the verified CurseForge `fileId`, a `github` block with repository, tag, game ZIP name and SHA-256 digest, or both. Omit `fileId` until the corresponding CurseForge file has been checked. Adding it switches the download to CurseForge.
+For a new submission, download the public WoW Forever game ZIP and inspect it locally.
+
+```sh
+python3 tools/audit_directory.py --verify-zip MyAddon.zip --folder MyAddon
+```
+
+This offline check reads the TOC and `GazetteProvider.lua`, looks for interface 16001, registration and pending queue support, and reports the version and SHA-256 digest. It never executes addon Lua. Inspect the provider and registration path before accepting the entry. Review custom layouts manually.
+
+- Edit [addons.json](../site/addons/addons.json). Reuse the numeric `projectId` across renames. Record the current slug, exact technical folder, category, short description and `WoW Forever` flavor.
+- Set `version` and `checkedOn` to the version and UTC date of the first successful review. Record the original CurseForge `fileId`, a `github` block with repository, tag, game ZIP name and SHA-256 digest, or both. These fields document the original review. Leave them unchanged when new releases ship. Only the project slug determines the download URL.
 - Only use the project's original artwork from CurseForge or GitHub when available for redistribution. Save the original bytes as `site/addons/images/PROJECT_ID.png` (or the matching JPEG or WebP extension) and record `image.source` and `image.sha256`. Place any required license notice alongside it as `PROJECT_ID.LICENSE.txt`. The build publishes both files together. Omit `image` entirely if unavailable.
 - Use `verified` for a confirmed integration, `review` for unresolved discrepancies or `archived` for dropped support. Only verified entries receive download links, badges and a place in the count and CurseForge list. Existing links use `#addon-PROJECT_ID`.
 - Run `python3 tools/build.py` and review `dist/pages/addons/`. The [provider checks](../.github/workflows/providers.yml) publish the rebuilt Studio and directory from approved changes on `main`. Copy the [generated Markdown](https://simonjacknine.github.io/addongazette/addons/CurseForge.md) into the CurseForge description or use the permanent directory link.
 
-### Daily review
+### Daily discovery
 
-[Directory review](../.github/workflows/directory.yml) runs daily at 06:27 UTC, on demand, and after changes to the workflow or audit script land on main. The read-only job saves a report and a proposed `addons.json` as the `directory-review` artifact. Compare the proposal with the current source and merge the reviewed changes. Neither new candidates nor unverified downloads are automatically published.
+[Directory discovery](../.github/workflows/directory.yml) searches for **unlisted addons** daily at 06:27 UTC, on demand and after changes to the workflow or discovery script on `main`. It skips known CurseForge project IDs and recorded GitHub repositories, including archived entries. New versions trigger no directory checks or changes to existing listings.
 
-To run the same checks locally with Python 3.10+ and authenticated GitHub CLI access, use `python3 tools/audit_directory.py --discover --curseforge-discover`. Results go to `dist/directory-review/`.
+Run `python3 tools/audit_directory.py --discover --curseforge-discover` with Python 3.10+ and authenticated GitHub CLI access. Results go to `dist/directory-review/`. The `directory-review` artifact contains a candidate report and the file ID cache. Maintainers review each candidate before publication.
 
-- The checker reads the latest stable GitHub ZIP in memory and looks for the TOC version, interface 16001, `GazetteProvider.lua`, registration and pending queue. Multiple ZIPs, changed assets under the same tag and custom layouts need review. The limits are 32 MiB for downloads and 8 MiB per inspected file.
-- Without an API key the checker tests the listed CurseForge file link when present. For GitHub-only downloads it checks the pinned ZIP and reports the pending CurseForge match. A new release needs manual confirmation of its file ID. A transient failure leaves the last evidence intact.
-- Optionally configure the Actions secret `CURSEFORGE_API_KEY` for the [CurseForge REST API](https://docs.curseforge.com/rest-api/). Use a developer API key, separate from the author's upload token. A proposed new download must match the latest stable Forever file among the first 50 results by filename and SHA-1. Set the repository variable `GAZETTE_CURSEFORGE_ID` to Gazette's project ID once known to check optional dependencies.
 - Code search samples the first 100 results per query for the pending queue, TOC metadata and Action usage. Private projects, forks, tests, examples and known repositories are filtered out. Unindexed and generated code may be missed.
-
-- The CurseForge discovery pilot samples up to 30 recently updated WoW Forever projects and examines their latest stable Forever ZIP when the API permits a download. It never executes addon Lua. A marker or TOC-loaded provider is a review signal, not in-game verification. Custom layouts can be missed.
-- The latest successful workflow artifact carries up to 2,000 inspected file IDs forward. An unavailable archive is not recorded as checked. An absent key or unavailable API is reported explicitly; the regular audit still runs. No new candidates are written to the public directory by this job.
+- With the optional Actions secret `CURSEFORGE_API_KEY` for the [CurseForge REST API](https://docs.curseforge.com/rest-api/), the job samples up to 30 recently updated WoW Forever projects. Use a developer API key separate from the author's upload token. For unlisted projects, the job inspects the latest stable Forever ZIP when downloads are permitted. A marker or TOC-loaded provider is a lead for manual review.
+- The cache retains up to 2,000 inspected candidate file IDs. Unavailable archives remain eligible for a later attempt. GitHub discovery works independently of the CurseForge API.

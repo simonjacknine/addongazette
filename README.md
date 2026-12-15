@@ -118,7 +118,8 @@ Start the game, enable Addon Gazette and type `/gazette`.
 In-game testing is still in progress for some [client builds](docs/DEVELOPMENT.md#live-clients).
 Gazette works on its own and includes its own patch notes. Each client stores its own
 archive, settings and subscriptions. Each provider addon has its own client support.
-The [directory](docs/DIRECTORY.md) currently verifies integrations on WoW Forever.
+The [directory](docs/DIRECTORY.md) checks each WoW Forever integration once.
+**Verified since** shows the version we first checked. CurseForge supplies the current download.
 
 | Open | What you get |
 | --- | --- |

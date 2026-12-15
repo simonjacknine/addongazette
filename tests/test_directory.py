@@ -162,6 +162,43 @@ class DirectoryAudit(unittest.TestCase):
             with self.assertRaises(audit.Review):
                 audit.inspect_zip(payload, "Sample")
 
+    def test_curseforge_discovery_needs_no_repository_or_relation_and_deduplicates(self):
+        release = dict(self.cf, downloadUrl="https://mediafilez.forgecdn.net/files/0/21/Sample.zip")
+        mod = {"id": 10, "slug": "quiet-addon", "latestFiles": [release]}
+        with (
+            patch.object(audit, "curseforge_recent", return_value=[mod]),
+            patch.object(audit, "fetch_curseforge_zip", return_value=self.payload) as fetch,
+        ):
+            results, stats, seen = audit.discover_curseforge([], "key", set())
+            self.assertEqual(len(results), 1)
+            self.assertIn("quiet-addon/files/21", results[0])
+            self.assertIn("provider found", results[0])
+            self.assertEqual(seen, {21})
+            self.assertEqual(stats["checked"], 1)
+            results, stats, seen = audit.discover_curseforge([], "key", seen)
+            self.assertEqual(results, [])
+            self.assertEqual(stats["seen"], 1)
+            fetch.assert_called_once()
+
+    def test_curseforge_does_not_download_withheld_archive(self):
+        mod = {"id": 10, "slug": "quiet-addon", "latestFiles": [dict(self.cf, downloadUrl=None)]}
+        with (
+            patch.object(audit, "curseforge_recent", return_value=[mod]),
+            patch.object(audit, "fetch_curseforge_zip") as fetch,
+        ):
+            results, stats, seen = audit.discover_curseforge([], "key", set())
+        fetch.assert_not_called()
+        self.assertEqual((results, stats["unavailable"], seen), ([], 1, set()))
+
+    def test_curseforge_static_check_distinguishes_marker_and_registration(self):
+        self.assertEqual(audit.curseforge_zip_signal(
+            package(entry="## X-AddonGazette: 1", code="AddonGazette.Register()")
+        ), "marker only")
+        self.assertEqual(audit.curseforge_zip_signal(
+            package(code="pcall(receiver.Register, name, data)\nlocal q = AddonGazettePendingV1")
+        ), "provider found")
+        self.assertIsNone(audit.curseforge_zip_signal(package(interface="120107")))
+
     def test_latest_available_forever_release_must_match(self):
         for change in (
             {"fileName": "other.zip"},

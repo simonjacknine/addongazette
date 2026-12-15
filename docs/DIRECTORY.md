@@ -71,13 +71,16 @@ For the initial three projects we inspected the GitHub game ZIPs, checked their 
 - Use `verified` for a confirmed integration, `review` for unresolved discrepancies or `archived` for dropped support. Only verified entries receive download links, badges and a place in the count and CurseForge list. Existing links use `#addon-PROJECT_ID`.
 - Run `python3 tools/build.py` and review `dist/pages/addons/`. The [provider checks](../.github/workflows/providers.yml) publish the rebuilt Studio and directory from approved changes on `main`. Copy the [generated Markdown](https://simonjacknine.github.io/addongazette/addons/CurseForge.md) into the CurseForge description or use the permanent directory link.
 
-### Weekly review
+### Daily review
 
-[Directory review](../.github/workflows/directory.yml) runs Mondays at 06:27 UTC or on demand. The read-only job saves a report and a proposed `addons.json` as the `directory-review` artifact. Compare the proposal with the current source and merge the reviewed changes. Neither new candidates nor unverified downloads are automatically published.
+[Directory review](../.github/workflows/directory.yml) runs daily at 06:27 UTC, on demand, and after changes to the workflow or audit script land on main. The read-only job saves a report and a proposed `addons.json` as the `directory-review` artifact. Compare the proposal with the current source and merge the reviewed changes. Neither new candidates nor unverified downloads are automatically published.
 
-To run the same checks locally with Python 3.10+ and authenticated GitHub CLI access, use `python3 tools/audit_directory.py --discover`. Results go to `dist/directory-review/`.
+To run the same checks locally with Python 3.10+ and authenticated GitHub CLI access, use `python3 tools/audit_directory.py --discover --curseforge-discover`. Results go to `dist/directory-review/`.
 
 - The checker reads the latest stable GitHub ZIP in memory and looks for the TOC version, interface 16001, `GazetteProvider.lua`, registration and pending queue. Multiple ZIPs, changed assets under the same tag and custom layouts need review. The limits are 32 MiB for downloads and 8 MiB per inspected file.
 - Without an API key the checker tests the listed CurseForge file link. A new release needs manual confirmation of its file ID. A transient failure leaves the last evidence intact.
 - Optionally configure the Actions secret `CURSEFORGE_API_KEY` for the [CurseForge REST API](https://docs.curseforge.com/rest-api/). Use a developer API key, separate from the author's upload token. A proposed new download must match the latest stable Forever file among the first 50 results by filename and SHA-1. Set the repository variable `GAZETTE_CURSEFORGE_ID` to Gazette's project ID once known to check optional dependencies.
 - Code search samples the first 100 results per query for the pending queue, TOC metadata and Action usage. Private projects, forks, tests, examples and known repositories are filtered out. Unindexed and generated code may be missed.
+
+- The CurseForge discovery pilot samples up to 30 recently updated WoW Forever projects and examines their latest stable Forever ZIP when the API permits a download. It never executes addon Lua. A marker or TOC-loaded provider is a review signal, not in-game verification. Custom layouts can be missed.
+- The latest successful workflow artifact carries up to 2,000 inspected file IDs forward. An unavailable archive is not recorded as checked. An absent key or unavailable API is reported explicitly; the regular audit still runs. No new candidates are written to the public directory by this job.

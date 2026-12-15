@@ -32,7 +32,6 @@ def validate(projects):
     required = {
         "projectId",
         "slug",
-        "fileId",
         "name",
         "folder",
         "category",
@@ -45,10 +44,11 @@ def validate(projects):
     seen = set()
     for item in projects:
         require(
-            isinstance(item, dict) and set(item) - {"github", "image"} == required,
+            isinstance(item, dict) and set(item) - {"github", "image", "fileId"} == required,
             "invalid project fields",
         )
-        for key in ("projectId", "fileId"):
+        require("fileId" in item or "github" in item, "missing release evidence")
+        for key in item.keys() & {"projectId", "fileId"}:
             require(type(item[key]) is int and 0 < item[key] <= 2147483647, f"invalid {key}")
         for key in ("name", "description", "category"):
             text = item[key]
@@ -140,6 +140,17 @@ def curseforge(item):
     return "https://www.curseforge.com/wow/addons/" + item["slug"]
 
 
+def github_release(info):
+    return f"https://github.com/{info['repository']}/releases/tag/{quote(info['tag'], safe='')}"
+
+
+def github_download(info):
+    return (
+        f"https://github.com/{info['repository']}/releases/download/"
+        f"{quote(info['tag'], safe='')}/{quote(info['asset'], safe='')}"
+    )
+
+
 def markdown(projects):
     def plain(text):
         return re.sub(r"([\\`*{}\[\]()_|>~])", r"\\\1", escape(text, quote=False))
@@ -154,9 +165,8 @@ def markdown(projects):
         "",
     ]
     for item in projects:
-        lines.append(
-            f"- [{plain(item['name'])}]({curseforge(item)}) — {plain(item['description'])}"
-        )
+        url = curseforge(item) if "fileId" in item else github_release(item["github"])
+        lines.append(f"- [{plain(item['name'])}]({url}) — {plain(item['description'])}")
     lines.extend(["", f"[Browse the addon directory]({PUBLIC}) · [List your addon]({FORM})", ""])
     return "\n".join(lines)
 
@@ -192,15 +202,21 @@ def card(template, item):
         if "image" in item
         else ""
     )
-    data["evidence"] = ""
+    evidence = []
+    if "fileId" in item:
+        evidence.append(f'<a href="{data["project"]}/files/{data["fileId"]}">CurseForge file</a>')
     if github := item.get("github"):
-        url = f"https://github.com/{github['repository']}/releases/tag/{quote(github['tag'], safe='')}"
-        data["evidence"] = f' · <a href="{url}">GitHub release</a>'
+        evidence.append(f'<a href="{github_release(github)}">GitHub release</a>')
+    data["evidence"] = " · ".join(evidence)
     data["download"] = data["badge"] = ""
     if item["status"] == "verified":
+        if "fileId" in item:
+            url, host = f'{data["project"]}/download/{data["fileId"]}', "CurseForge"
+        else:
+            url, host = github_download(item["github"]), "GitHub"
         data["download"] = (
-            f'<a class="download" href="{data["project"]}/download/{data["fileId"]}" '
-            f'aria-label="Download {data["name"]} {data["version"]} on CurseForge">'
+            f'<a class="download" href="{url}" '
+            f'aria-label="Download {data["name"]} {data["version"]} on {host}">'
             '<svg aria-hidden="true"><use href="#download-icon"/></svg>Download</a>'
         )
         snippet = f"[![Addon Gazette]({PUBLIC}badge.svg)]({PUBLIC}#addon-{data['projectId']})"
@@ -224,6 +240,9 @@ def render(out):
             )
             (out / path).parent.mkdir(exist_ok=True)
             (out / path).write_bytes(raw)
+            notice = Path(path).with_suffix(".LICENSE.txt")
+            if (SOURCE / notice).is_file():
+                (out / notice).write_bytes((SOURCE / notice).read_bytes())
     (out / "addons.json").write_text(
         json.dumps({"projects": projects}, ensure_ascii=False, indent=2) + "\n"
     )

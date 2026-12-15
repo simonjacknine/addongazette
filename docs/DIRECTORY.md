@@ -59,15 +59,16 @@ For an existing file, preserve its current relations and include `fileID` when c
 
 ## Verification
 
-A **Verified** card links to a specific release with evidence of a Gazette integration on WoW Forever. The date is the last check. Open **Integration details** for the public sources and a command to test your installed copy. Verification covers the listed release. It cannot guarantee that newer builds will work, or that a specific player has enabled the provider.
+A **Verified** card links to a specific release with evidence of a Gazette integration on WoW Forever. **Download** opens the checked CurseForge file or, while a matching file is pending, the exact game ZIP from GitHub. The date is the last check. Open **Integration details** for the public sources and a command to test your installed copy. Verification covers the listed release. It cannot guarantee that newer builds will work, or that a specific player has enabled the provider.
 
 For the initial three projects we inspected the GitHub game ZIPs, checked their SHA-256 digests and compared filenames, versions and flavor with their CurseForge file pages. That comparison alone does not establish byte equality. A TOC marker, an Action reference or an optional dependency is a discovery hint. Confirm the provider itself before listing an addon.
 
 ## Maintain the list
 
 - Review the published WoW Forever release. Check the TOC, provider and registration path, or manually confirm a custom integration. Never run untrusted addon code in a workflow.
-- Edit [addons.json](../site/addons/addons.json). Reuse the numeric `projectId` across renames. Record the current slug, exact technical folder, category, short description, release `fileId`, version and UTC date (`checkedOn`). Use `WoW Forever` for the Gazette flavor. The optional `github` block identifies an exact public ZIP and its GitHub SHA-256 digest.
-- Only use the project's original artwork from CurseForge or GitHub when available for redistribution. Save the original bytes as `site/addons/images/PROJECT_ID.png` (or the matching JPEG or WebP extension) and record `image.source` and `image.sha256`. Omit `image` entirely if unavailable. The page has no placeholder artwork.
+- Edit [addons.json](../site/addons/addons.json). Reuse the numeric `projectId` across renames. Record the current slug, exact technical folder, category, short description, version and UTC date (`checkedOn`). Use `WoW Forever` for the Gazette flavor.
+- Include the verified CurseForge `fileId`, a `github` block with repository, tag, game ZIP name and SHA-256 digest, or both. Omit `fileId` until the corresponding CurseForge file has been checked. Adding it switches the download to CurseForge.
+- Only use the project's original artwork from CurseForge or GitHub when available for redistribution. Save the original bytes as `site/addons/images/PROJECT_ID.png` (or the matching JPEG or WebP extension) and record `image.source` and `image.sha256`. Place any required license notice alongside it as `PROJECT_ID.LICENSE.txt`. The build publishes both files together. Omit `image` entirely if unavailable.
 - Use `verified` for a confirmed integration, `review` for unresolved discrepancies or `archived` for dropped support. Only verified entries receive download links, badges and a place in the count and CurseForge list. Existing links use `#addon-PROJECT_ID`.
 - Run `python3 tools/build.py` and review `dist/pages/addons/`. The [provider checks](../.github/workflows/providers.yml) publish the rebuilt Studio and directory from approved changes on `main`. Copy the [generated Markdown](https://simonjacknine.github.io/addongazette/addons/CurseForge.md) into the CurseForge description or use the permanent directory link.
 
@@ -78,7 +79,7 @@ For the initial three projects we inspected the GitHub game ZIPs, checked their 
 To run the same checks locally with Python 3.10+ and authenticated GitHub CLI access, use `python3 tools/audit_directory.py --discover --curseforge-discover`. Results go to `dist/directory-review/`.
 
 - The checker reads the latest stable GitHub ZIP in memory and looks for the TOC version, interface 16001, `GazetteProvider.lua`, registration and pending queue. Multiple ZIPs, changed assets under the same tag and custom layouts need review. The limits are 32 MiB for downloads and 8 MiB per inspected file.
-- Without an API key the checker tests the listed CurseForge file link. A new release needs manual confirmation of its file ID. A transient failure leaves the last evidence intact.
+- Without an API key the checker tests the listed CurseForge file link when present. For GitHub-only downloads it checks the pinned ZIP and reports the pending CurseForge match. A new release needs manual confirmation of its file ID. A transient failure leaves the last evidence intact.
 - Optionally configure the Actions secret `CURSEFORGE_API_KEY` for the [CurseForge REST API](https://docs.curseforge.com/rest-api/). Use a developer API key, separate from the author's upload token. A proposed new download must match the latest stable Forever file among the first 50 results by filename and SHA-1. Set the repository variable `GAZETTE_CURSEFORGE_ID` to Gazette's project ID once known to check optional dependencies.
 - Code search samples the first 100 results per query for the pending queue, TOC metadata and Action usage. Private projects, forks, tests, examples and known repositories are filtered out. Unindexed and generated code may be missed.
 

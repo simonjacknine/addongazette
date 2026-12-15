@@ -12,7 +12,7 @@ import zlib
 from datetime import datetime, timezone
 from http.client import HTTPException, HTTPSConnection
 from urllib.error import HTTPError
-from urllib.parse import quote, urlencode, urlsplit
+from urllib.parse import urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener, urlopen
 
 if __package__:
@@ -135,7 +135,7 @@ def curseforge_zip_signal(payload):
 
 
 def discover_curseforge(projects, key, seen):
-    known = {(p["projectId"], p["fileId"]) for p in projects}
+    known = {(p["projectId"], p["fileId"]) for p in projects if "fileId" in p}
     results = []
     stats = dict(checked=0, seen=0, unavailable=0)
     seen = set(seen)
@@ -270,11 +270,7 @@ def release_data(project, release):
         raise Review("Check the tag, asset name or SHA-256 metadata") from exc
     if info["tag"] == project["github"]["tag"]:
         check(info == project["github"], "Asset changed under a previously checked tag")
-    url = (
-        f"https://github.com/{repo}/releases/download/"
-        f"{quote(info['tag'], safe='')}/{quote(info['asset'], safe='')}"
-    )
-    data = fetch(url, MAX_ZIP + 1)
+    data = fetch(directory.github_download(info), MAX_ZIP + 1)
     check(
         len(data) == asset["size"]
         and "sha256:" + hashlib.sha256(data).hexdigest() == info["digest"],
@@ -319,18 +315,26 @@ def audit(project, today, key):
         release = github(f"repos/{repo}/releases/latest")
         info, version, digest = release_data(project, release)
     except UNAVAILABLE as exc:
+        if "fileId" not in project:
+            return project, f"GitHub check unavailable ({failure(exc)})"
         problem = link_check(file_url + str(project["fileId"]))
         outcome = f"unavailable ({problem})" if problem else "reachable"
         return project, f"GitHub check unavailable ({failure(exc)}) · CurseForge link {outcome}"
     current = info == project["github"]
-    file_id = project["fileId"]
+    file_id = project.get("fileId")
     if current:
         check(version == project["version"], "TOC and listed versions differ")
+    pending = f"GitHub ZIP v{version} checked · awaiting CurseForge file match"
     relation = ""
     if key:
         try:
             files = curseforge_files(project["projectId"], key)
             file = file_match(files, project["projectId"], info["asset"], digest)
+        except Review as exc:
+            # A missing match does not invalidate a verified GitHub-only download.
+            if current and file_id is None:
+                return dict(project, checkedOn=today), f"{pending} ({exc})"
+            raise
         except UNAVAILABLE as exc:
             return (
                 project,
@@ -344,11 +348,13 @@ def audit(project, today, key):
             )
             relation = " · optional dependency " + ("listed" if linked else "missing")
     else:
-        problem = link_check(file_url + str(file_id))
         if not current:
             raise Review(
                 f"GitHub ZIP v{version} checked. Confirm its new CurseForge file ID manually"
             )
+        if file_id is None:
+            return dict(project, checkedOn=today), pending
+        problem = link_check(file_url + str(file_id))
         if problem:
             return project, (
                 f"GitHub ZIP v{version} checked · CurseForge link unavailable ({problem}). "
@@ -356,7 +362,7 @@ def audit(project, today, key):
             )
     proposed = dict(project, github=info, version=version, fileId=file_id, checkedOn=today)
     directory.validate([proposed])
-    status = "Checked" if current and file_id == project["fileId"] else "Proposed update"
+    status = "Checked" if current and file_id == project.get("fileId") else "Proposed update"
     proof = "CurseForge SHA-1" if key else "CurseForge file link"
     return proposed, f"{status} · GitHub ZIP v{version} and {proof}" + relation
 

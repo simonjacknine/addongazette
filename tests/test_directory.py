@@ -57,13 +57,55 @@ class DirectoryBuild(unittest.TestCase):
             self.assertEqual(projects, json.loads((out / "addons.json").read_text())["projects"])
             for p in projects:
                 self.assertIn(f'id="addon-{p["projectId"]}"', html)
-                self.assertIn(f"/files/{p['fileId']}", html)
+                if "fileId" in p:
+                    self.assertIn(f"/files/{p['fileId']}", html)
+                elif p["status"] == "verified":
+                    self.assertIn(directory.github_download(p["github"]), html)
                 if "image" in p:
                     path = directory.image_path(p)
                     self.assertIn(f'src="{path}"', html)
                     self.assertEqual(
                         (out / path).read_bytes(), (directory.SOURCE / path).read_bytes()
                     )
+                    notice = Path(path).with_suffix(".LICENSE.txt")
+                    if (directory.SOURCE / notice).exists():
+                        self.assertEqual(
+                            (out / notice).read_bytes(), (directory.SOURCE / notice).read_bytes()
+                        )
+
+    def test_pinned_github_zip_until_a_curseforge_file_is_verified(self):
+        item = project()
+        del item["fileId"]
+        with self.assertRaises(ValueError):
+            directory.validate([item])
+        item["github"] = {
+            "repository": "author/Sample",
+            "tag": "v1.0.0",
+            "asset": "Sample+Forever.zip",
+            "digest": "sha256:" + "a" * 64,
+        }
+        with self.assertRaises(ValueError):
+            directory.validate([dict(item, fileId=None)])
+        release = "https://github.com/author/Sample/releases"
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch.object(directory, "load", return_value=directory.validate([item])),
+        ):
+            out = Path(tmp)
+            html = directory.render(out)
+            self.assertIn(f'href="{release}/download/v1.0.0/Sample%2BForever.zip"', html)
+            self.assertIn("Download Sample 1.0.0 on GitHub", html)
+            self.assertIn(f'href="{release}/tag/v1.0.0"', html)
+            self.assertIn(f"({release}/tag/v1.0.0)", (out / "CurseForge.md").read_text())
+            self.assertIn('href="https://www.curseforge.com/wow/addons/sample"', html)
+            self.assertNotIn("/files/", html)
+            item["status"] = "review"
+            self.assertNotIn("/download/", directory.render(out))
+            item.update(status="verified", fileId=20)
+            html = directory.render(out)
+            self.assertIn('href="https://www.curseforge.com/wow/addons/sample/download/20"', html)
+            self.assertIn("Download Sample 1.0.0 on CurseForge", html)
+            self.assertNotIn(f"{release}/download/", html)
 
     def test_invalid_records_never_reach_the_page(self):
         for field in ("projectId", "slug", "folder"):
@@ -175,7 +217,8 @@ class DirectoryAudit(unittest.TestCase):
             self.assertIn("provider found", results[0])
             self.assertEqual(seen, {21})
             self.assertEqual(stats["checked"], 1)
-            results, stats, seen = audit.discover_curseforge([], "key", seen)
+            del self.item["fileId"]
+            results, stats, seen = audit.discover_curseforge([self.item], "key", seen)
             self.assertEqual(results, [])
             self.assertEqual(stats["seen"], 1)
             fetch.assert_called_once()
@@ -238,6 +281,32 @@ class DirectoryAudit(unittest.TestCase):
         self.assertEqual(self.item["fileId"], 20)
         self.item = result
         self.assertEqual(self.run_check()[0], result)
+
+    def test_pinned_github_zip_waits_for_a_matching_curseforge_file(self):
+        self.item, _ = self.run_check("key")
+        del self.item["fileId"]
+        with patch.object(audit, "link_check") as link:
+            result, text = self.run_check()
+            self.assertEqual(result, self.item)
+            self.assertIn("awaiting CurseForge", text)
+            with patch.object(audit, "github", side_effect=OSError()):
+                result, text = audit.audit(self.item, "2026-12-13", None)
+                self.assertEqual(result, self.item)
+                self.assertIn("GitHub check unavailable", text)
+            link.assert_not_called()
+        with patch.dict(self.cf, hashes=[]):
+            result, text = self.run_check("key")
+            self.assertEqual(result, self.item)
+            self.assertIn("SHA-1", text)
+        result, text = self.run_check("key")
+        self.assertEqual(result, dict(self.item, fileId=21))
+        self.assertIn("Proposed update", text)
+
+    def test_github_only_does_not_skip_release_review(self):
+        del self.item["fileId"]
+        self.assertEqual(self.run_check()[0], dict(self.item, status="review"))
+        self.release["tag_name"] = self.item["github"]["tag"]
+        self.assertEqual(self.run_check("key")[0], dict(self.item, status="review"))
 
     def test_changed_tags_digests_drafts_and_multiple_assets_need_review(self):
         original = self.release

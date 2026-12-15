@@ -1,6 +1,28 @@
 {
   "projects": [
     {
+      "projectId": 1812422,
+      "slug": "dropamine",
+      "name": "Dropamine",
+      "folder": "Dropamine",
+      "category": "Skills",
+      "description": "Track skill gains and see which skills you can train on your current target.",
+      "flavor": "WoW Forever",
+      "status": "verified",
+      "checkedOn": "2026-12-15",
+      "version": "3.22.3",
+      "github": {
+        "repository": "Raykuilu/Dropamine",
+        "tag": "v3.22.3",
+        "asset": "Dropamine-v3.22.3.zip",
+        "digest": "sha256:e72b92bcea6aa6ca1079cabbca8bb764519ad235e9454aef8a1199eb080bba0c"
+      },
+      "image": {
+        "source": "https://raw.githubusercontent.com/Raykuilu/Dropamine/842803d4b1e277d0b0865137689d6457eacb5699/Media/Dropamine-Logo.png",
+        "sha256": "dd06994de0f0266ddd6f4418d26a67ccd657ad8458f07c7d90b5ac54d88458c6"
+      }
+    },
+    {
       "projectId": 1867422,
       "slug": "forever-ui-studio",
       "name": "Forever UI Studio",

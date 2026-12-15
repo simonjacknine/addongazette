@@ -20,8 +20,9 @@ function methods:SetPoint(...) self.point={...} end
 function methods:SetHitRectInsets(...) self.hitInsets={...} end
 function methods:SetMotionScriptsWhileDisabled(value) self.motionWhenDisabled=value end
 function methods:CreateFontString() return object() end
-function methods:CreateTexture(name)
+function methods:CreateTexture(name,layer)
     local texture=object()
+    texture.parent,texture.layer=self,layer
     if name then _G[name]=texture end
     return texture
 end
@@ -73,6 +74,7 @@ function methods:GetWrappedWidth() return 100 end
 function methods:SetJustifyH(v) self.align=v end
 function methods:SetFont(file,size) self.path,self.size=file,size; return true end
 function methods:SetTextColor(...) self.color={...} end
+function methods:SetRotation(angle) self.rotation=angle end
 function methods:SetTexture(asset) self.asset=asset; return true end
 function methods:SetAtlas(asset)
     assert(C_Texture.GetAtlasInfo(asset), "Unavailable atlas: "..asset)
@@ -81,6 +83,8 @@ end
 function methods:SetNormalAtlas(asset) self:SetAtlas(asset) end
 function methods:SetHighlightAtlas(asset) self:SetAtlas(asset) end
 function methods:SetAllPoints(target) self.allPoints=target end
+function methods:CreateAnimationGroup() return object() end
+function methods:CreateAnimation() return object() end
 function methods:CreateFontString(_,_,font)
     local f=object()
     f.font=font

@@ -194,6 +194,43 @@ class GazetteTests(unittest.TestCase):
             assert(NS.DB.pageSize==10 and AddonGazette.apiVersion==1 and AddonGazette.apiMinorVersion==1)
         """)
 
+    def test_gazette_120_replaces_the_package_announcement_without_new_unread_notes(self):
+        self.load(ADDON / "GazetteProvider.lua", "AddonGazette")
+        self.lua.execute("""
+            local name,id="AddonGazette",1002000
+            for _,locale in ipairs({"enUS","deDE"}) do
+                function GetLocale() return locale end
+                local saved={subscriptions={[name]=true}}
+                start(saved)
+                assert(NS.RegisterGazette())
+                local release=NS.GetRelease(name,id)
+                local title,first=release.headline,release.lines[1]
+                assert(title:find("Retail") and title:find("Classic"))
+                for _,client in ipairs({"Retail","Classic Era","Hardcore","Burning Crusade Classic Anniversary",
+                                        "Mists of Pandaria Classic","WoW Forever"}) do
+                    assert(first:find(client,1,true))
+                end
+                for _,unread in ipairs({true,false}) do
+                    local cached=NS.GetRelease(name,id)
+                    cached.date="2026-12-14"
+                    if unread then
+                        cached.headline=locale=="deDE" and "Ein Paket für fünf WoW-Clients" or "One package for five WoW clients"
+                    end
+                    cached.lines,cached.kinds={"ZIP"},{"added"}
+                    cached.importedOn="2026-12-14"
+                    NS.SetUnread(name,id,unread)
+                    start(saved)
+                    assert(NS.RegisterGazette())
+                    local updated=NS.GetRelease(name,id)
+                    assert(updated.headline==title and updated.lines[1]==first and updated.kinds[1]=="added")
+                    assert(updated.date=="2026-12-15" and updated.importedOn=="2026-12-14" and updated.locale==locale)
+                    assert(NS.IsUnread(name,id)==unread and AddonGazette.GetStatus(name).importedCount==0)
+                    start(saved)
+                    assert(NS.RegisterGazette() and AddonGazette.GetStatus(name).lastAction=="cached")
+                end
+            end
+        """)
+
     def test_api_preview_does_not_hide_the_live_clients_update(self):
         self.load(ADDON / "GazetteProvider.lua", "AddonGazette")
         self.lua.execute("""

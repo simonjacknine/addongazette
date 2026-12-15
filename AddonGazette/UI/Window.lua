@@ -14,7 +14,12 @@ function UI.button(parent, width, handler, label)
 end
 
 function UI.fillHelp(tooltip, title, description, detail)
-    tooltip:SetText(title, 1, 0.82, 0, true)
+    -- Retail's numeric SetText overload interprets the fifth argument as alpha.
+    if GameTooltip_SetTitle then
+        GameTooltip_SetTitle(tooltip, title, NORMAL_FONT_COLOR, true)
+    else
+        tooltip:SetText(title)
+    end
     tooltip:AddLine(description, 1, 1, 1, true)
     if detail then tooltip:AddLine(detail, 1, 0.82, 0, true) end
 end
@@ -158,7 +163,8 @@ function UI.refresh(resetScroll)
     local news = state.view == "news"
     UI.detachNews()
     UI.beginPage()
-    w.catalogPaper:SetShown(index)
+    if w.catalogPaper then w.catalogPaper:SetShown(index) end
+    if w.catalogEdge then w.catalogEdge:SetShown(index) end
     w.subscriptionDivider:SetShown(index)
     w.catalogHeading:SetShown(index)
     w.catalogCount:SetShown(index)

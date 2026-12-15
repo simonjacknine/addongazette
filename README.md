@@ -101,7 +101,8 @@ Replace the Lua file and save your project again. The TOC stays the same.
 
 ## Install
 
-**One ZIP for all five clients.** Close the game and extract the 1.2.0 ZIP into
+**[Download Addon Gazette 1.2.0](https://github.com/simonjacknine/addongazette/releases/download/v1.2.0/AddonGazette-1.2.0.zip)** for all five clients.
+Close the game and extract the ZIP into
 `Interface/AddOns/` in each client folder you use. For example, on Retail you should have
 `World of Warcraft/_retail_/Interface/AddOns/AddonGazette/AddonGazette.toc`.
 Start the game, enable Addon Gazette and type `/gazette`.
@@ -114,7 +115,7 @@ Start the game, enable Addon Gazette and type `/gazette`.
 | Mists of Pandaria Classic | `_classic_` | 5.5.4 | 50504 |
 | WoW Forever | `_forever_` | 1.60.1 | 16001 |
 
-These are the [1.2.0 test targets](docs/DEVELOPMENT.md#live-clients). In-game checks are pending.
+In-game testing is still in progress for some [client builds](docs/DEVELOPMENT.md#live-clients).
 Gazette works on its own and includes its own patch notes. Each client stores its own
 archive, settings and subscriptions. Each provider addon has its own client support.
 The [directory](docs/DIRECTORY.md) currently verifies integrations on WoW Forever.

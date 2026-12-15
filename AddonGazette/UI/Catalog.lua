@@ -1,15 +1,18 @@
 local _, NS = ...
 local UI, L, safe = NS.UI, NS.L, NS.SafeText
 local state = UI.state
+local shared = UI.sharedCatalog
 local inset, rowHeight, step = 38, 76, 84
 local starOn, starOff = "auctionhouse-icon-favorite", "auctionhouse-icon-favorite-off"
--- Align the tabs with the visible parchment edge below the portrait header.
-local tabTop, tabHeight = 75, 34
-UI.catalogContentTop = tabTop + tabHeight + 24
+-- Retail and Classic use the same portrait frame and scroll area as Daily News.
+local tabTop, tabHeight = shared and 40 or 75, shared and 40 or 34
+UI.catalogContentTop = shared and 90 or tabTop + tabHeight + 24
 local width = (UI.contentWidth - inset*2 - 24) / 2
+local headingTop = shared and 16 or 4
 -- This last tab is a local view, never a provider category or archive filter.
 local tabs = {unpack(UI.categories)}
-tabs[#tabs+1] = {"unsupported", L("Unsupported Addons"), 1505925}
+-- Classic ships INV_Misc_Note_03 but lacks the blank parchment icon.
+tabs[#tabs+1] = {"unsupported", L("Unsupported Addons"), UI.isClassic and 134329 or 1505925}
 
 local function plainText(value)
     return (value or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
@@ -91,7 +94,7 @@ local function statusLine(name)
 end
 
 local function hideTooltip(card)
-    card.backplate:SetAlpha(0.25)
+    card.backplate:SetAlpha(shared and 0 or 0.25)
     if GameTooltip:IsOwned(card) or GameTooltip:IsOwned(card.star) then GameTooltip:Hide() end
 end
 
@@ -110,7 +113,6 @@ local function addCard(name, installed)
             card.backplate:SetColorTexture(1, 0.96, 0.80, 0.65)
         end
         card.backplate:SetAllPoints(card)
-        card.backplate:SetAlpha(0.25)
         card.logo = card:CreateTexture(nil, "ARTWORK")
         card.logo:SetSize(UI.logoSize, UI.logoSize)
         card.logo:SetPoint("LEFT", 6, 0)
@@ -120,8 +122,9 @@ local function addCard(name, installed)
         card.label:SetPoint("LEFT", card.logo, "RIGHT", 12, 10)
         card.label:SetMaxLines(2)
         card.label:SetNonSpaceWrap(true)
-        card.label:SetTextColor(0.20, 0.11, 0.05)
-        card.info = card:CreateFontString(nil, "ARTWORK", "GameFontBlack")
+        if shared then card.label:SetTextColor(1, 0.86, 0.46)
+        else card.label:SetTextColor(0.20, 0.11, 0.05) end
+        card.info = card:CreateFontString(nil, "ARTWORK", shared and "GameFontHighlight" or "GameFontBlack")
         card.info:SetPoint("BOTTOMLEFT", 66, 8)
         card.info:SetJustifyH("LEFT")
         card.info:SetWordWrap(false)
@@ -129,6 +132,14 @@ local function addCard(name, installed)
             card.star = CreateFrame("Button", nil, card)
             card.star:SetSize(28, 28)
             card.star:SetHighlightAtlas(starOn, "ADD")
+            if shared then
+                -- A second additive pass lifts the grey outline on the dark frame.
+                local outline = card.star:CreateTexture(nil, "OVERLAY")
+                outline:SetAllPoints(card.star)
+                outline:SetAtlas(starOff, false)
+                outline:SetBlendMode("ADD")
+                card.star.outline = outline
+            end
         else
             card.star = UI.button(card, 108)
             card.textSubscription = true
@@ -149,7 +160,7 @@ local function addCard(name, installed)
             UI.navigate("catalog", self.addon)
         end)
         card:SetScript("OnEnter", function(self)
-            self.backplate:SetAlpha(1)
+            self.backplate:SetAlpha(shared and 0.18 or 1)
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
             if self.installed then
                 GameTooltip:SetText(safe(self.installed.title))
@@ -192,11 +203,17 @@ local function addCard(name, installed)
             card.star:SetText(L(subscribed and "Subscribed" or "Subscribe"))
         else
             card.star:SetNormalAtlas(subscribed and starOn or starOff)
+            if card.star.outline then card.star.outline:SetShown(not subscribed) end
         end
         UI.setLogo(card.logo, name)
     end
     local errorState = NS.Status(name) and NS.Status(name).error
-    card.info:SetTextColor(errorState and 0.65 or 0.28, 0.13, 0.04)
+    if shared then
+        card.info:SetTextColor(1, errorState and 0.48 or 0.9, errorState and 0.45 or 0.79)
+    else
+        card.info:SetTextColor(errorState and 0.65 or 0.28, 0.13, 0.04)
+    end
+    if not GameTooltip:IsOwned(card) then card.backplate:SetAlpha(shared and 0 or 0.25) end
     card:Show()
 end
 
@@ -208,13 +225,14 @@ local function indexView()
         w.catalogTabs[index]:SetGazetteSelected(selected)
         if selected then w.catalogHeading:SetText(category[2]) end
     end
-    c.offset = 68
+    local messageWidth = UI.contentWidth - 2*inset
+    c.offset = headingTop + 64
     local query = NS.Query(state.catalogQuery)
     if state.category == "unsupported" then
         local entries = unsupportedAddons(query)
         if #entries > 0 then
             UI.text(L("Missing patch notes here? You can ask the addon's developer to support Addon Gazette."),
-                {color="#573514", size=13}, inset, UI.contentWidth - 2*inset)
+                {color=shared and "#FFE9C6" or "#573514", size=13}, inset, messageWidth)
             c.offset = c.offset + 6
         end
         for _, entry in ipairs(entries) do addCard(entry.name, entry) end
@@ -233,7 +251,7 @@ local function indexView()
         local reason = query ~= "" and "No matching addons."
             or state.category == "unsupported" and "No unsupported addons found."
             or state.category == "subscribed" and "No subscribed addons." or "No addons in this category."
-        UI.text(L(reason), {color="#43230B"}, inset)
+        UI.text(L(reason), {color=shared and "#FFE9C6" or "#43230B"}, inset, messageWidth)
     else
         c.offset = c.offset + (math.ceil(c.cardCount / 2)-1)*step + rowHeight
     end
@@ -302,19 +320,30 @@ function UI.drawCatalog()
 end
 
 function UI.createCatalog(w)
-    w.catalogPaper = w:CreateTexture(nil, "ARTWORK")
-    if UI.hasAtlas("spellbook-Page-Right-C60") then
-        w.catalogPaper:SetAtlas("spellbook-Page-Right-C60")
+    if shared then
+        w.catalogEdge = w:CreateTexture(nil, "ARTWORK")
+        if UI.hasAtlas("_GeneralFrame-HorizontalBar") then
+            w.catalogEdge:SetAtlas("_GeneralFrame-HorizontalBar", false)
+            w.catalogEdge:SetSize(UI.width - 14, 8)
+        else
+            w.catalogEdge:SetColorTexture(0.75, 0.55, 0.25, 0.8)
+            w.catalogEdge:SetSize(UI.width - 14, 2)
+        end
+        w.catalogEdge:SetPoint("TOP", w, "TOP", 0, -tabTop-tabHeight)
     else
-        -- All catalog text is ink-coloured, including empty states.
-        w.catalogPaper:SetColorTexture(0.90, 0.82, 0.65, 1)
+        w.catalogPaper = w:CreateTexture(nil, "ARTWORK")
+        if UI.hasAtlas("spellbook-Page-Right-C60") then
+            w.catalogPaper:SetAtlas("spellbook-Page-Right-C60")
+        else
+            w.catalogPaper:SetColorTexture(0.90, 0.82, 0.65, 1)
+        end
+        w.catalogPaper:SetPoint("TOPLEFT", 7, -65)
+        w.catalogPaper:SetPoint("BOTTOMRIGHT", -7, 9)
     end
-    w.catalogPaper:SetPoint("TOPLEFT", 7, -65)
-    w.catalogPaper:SetPoint("BOTTOMRIGHT", -7, 9)
     w.catalogTabs = {}
     for index, category in ipairs(tabs) do
         local button = UI.categoryTab(w, category[3], category[2], tabHeight)
-        local x = 76+(index-1)*46+(index>1 and 12 or 0)
+        local x = 76+(index-1)*(shared and 50 or 46)+(index>1 and 12 or 0)
         if category[1] == "unsupported" then
             w.unsupportedTab = button
             x = x + 12
@@ -337,19 +366,24 @@ function UI.createCatalog(w)
 
     local c = w.content
     w.catalogHeading = c:CreateFontString(nil, "ARTWORK", "SystemFont_Huge2")
-    w.catalogHeading:SetPoint("TOPLEFT", inset, -4)
-    w.catalogHeading:SetTextColor(0.22,0.12,0.06)
-    w.catalogCount = c:CreateFontString(nil, "ARTWORK", "GameFontBlack")
+    w.catalogHeading:SetPoint("TOPLEFT", inset, -headingTop)
+    if shared then w.catalogHeading:SetTextColor(1, 0.82, 0)
+    else w.catalogHeading:SetTextColor(0.22, 0.12, 0.06) end
+    w.catalogCount = c:CreateFontString(nil, "ARTWORK", shared and "GameFontHighlight" or "GameFontBlack")
     w.catalogCount:SetPoint("RIGHT", w.catalogHeading, "LEFT", UI.contentWidth - 2*inset, 0)
     w.catalogDivider = c:CreateTexture(nil, "ARTWORK")
-    if UI.hasAtlas("spellbook-divider") then
+    if shared then
+        w.catalogDivider:SetTexture("Interface/Common/UI-TooltipDivider-Transparent")
+        w.catalogDivider:SetVertexColor(1, 0.79, 0.41, 0.75)
+        w.catalogDivider:SetSize(UI.contentWidth - 36, 10)
+    elseif UI.hasAtlas("spellbook-divider") then
         w.catalogDivider:SetAtlas("spellbook-divider")
         w.catalogDivider:SetSize(UI.contentWidth - 36, 11)
     else
         w.catalogDivider:SetColorTexture(0.38, 0.25, 0.12, 0.75)
         w.catalogDivider:SetSize(UI.contentWidth - 36, 2)
     end
-    w.catalogDivider:SetPoint("TOPLEFT", 18, -42)
+    w.catalogDivider:SetPoint("TOPLEFT", 18, -headingTop-38)
 
     w.catalogSearch = UI.searchBox(w, "catalogQuery", 265)
     w.catalogSearch:SetPoint("RIGHT", w, "TOPRIGHT", -50, -tabTop - tabHeight / 2)

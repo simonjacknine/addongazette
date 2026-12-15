@@ -123,13 +123,13 @@ when changing either site's shared navigation.
 and publisher. Check Blizzard's live feeds before shipping. The links below
 use the US endpoint, which includes rows for other regions.
 
-| Target | Product | Build checked 2026-12-14 | Interface | CurseForge type |
+| Target | Product | Build checked 2026-12-15 | Interface | CurseForge type |
 | --- | --- | --- | --- | --- |
 | Retail | [wow](https://us.version.battle.net/v2/products/wow/versions) | 12.1.7.71423 | 120107 | 517 |
 | Classic Era and Hardcore | [wow_classic_era](https://us.version.battle.net/v2/products/wow_classic_era/versions) | 1.15.9.71313 | 11509 | 67408 |
 | Burning Crusade Classic Anniversary | [wow_anniversary](https://us.version.battle.net/v2/products/wow_anniversary/versions) | 2.5.6.71321 | 20506 | 73246 |
 | Mists of Pandaria Classic | [wow_classic](https://us.version.battle.net/v2/products/wow_classic/versions) | 5.5.4.71317 | 50504 | 79434 |
-| WoW Forever | [wowf](https://us.version.battle.net/v2/products/wowf/versions) | 1.60.1.71346 | 16001 | 88568 |
+| WoW Forever | [wowf](https://us.version.battle.net/v2/products/wowf/versions) | 1.60.1.71427 | 16001 | 88568 |
 
 Confirm the build and fourth return value of `/dump GetBuildInfo()` on each live
 client. A build-only change may keep the same Interface. When changing targets,
@@ -144,8 +144,9 @@ The [client model](../tests/client_mock.lua) follows the load lists in Blizzard'
 [Anniversary](https://github.com/Gethe/wow-ui-source/blob/2e34082919ba93651ecc0ff0e485c4b51b924307/Interface/AddOns/Blizzard_SharedXML/Blizzard_SharedXML_TBC.toc),
 [Mists](https://github.com/Gethe/wow-ui-source/blob/ed79d945e8ae1d939ff3823170436f665a317092/Interface/AddOns/Blizzard_SharedXML/Shared/TabSystem/TabSystemTemplates.xml)
 and [Forever](https://github.com/Gethe/wow-ui-source/blob/733304ddcbc8d5253be566457fd2e95f59985d76/Interface/AddOns/Blizzard_SharedXML/Blizzard_SharedXML.toc)
-exports. It deliberately withholds optional atlas artwork on Classic to test
-readable fallback controls. Verify actual artwork, input and layout in game.
+exports. The tests cover the native Classic action button frames and the
+fallback controls used when atlas artwork is missing. Verify actual artwork,
+input and layout in game.
 
 ### Publish Addon Gazette to CurseForge
 

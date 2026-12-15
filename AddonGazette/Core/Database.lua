@@ -79,6 +79,7 @@ function NS.PrepareOptions(db)
     -- explicit preference for a compact list when upgrading from 1.0.
     if db.newsLayout == nil and db.collapse == true then db.newsLayout = "collapsed" end
     db.collapse, db.latestOnly = nil, nil
+    db.catalogTheme = nil -- retired Retail preview option
     for key in pairs(switches) do db[key] = optionValue(key, db[key]) end
     for key in pairs(choices) do db[key] = optionValue(key, db[key]) end
     for _, key in ipairs({"windowX", "windowY"}) do

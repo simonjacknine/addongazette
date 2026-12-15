@@ -12,18 +12,15 @@ function NS.RegisterGazette()
     -- Add new releases first. Keep published IDs and translations together.
     local releases = {
         {
-            id=1002000, version="1.2.0", date="2026-12-14",
-            headline=german and "Ein Paket für fünf WoW-Clients" or "One package for five WoW clients",
+            id=1002000, version="1.2.0", date="2026-12-15",
+            headline=german and "Jetzt auch für Retail und Classic" or "Now available on Retail and Classic",
             changes={
                 change("added",
-                    "Install the same ZIP on Retail, Classic Era (including Hardcore), Burning Crusade Classic Anniversary, Mists of Pandaria Classic and WoW Forever.",
-                    "Dasselbe ZIP funktioniert für Retail, Classic Era (inklusive Hardcore), Burning Crusade Classic Anniversary, Mists of Pandaria Classic und WoW Forever."),
+                    "Addon Gazette now supports Retail, Classic Era (including Hardcore), Burning Crusade Classic Anniversary and Mists of Pandaria Classic alongside WoW Forever.",
+                    "Neben WoW Forever unterstützt Addon Gazette jetzt auch Retail, Classic Era (inklusive Hardcore), Burning Crusade Classic Anniversary und Mists of Pandaria Classic."),
                 change("changed",
-                    "The minimap book, catalog and Daily News adapt to the controls available in your client.",
-                    "Das Minimap-Buch, der Katalog und die Tagesmeldungen passen sich den verfügbaren Bedienelementen deines Clients an."),
-                change("changed",
-                    "Your archive and subscriptions stay local to each client. Participating addons may support different clients.",
-                    "Archiv und Abos bleiben je Client getrennt. Welche Clients ein teilnehmendes Addon unterstützt, hängt vom jeweiligen Addon ab."),
+                    "Daily News, the Addon Catalog and the minimap icon adapt to your version of WoW.",
+                    "Die Tagesmeldungen, der Addon-Katalog und das Minimap-Symbol passen sich deiner WoW-Version an."),
             },
         },
         {
@@ -85,11 +82,24 @@ function NS.RegisterGazette()
         },
     }
 
+    -- Both local drafts used the final ID. Update their date and text,
+    -- preserving read state, import date and all other archived versions.
+    local locale = german and "deDE" or "enUS"
+    local draft = NS.GetRelease(addonName, 1002000)
+    if draft and draft.version == "1.2.0" and draft.locale == locale and draft.date == "2026-12-14" then
+        local batch = NS.Provider.copyBatch(addonName, releases, nil, releases[1].id, releases[1].version, locale)
+        local note = batch and batch[1002000]
+        if note then
+            draft.date, draft.headline = note.date, note.headline
+            draft.lines, draft.kinds = note.lines, note.kinds
+        end
+    end
+
     return AddonGazette.Register(addonName, {
         schemaVersion=1.1,
         profile={
             title="Addon Gazette", author="SimonJackNine", category="utility", logo="Media/AddonGazette.tga",
-            locale=german and "deDE" or "enUS", refreshLocale=true,
+            locale=locale, refreshLocale=true,
             description=german and "Lies und durchsuche die Patchnotes deiner Addons direkt im Spiel."
                 or "Read and search your addons' patch notes in game.",
         },

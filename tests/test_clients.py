@@ -8,7 +8,9 @@ from tools import build
 
 ROOT = Path(__file__).resolve().parents[1]
 ADDON = ROOT / "AddonGazette"
-CLIENTS = ("Retail", "Era", "Anniversary", "Mists", "Forever")
+CLASSIC_CLIENTS = ("Era", "Anniversary", "Mists")
+SHARED_CATALOG = ("Retail", *CLASSIC_CLIENTS)
+CLIENTS = (*SHARED_CATALOG, "Forever")
 
 
 def session(client, prepare=""):
@@ -37,6 +39,177 @@ def login(lua, reload=False):
 
 
 class ClientTests(unittest.TestCase):
+    def check_shared_clients(self, script, prepare=""):
+        for client in SHARED_CATALOG:
+            with self.subTest(client=client):
+                lua = session(client, prepare)
+                login(lua)
+                lua.execute(script)
+
+    def test_options_tooltips_wrap_titles_and_keep_the_archive_detail(self):
+        self.check_shared_clients("""
+            panel.scripts.OnShow(panel)
+            local menu=panel.newsLayout
+            menu.scripts.OnEnter(menu)
+            assert(GameTooltip.title=="Tagesmeldungen" and GameTooltip.description:find("Scrollen"))
+            menu.scripts.OnLeave(menu)
+            for label,help in pairs(menu.tooltips) do
+                help(GameTooltip)
+                assert(GameTooltip.title==label and #GameTooltip.description>0)
+            end
+            -- Blizzard provides its own title formatting on current clients.
+            NORMAL_FONT_COLOR={}
+            function GameTooltip_SetTitle(tooltip,title,color,wrap)
+                assert(tooltip==GameTooltip and color==NORMAL_FONT_COLOR and wrap==true)
+                tooltip:SetText(title)
+                tooltip.usedTitle=true
+            end
+            panel.clean.scripts.OnEnter(panel.clean)
+            assert(GameTooltip.usedTitle and #GameTooltip.lines==2 and GameTooltip.lines[2]:find("20"))
+            panel.clean.scripts.OnLeave(panel.clean)
+        """, 'function GetLocale() return "deDE" end')
+
+    def test_catalog_uses_shared_window_and_keeps_navigation(self):
+        self.check_shared_clients("""
+            panel.scripts.OnShow(panel)
+            assert(not panel.catalogTheme and not AddonGazetteDB.catalogTheme)
+            SlashCmdList.ADDONGAZETTE("demo")
+            assert(not w.catalogPaper and not w.catalogHeader and not w.catalogSlices)
+            assert(w.catalogEdge:IsShown() and w.catalogEdge.parent==w)
+            assert(w.catalogEdge.atlas=="_GeneralFrame-HorizontalBar")
+            assert(NS.UI.catalogContentTop==90 and w.catalogSearch.point[5]==-60)
+            assert(w.catalogTabs[1].point[3]==-40 and w.catalogTabs[2].point[2]==138)
+            assert(w.catalogTabs[3].point[2]==188 and w.unsupportedTab.point[2]==450)
+            local c=w.content
+            assert(c.cardCount==20 and c:GetHeight()>w.scroll:GetHeight())
+            assert(c:GetWidth()==NS.UI.contentWidth and w.catalogHeading.color[1]>0.75)
+            assert(c.cards[1].label.color[1]>0.75 and c.cards[1].info.color[1]>0.75)
+            assert(c.cards[1].star.outline)
+            local card=c.cards[1]
+            card.scripts.OnEnter(card)
+            assert(card.backplate.alpha==0.18)
+            card.scripts.OnLeave(card)
+            assert(card.backplate.alpha==0)
+            w.scroll:SetVerticalScroll(180)
+            click(c.cards[7])
+            assert(not w.catalogEdge:IsShown())
+            click(w.back)
+            assert(w.catalogEdge:IsShown() and w.scroll:GetVerticalScroll()==180)
+            typeText(w.catalogSearch,"nonexistent")
+            assert(c.cardCount==0 and c.labels[1].color[1]>0.75 and w.scroll:GetVerticalScroll()==0)
+            selectView(3)
+            assert(not w.catalogEdge:IsShown())
+            selectView(1)
+            assert(not w.catalogEdge:IsShown())
+        """, 'AddonGazetteDB={catalogTheme="parchment"}')
+
+    def test_forever_keeps_the_spellbook_catalog(self):
+        lua = session("Forever")
+        login(lua)
+        lua.execute("""
+            selectView(2)
+            assert(w.catalogPaper.atlas=="spellbook-Page-Right-C60" and not w.catalogEdge)
+            assert(w.catalogTabs[1].template=="TabSystemTopButtonTemplate")
+            assert(w.catalogTabs[1].point[3]==-75 and w.catalogTabs[1]:GetHeight()==34)
+            assert(w.catalogTabs[2].point[2]==134 and w.content.cards[1].backplate.alpha==0.25)
+            assert(w.unsupportedTab.Icon.asset==1505925 and w.catalogHeading.color[1]<0.3)
+        """)
+
+    def test_classic_icons_fit_native_frames_during_press_and_selection(self):
+        for client in CLASSIC_CLIENTS:
+            with self.subTest(client=client):
+                lua = session(client)
+                login(lua)
+                lua.execute("""
+                    selectView(2)
+                    for _,tab in ipairs(w.catalogTabs) do
+                        local icon=tab.gazetteIcon
+                        assert(icon and icon.mask and icon.mask.asset==4626072)
+                        local frame=tab.selection.allPoints
+                        assert(frame.atlas=="ui-hud-actionbar-iconframe")
+                        assert(tab.selection.atlas=="ui-hud-actionbar-iconframe-down")
+                        local function fits()
+                            local mask=icon.mask
+                            assert(mask.point[2]==frame and icon.point[2]==frame)
+                            -- The 64px native mask opens over 41px inside the 46x45 frame.
+                            assert(math.abs(mask:GetWidth()*46/64-frame:GetWidth())<0.01)
+                            assert(math.abs(mask:GetHeight()*45/64-frame:GetHeight())<0.01)
+                            assert(icon:GetWidth()>=mask:GetWidth()*42/64)
+                            assert(icon:GetHeight()>=mask:GetHeight()*42/64)
+                        end
+                        fits()
+                        local normal=frame:GetWidth()
+                        tab.scripts.OnMouseDown(tab,"LeftButton")
+                        assert(frame:GetWidth()<normal and icon.alpha<1)
+                        fits()
+                        tab.scripts.OnMouseUp(tab,"LeftButton")
+                        assert(frame:GetWidth()==normal and icon.alpha==1)
+                        fits()
+                    end
+                    assert(w.unsupportedTab.gazetteIcon.asset==134329)
+                    local all,quests=w.catalogTabs[2],w.catalogTabs[3]
+                    assert(all.selection:IsShown() and not quests.selection:IsShown())
+                    click(quests)
+                    assert(not all.selection:IsShown() and quests.selection:IsShown())
+                """)
+
+    def test_retail_icon_and_feedback_fit_the_same_tab_in_all_states(self):
+        lua = session("Retail")
+        login(lua)
+        lua.execute("""
+            selectView(2)
+            for _,tab in ipairs(w.catalogTabs) do
+                local icon=tab.gazetteIcon
+                assert(icon.mask, "a rectangular icon covers the chamfered corners")
+                local frame=icon.mask.allPoints
+                assert(frame and frame.atlas=="common-sidetab")
+                assert(icon.mask.rotation==frame.rotation and frame.rotation==math.pi/2)
+                assert(tab.selection.allPoints==frame and tab.selection.layer=="OVERLAY")
+                local function fits()
+                    -- Retail's 45x60 tab mask opens at x=2..37 and y=8..52.
+                    -- After a quarter turn the opening sits below the centre.
+                    local size=frame:GetWidth()
+                    local centre=size/2-icon.point[5]
+                    assert(icon.point[2]==frame and icon.point[4]==0)
+                    assert(icon:GetWidth()>=size*44/60)
+                    assert(centre-icon:GetHeight()/2<=size*8/45)
+                    assert(centre+icon:GetHeight()/2>=size*43/45)
+                end
+                fits()
+                local normal=frame:GetWidth()
+                tab.scripts.OnMouseDown(tab,"LeftButton")
+                assert(frame:GetWidth()<normal)
+                fits()
+                tab.scripts.OnMouseUp(tab,"LeftButton")
+                assert(frame:GetWidth()==normal)
+                fits()
+            end
+            local all,quests=w.catalogTabs[2],w.catalogTabs[3]
+            assert(all.selection:IsShown() and not quests.selection:IsShown())
+            click(quests)
+            assert(not all.selection:IsShown() and quests.selection:IsShown())
+            assert(quests.gazetteIcon.mask.allPoints==quests.selection.allPoints)
+        """)
+
+    def test_long_unsupported_list_and_missing_art(self):
+        self.check_shared_clients("""
+            C_AddOns={
+                GetNumAddOns=function() return 301 end,
+                GetAddOnInfo=function(i) return "Test"..i,"Test "..i end,
+                GetAddOnMetadata=function() end,
+            }
+            selectView(2)
+            click(w.unsupportedTab)
+            local c=w.content
+            assert(c.cardCount==301 and c:GetHeight()>12000)
+            assert(c.labels[1].color[1]>0.75 and c.cards[301].info.color[1]>0.75)
+            assert(not c.cards[301].star:IsShown() and not w.catalogPaper)
+            w.scroll:SetVerticalScroll(c:GetHeight()-w.scroll:GetHeight())
+            click(w.catalogTabs[2])
+            assert(w.scroll:GetVerticalScroll()==0 and c.cardCount==1)
+            assert(c.cards[1].star:GetText()=="Subscribe")
+        """, "C_Texture.GetAtlasInfo=function() return nil end")
+
     def test_schema_fixtures_in_both_load_orders_and_saved_profile(self):
         names = ("GazetteTestV1", "GazetteTestV11")
         providers = dict(build.fixture_files())

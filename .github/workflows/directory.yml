@@ -2,9 +2,18 @@ name: Directory review
 on:
   schedule:
     - cron: '27 6 * * *'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/directory.yml'
+      - 'tools/audit_directory.py'
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
+concurrency:
+  group: directory-review-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   audit:
     runs-on: ubuntu-latest
@@ -16,13 +25,32 @@ jobs:
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.12'
+      - name: Restore file IDs from the last successful directory review
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          previous="$(gh run list --workflow directory.yml --branch "$DEFAULT_BRANCH" --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')" || {
+            echo "::warning::Could not find the previous audit; some file IDs may be checked again."
+            exit 0
+          }
+          if [[ -n "$previous" ]]; then
+            gh run download "$previous" --name directory-review --dir "$RUNNER_TEMP/previous-directory-review" || {
+              echo "::warning::Previous audit artifact unavailable; some file IDs may be checked again."
+              exit 0
+            }
+            if [[ -f "$RUNNER_TEMP/previous-directory-review/curseforge-seen.json" ]]; then
+              mkdir -p dist/directory-review
+              cp "$RUNNER_TEMP/previous-directory-review/curseforge-seen.json" dist/directory-review/
+            fi
+          fi
       - name: Check public releases and search for candidates
         env:
           GH_TOKEN: ${{ github.token }}
           CURSEFORGE_API_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
           GAZETTE_CURSEFORGE_ID: ${{ vars.GAZETTE_CURSEFORGE_ID }}
         run: |
-          python3 tools/audit_directory.py --discover
+          python3 tools/audit_directory.py --discover --curseforge-discover
           cat dist/directory-review/report.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:

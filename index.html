@@ -181,6 +181,11 @@ summary{cursor:pointer;color:var(--teal);font-size:14px;font-weight:600}
 summary small{float:right}
 .check{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:500}
 .check input{min-height:0;width:17px;height:17px;margin:0;accent-color:var(--teal)}
+#bigwigsSettings .check input{flex-shrink:0}
+#workflowLocaleLabel{font:inherit;color:inherit;margin:0}
+#bigwigsSettings .hint{padding-left:25px}
+#bigwigsGuide{border-block:1px solid var(--hair);padding-bottom:16px}
+#bigwigsGuide .guide-link{margin-top:12px}
 .history{padding:10px 12px;background:var(--soft);border-radius:10px;margin-top:14px}
 .history select{flex:1;font-weight:650;font-size:14px;min-width:0;margin:0}
 .history .text,.group button{color:var(--important)}
@@ -354,7 +359,7 @@ input::file-selector-button{background:var(--soft);border:0;color:var(--soft-ink
             <a class="path automation" href="#workflow">
                 <span class="path-icon"><svg aria-hidden="true"><use href="#branch"/></svg></span>
                 <h2>Automate releases</h2>
-                <p>Use GitHub Actions to build a verified addon ZIP from a changelog, annotated tag or GitHub release.</p>
+                <p>Build verified ZIPs with GitHub Actions. Use BigWigs Packager or package a standalone addon.</p>
                 <span class="action">GitHub workflow<svg aria-hidden="true"><use href="#arrow"/></svg></span>
             </a>
         </div>
@@ -373,6 +378,7 @@ input::file-selector-button{background:var(--soft);border:0;color:var(--soft-ink
             </div>
         </div>
         <div class="existing">
+            <a href="#bigwigs">Set up BigWigs Packager</a>
             <span>Already shipping <code>GazetteProvider.lua</code>?</span>
             <a href="https://github.com/simonjacknine/addongazette/blob/main/docs/VALIDATION.md#local-check" target="_blank" rel="noopener">Validate your provider</a>
             <a href="https://github.com/simonjacknine/addongazette/blob/main/docs/GENERATION.md#migrate-a-provider" target="_blank" rel="noopener">Keep your release IDs when switching tools</a>
@@ -528,13 +534,19 @@ input::file-selector-button{background:var(--soft);border:0;color:var(--soft-ink
         <div class="layout">
             <section class="panel">
                 <h2><span class="step">1</span>Configure your workflow</h2>
+                <label>Packaging tool<select id="workflowPackager">
+                    <option value="standalone">Standalone ZIP</option>
+                    <option value="bigwigs">BigWigs Packager</option>
+                </select></label>
                 <div class="pair">
                     <label>Addon folder<input id="workflowAddon" placeholder="MyAddon" required spellcheck="false"></label>
-                    <label>Content language<input id="workflowLocale" list="locales" value="enUS"></label>
+                    <label><span id="workflowLocaleLabel">Content language</span><input id="workflowLocale" list="locales" value="enUS"></label>
                 </div>
-                <p class="hint">Enter the folder name at the root of your repository. It must match your .toc filename.</p>
+                <p class="hint" id="folderHint"></p>
                 <label>Release source<select id="workflowSource">
                     <option value="changelog">Changelog on a version tag</option>
+                    <option value="provider" id="bigwigsProvider" hidden disabled>Checked-in GazetteProvider.lua</option>
+                    <option value="bigwigs" id="bigwigsLog" hidden disabled>BigWigs commit changelog</option>
                     <option value="tag">Annotated Git tag</option>
                     <option value="github">Published GitHub release</option>
                 </select></label>
@@ -546,11 +558,27 @@ input::file-selector-button{background:var(--soft);border:0;color:var(--soft-ink
                         <option value="off">Off</option><option value="warn">Report warnings</option>
                         <option value="strict">Stop on warnings</option></select></label>
                 </details>
-                <details>
-                    <summary>Languages and hotfix tags <small>Optional</small></summary>
+                <div id="bigwigsSettings" hidden>
+                    <label id="commitSetting" hidden>Existing BigWigs Markdown file <span>Optional</span>
+                        <input id="workflowCommitFile" placeholder="Leave blank to generate from commits" spellcheck="false">
+                    </label>
+                    <label id="idSetting">Release IDs<select id="workflowIds">
+                        <option value="numeric">Numeric · X.Y.Z tags</option>
+                        <option value="sequence">Sequence · short tags, betas or backports</option>
+                    </select></label>
+                    <div id="sequenceSettings" hidden>
+                        <p class="feedback" id="sequenceWarning" hidden></p>
+                        <label class="check"><input type="checkbox" id="workflowInit">Create a new release history on the first run</label>
+                        <p class="hint">Only for a new integration. Remove <code>init-state</code> after the first write, even if packaging fails.</p>
+                    </div>
+                    <label class="check"><input type="checkbox" id="workflowDependency" checked>Add Gazette as an optional dependency on CurseForge</label>
+                    <p class="hint">Applies when publishing through BigWigs with the prepared metadata. Players can use your addon without Gazette.</p>
+                </div>
+                <details id="workflowLanguages">
+                    <summary>Languages<span id="suffixTitle"> and hotfix tags</span> <small>Optional</small></summary>
                     <label>Translations <span>One locale and file per line</span><textarea rows="2" id="workflowTranslations" placeholder="esES=CHANGELOG.es.md" spellcheck="false"></textarea></label>
                     <label>Regional aliases <span>One client and content locale per line</span><textarea rows="2" id="workflowAliases" placeholder="esMX=esES" spellcheck="false"></textarea></label>
-                    <label>Tag suffix to remove <span>Optional</span><input id="workflowSuffix" placeholder="-hotfix" spellcheck="false"></label>
+                    <label id="suffixSetting">Tag suffix to remove <span>Optional</span><input id="workflowSuffix" placeholder="-hotfix" spellcheck="false"></label>
                 </details>
                 <details>
                     <summary>List your addon after publishing <small>Optional</small></summary>
@@ -567,18 +595,33 @@ input::file-selector-button{background:var(--soft);border:0;color:var(--soft-ink
             <section class="panel guide">
                 <h2><span class="step">2</span>Add to GitHub</h2>
                 <ol>
-                    <li>Save the workflow in your repository at <code>.github/workflows/provider-generate.yml</code>.</li>
-                    <li>List <code>GazetteProvider.lua</code> once in <code id="workflowToc">MyAddon/MyAddon.toc</code>. Set the TOC version to <code>@project-version@</code> or the final version.</li>
+                    <li>Save the workflow in your repository at <code id="workflowPath">.github/workflows/provider-generate.yml</code>.</li>
+                    <li>List <code>GazetteProvider.lua</code> once in <span id="tocHint">your TOC</span> <code id="workflowToc">MyAddon/MyAddon.toc</code>. Set the TOC version to <code>@project-version@</code> or the final version.</li>
                     <li id="workflowTip"></li>
                     <li>Download the verified ZIP from the run’s artifacts. You control when and where to publish it.</li>
                 </ol>
+                <div id="bigwigsGuide" hidden>
+                    <p><span id="workflowVersion"></span>Gazette updates <code>.pkgmeta</code> in the runner’s checkout. BigWigs builds with <code>-d</code> and Gazette checks every ZIP.</p>
+                    <details>
+                        <summary>Preview TOC and .pkgmeta lines</summary>
+                        <p>Keep existing TOC fields. Add the provider once. The discovery marker is optional.</p>
+                        <pre tabindex="0">## Version: @project-version@
+## X-AddonGazette: 1
+
+GazetteProvider.lua</pre>
+                        <p>For a root-level provider, the action merges these entries into the existing lists. Keep all other package rules.</p>
+                        <pre tabindex="0" id="workflowMetadata"></pre>
+                    </details>
+                    <p>Keep one publishing step. A separate workflow can still upload before these checks finish. Pass the verified ZIPs to your uploader to publish the same files.</p>
+                    <a class="guide-link" href="https://github.com/simonjacknine/addongazette/blob/main/docs/BIGWIGS.md" target="_blank" rel="noopener">BigWigs setup guide <svg aria-hidden="true"><use href="#external"/></svg></a>
+                </div>
                 <p>Install the addon and Gazette, reload WoW and run <code id="workflowCommand">/gazette check MyAddon</code>.</p>
                 <p>Already shipping a provider? <a href="https://github.com/simonjacknine/addongazette/blob/main/docs/GENERATION.md#migrate-a-provider" target="_blank" rel="noopener">Keep your existing IDs</a>.</p>
                 <a class="guide-link" href="https://github.com/simonjacknine/addongazette/blob/main/docs/GENERATION.md" target="_blank" rel="noopener">Full setup guide <svg aria-hidden="true"><use href="#external"/></svg></a>
             </section>
         </div>
     </section>
-    <footer>Addon Gazette 1.3.1 &nbsp;·&nbsp; API v1.1 &nbsp;·&nbsp; Files are generated locally in your browser.</footer>
+    <footer>Addon Gazette 1.4.0 &nbsp;·&nbsp; API v1.1 &nbsp;·&nbsp; Files are generated locally in your browser.</footer>
 </main>
 <script>
 const GAZETTE_ADAPTER = "-- Addon Gazette API v1.1. The host addon also works without Gazette.\n-- Structured changes follow Keep a Changelog 1.1.0 (https://keepachangelog.com/en/1.1.0/).\n-- Use added, changed, deprecated, removed, fixed or security. Gazette also supports important.\nlocal addonName = ...\nlocal api = _G.AddonGazette\nif api == nil and C_AddOns and C_AddOns.DoesAddOnExist then\n    if not C_AddOns.DoesAddOnExist(\"AddonGazette\") then return end\n    if C_AddOns.GetAddOnEnableState and C_AddOns.GetAddOnEnableState(\"AddonGazette\") == 0 then return end\nend\n\nlocal installed\n-- A generator can prefill IDs of withdrawn releases outside the bundled history.\nlocal yankedIds = {--[[trimmed withdrawals]]}\nlocal count, last = 0, 0\nfor index, release in pairs(releases) do\n    count = count + 1\n    if type(index) ~= \"number\" or index < 1 or index % 1 ~= 0 then\n        last = math.huge\n    elseif index > last then\n        last = index\n    end\n    if type(release) ~= \"table\" or type(release.id) ~= \"number\" then\n        installed = nil\n        break\n    end\n    if release.yanked then yankedIds[#yankedIds + 1] = release.id end\n    if not installed or release.id > installed.id then installed = release end\nend\n\n-- Derive a plain text fallback only when the author did not supply one.\nlocal function addFallback(release)\n    if release.lines ~= nil then return end\n    local items = release.changes or release.blocks\n    local lines = {}\n    if type(items) == \"table\" then\n        for i, item in ipairs(items) do\n            if type(item) == \"table\" then lines[i] = item.text end\n        end\n    elseif type(release.markdown) == \"string\" then\n        for raw in release.markdown:gmatch(\"[^\\r\\n]+\") do\n            local line = raw:gsub(\"\\t\", \" \"):gsub(\"^#+ +\", \"\"):gsub(\"%*%*([^*]+)%*%*\", \"%1\")\n            if line:find(\"%S\") then lines[#lines+1] = line end\n        end\n    end\n    release.lines = lines\nend\n\nlocal provider = {\n    profile = profile,\n    yankedIds = yankedIds,\n    schemaVersion = 1.1,\n    currentReleaseId = installed and installed.id,\n    currentVersion = installed and installed.version,\n    getReleases = function(after)\n        -- Let Gazette report invalid array keys instead of truncating at a gap.\n        if count ~= last then return releases end\n        local result = {}\n        for _, release in ipairs(releases) do\n            if after == nil or release.id > after then\n                addFallback(release)\n                result[#result + 1] = release\n            end\n        end\n        return result\n    end,\n}\n\nif type(api) == \"table\" and api.apiVersion == 1 and (api.apiMinorVersion or 0) >= 1\n    and type(api.Register) == \"function\" then\n    return api.Register(addonName, provider)\nelseif api == nil then\n    local queue = _G.AddonGazettePendingV1\n    if queue == nil then\n        queue = {}\n        _G.AddonGazettePendingV1 = queue\n    end\n    if type(queue) == \"table\" then queue[#queue + 1] = {addonName, provider} end\nend\n\n--[[\nMIT License\n\nCopyright (c) 2026 SimonJackNine\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n]]\n";
@@ -1124,19 +1167,38 @@ if (typeof module !== "undefined") module.exports = GazetteGenerator;
 
 </script>
 <script>
-// Download a read-only GitHub workflow. Only validated path components enter YAML.
+const GAZETTE_BIGWIGS_REF = "8fd550b4a1a7b31406a9842f314caf6c249f547b";
+// Only the opt-in sequence ledger needs write access. Validate paths before emitting YAML.
 const GazetteWorkflow = (() => {
     // A migration run via a pinned Action can reuse the caller's exact revision.
     const ref = typeof module !== "undefined" && process.env.GAZETTE_ACTION_REF;
     const revision = /^[0-9a-f]{40}$/.test(ref) ? ref : "66d47ca7fdfa7018fd8f6d12f82c2a7e8090f971";
-    const action = "simonjacknine/addongazette@" + revision;
-    function build({addon,source,changelog,locale,projectId="",tagSuffix="",formatCheck="off",migrated=false,translations={},aliases={}}) {
+    // Pages can publish the new preset and its compatible action in the same commit.
+    const bigwigsRevision = typeof GAZETTE_BIGWIGS_REF==="string" && /^[0-9a-f]{40}$/.test(GAZETTE_BIGWIGS_REF)
+        ? GAZETTE_BIGWIGS_REF : "v1.4.0";
+    const packagerAction="BigWigsMods/packager@01e8631a69c69d7654c788d152630d5fed9e3812 # v2.7.0";
+    function build({addon,source,changelog="",locale,projectId="",tagSuffix="",formatCheck="off",migrated=false,translations={},aliases={},
+                    packager="standalone",optionalDependency=true,idStrategy="numeric",initState=false}) {
+        const bigwigs=packager==="bigwigs";
+        const sequence=idStrategy==="sequence";
+        const checkedIn=source==="provider";
+        if (!["standalone","bigwigs"].includes(packager)) throw Error("Unknown packager.");
+        if (!["numeric","sequence"].includes(idStrategy) || typeof initState!=="boolean" ||
+            typeof optionalDependency!=="boolean" || (initState && !sequence) || (sequence && !bigwigs))
+            throw Error("Invalid workflow options.");
+        if (bigwigs && (tagSuffix || migrated))
+            throw Error("Keep the full BigWigs version. Use the migration guide for existing IDs.");
+        const action="simonjacknine/addongazette@" + (bigwigs ? bigwigsRevision : revision);
         if (!/^!*[A-Za-z0-9_][A-Za-z0-9_-]*$/.test(addon) || addon.length>128)
             throw Error("Enter a folder name such as QuestAtlas.");
         if (!/^[a-z]{2}[A-Z]{2}$/.test(locale))
             throw Error("Use a content language such as enUS.");
-        if (!["changelog","github","tag"].includes(source)) throw Error("Unknown release source.");
-        if (source==="changelog" && !/^(?:[\w-]+\/)*[\w-][\w.-]*\.md$/i.test(changelog))
+        if (!["changelog","github","tag"].includes(source) && !(bigwigs && (source==="bigwigs" || checkedIn)))
+            throw Error("Unknown release source.");
+        if (checkedIn && (sequence || Object.keys(translations).length || Object.keys(aliases).length))
+            throw Error("A checked-in provider manages its own IDs and translations.");
+        const prebuild=source==="bigwigs" && changelog==="";
+        if ((source==="changelog" || source==="bigwigs") && !prebuild && !/^(?:[\w-]+\/)*[\w-][\w.-]*\.md$/i.test(changelog))
             throw Error("Use a relative Markdown path such as docs/CHANGELOG.md.");
         if (tagSuffix && !/^[-+][A-Za-z0-9][A-Za-z0-9.-]{0,62}$/.test(tagSuffix))
             throw Error("Use a literal suffix such as -hotfix.");
@@ -1156,14 +1218,20 @@ const GazetteWorkflow = (() => {
         }
         if (tagSuffix) extra.push("          tag-suffix: '"+tagSuffix+"'");
         if (migrated) extra.push("          id-strategy: sequence","          state: '.gazette/"+addon+".json'");
+        if (sequence) {
+            extra.push("          id-strategy: sequence","          state-branch: 'gazette-state/"+addon+"'");
+            if (initState) extra.push("          init-state: 'true' # Remove after the first ledger write, even if packaging fails.");
+        }
         mappings("translations",translations,(_,path)=>/^(?:[\w-]+\/)*[\w-][\w.-]*\.md$/i.test(path));
         for (const language of Object.keys(translations)) languages.add(language);
         mappings("locale-aliases",aliases,(_,target)=>languages.has(target));
         if (projectId && !/^[1-9][0-9]{0,9}$/.test(projectId))
             throw Error("Use the numeric CurseForge project ID of your addon.");
-        const trigger=source==="github" ? "  release:\n    types: [published]" : "  push:\n    tags: ['v*']";
+        const tags=!bigwigs ? "['v*']" : sequence || checkedIn ? "['*']" : "['v[0-9]+.[0-9]+.[0-9]+', '[0-9]+.[0-9]+.[0-9]+']";
+        const trigger=source==="github" ? "  release:\n    types: [published]" : "  push:\n    tags: "+tags;
         const input={
             changelog:"\n          changelog: '"+changelog+"'",
+            bigwigs:"\n          changelog: '"+(prebuild ? ".release/"+addon+"/CHANGELOG.md" : changelog)+"'",
             github:"\n          tag: ${{ github.event.release.tag_name }}\n          release-file: ${{ github.event_path }}",
             tag:""
         }[source];
@@ -1181,27 +1249,44 @@ const GazetteWorkflow = (() => {
           if-no-files-found: error` : "";
         const stage="${{ runner.temp }}/gazette-build/";
         const toc=stage+addon+"/"+addon+".toc";
+        const archive=bigwigs ? ".release/*.zip" : stage+addon+".zip";
+        const location=bigwigs ? `packager: bigwigs
+          addon-name: '${addon}'
+          optional-dependency: '${optionalDependency}'` : "toc: '"+toc+"'";
         return `name: Build ${addon} with Addon Gazette
 on:
 ${trigger}
 permissions:
-  contents: read
+  contents: ${sequence ? `write
+concurrency:
+  group: gazette-${addon}
+  cancel-in-progress: false` : "read"}
 jobs:
   package:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 10${bigwigs ? "" : `
     env:
-      ADDON: '${addon}'
+      ADDON: '${addon}'`}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          persist-credentials: false${source==="tag" ? "\n          fetch-depth: 0" : ""}
+          persist-credentials: ${sequence}${bigwigs || source==="tag" ? "\n          fetch-depth: 0" : ""}
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
-          python-version: '3.12'
+          python-version: '3.12'${checkedIn ? `
+      - name: Validate the checked-in provider
+        uses: ${action}
+        with:
+          mode: validate
+          ${location}
+          locale: ${locale}` : `
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
-          node-version: '24'
+          node-version: '24'${prebuild ? `
+      - name: Collect the BigWigs changelog without creating or uploading ZIPs
+        uses: ${packagerAction}
+        with:
+          args: -d -z` : ""}${bigwigs ? "" : `
       - name: Stage the addon and expand the optional TOC version token
         run: |
           mkdir "$RUNNER_TEMP/gazette-build"
@@ -1214,36 +1299,39 @@ jobs:
               raise SystemExit("Invalid release tag")
           toc = pathlib.Path(os.environ["ADDON"] + ".toc")
           toc.write_bytes(toc.read_bytes().replace(b"@project-version@", tag.removeprefix("v").encode()))
-          PY
+          PY`}
       - name: Generate and validate patch notes
         uses: ${action}
         with:
           mode: generate
           source: ${source}${input}
-          toc: '${toc}'
+          ${location}
           content-locale: ${locale}${extra.length ? "\n"+extra.join("\n") : ""}${migrated ? `
       - name: Require the reviewed ledger and provider for this release
         run: |
           git diff --exit-code -- ".gazette/$ADDON.json"
-          cmp "./$ADDON/GazetteProvider.lua" "$RUNNER_TEMP/gazette-build/$ADDON/GazetteProvider.lua"` : ""}
-      - name: Package the staged folder
+          cmp "./$ADDON/GazetteProvider.lua" "$RUNNER_TEMP/gazette-build/$ADDON/GazetteProvider.lua"` : ""}`}
+      - name: ${bigwigs ? `Build with BigWigs without publishing
+        uses: ${packagerAction}
+        with:
+          args: -d` : `Package the staged folder
         working-directory: '${stage}'
-        run: zip -qr "$ADDON.zip" "$ADDON"
+        run: zip -qr "$ADDON.zip" "$ADDON"`}
       - name: Verify the provider and TOC in the ZIP
         uses: ${action}
         with:
           mode: verify-zip${projectId ? "\n          directory-registration: 'true'\n          curseforge-project-id: '"+projectId+"'" : ""}
-          toc: '${toc}'
-          archive: '${stage}${addon}.zip'${notes}
+          ${location}${bigwigs ? "\n          locale: "+locale : ""}
+          archive: '${archive}'${notes}
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: '${addon}-package'
-          path: '${stage}${addon}.zip'
+          path: '${archive}'${bigwigs ? "\n          include-hidden-files: true" : ""}
           if-no-files-found: error
           compression-level: 0
 `;
     }
-    return {build};
+    return {build,bigwigsRevision};
 })();
 if (typeof module!=="undefined") {
     module.exports=GazetteWorkflow;
@@ -1273,7 +1361,11 @@ if (typeof module!=="undefined") {
     // Routes change the visible tools only. Keep each draft alive until explicitly replaced.
     function navigate() {
         const hash = location.hash.slice(1);
-        const route = ["write","import","workflow"].includes(hash) ? hash : "start";
+        const route = hash==="bigwigs" ? "workflow" : ["write","import","workflow"].includes(hash) ? hash : "start";
+        if (route==="workflow") {
+            el("workflowPackager").value=hash==="bigwigs" ? "bigwigs" : "standalone";
+            workflow();
+        }
         for (const view of document.querySelectorAll(".view")) view.hidden = view.id !== route;
         document.querySelector(".toolbar").hidden = route === "start";
         el("projectActions").hidden = route !== "write";
@@ -1588,38 +1680,81 @@ if (typeof module!=="undefined") {
             }
             return result;
         }
-        const addon=el("workflowAddon").value.trim();
+        const packager=el("workflowPackager").value;
+        const bigwigs=packager==="bigwigs";
+        for (const id of ["bigwigsLog","bigwigsProvider"]) el(id).hidden=el(id).disabled=!bigwigs;
+        if (el("workflowSource").selectedOptions[0].disabled) el("workflowSource").value="changelog";
         const source=el("workflowSource").value;
+        const checkedIn=source==="provider";
+        const idStrategy=bigwigs && !checkedIn ? el("workflowIds").value : "numeric";
+        const sequence=idStrategy==="sequence";
+        el("bigwigsSettings").hidden=el("bigwigsGuide").hidden=!bigwigs;
+        el("workflowLocaleLabel").textContent=checkedIn ? "Test locale" : "Content language";
+        el("idSetting").hidden=el("workflowLanguages").hidden=checkedIn;
+        const optionalDependency=el("workflowDependency").checked;
+        el("workflowMetadata").textContent="plain-copy:\n  - GazetteProvider.lua"+
+            (optionalDependency ? "\noptional-dependencies:\n  - addon-gazette" : "");
+        el("sequenceSettings").hidden=el("sequenceWarning").hidden=!sequence;
+        el("suffixSetting").hidden=el("suffixTitle").hidden=bigwigs;
+        el("folderHint").textContent=bigwigs
+            ? "Enter the installed addon folder. Match the package name in your .pkgmeta."
+            : "Enter the folder name at the root of your repository. It must match your .toc filename.";
+        const addon=el("workflowAddon").value.trim();
         const locale=el("workflowLocale").value.trim();
-        const changelog=el("workflowLog").value.trim();
-        el("changelogSettings").hidden = source !== "changelog";
-        el("sourceHint").textContent = source === "changelog"
+        const changelog=el(source==="bigwigs" ? "workflowCommitFile" : "workflowLog").value.trim();
+        el("changelogSettings").hidden = source!=="changelog";
+        el("commitSetting").hidden = source!=="bigwigs";
+        el("sourceHint").textContent = checkedIn
+            ? "Validate a trusted Lua file already in Git. Its existing release IDs and translations stay intact."
+            : source === "changelog"
             ? "Bundle release history from " + (changelog || "your Markdown file") + "."
-            : "Include one release per build. Choose a changelog to bundle earlier versions.";
-        const suffix = el("workflowSuffix").value.trim();
+            : source === "bigwigs"
+                ? "Review the commit titles that players will see. Use BigWigs automatic changelogs or supply a file below."
+                : "Read one release per build. A changelog can supply earlier versions.";
+        const suffix = bigwigs ? "" : el("workflowSuffix").value.trim();
         let yaml = "";
         try {
-            yaml = GazetteWorkflow.build({addon,source,locale,changelog,
+            yaml = GazetteWorkflow.build({addon,source,locale,changelog,packager,idStrategy,
+                optionalDependency,initState:sequence && el("workflowInit").checked,
                 formatCheck:source==="changelog" ? el("workflowCheck").value : "off",projectId:el("workflowProject").value.trim(),
-                tagSuffix:suffix,translations:mappings("workflowTranslations"),aliases:mappings("workflowAliases")});
+                tagSuffix:suffix,translations:checkedIn ? {} : mappings("workflowTranslations"),
+                aliases:checkedIn ? {} : mappings("workflowAliases")});
             feedback("workflowStatus","");
         } catch (error) {
             feedback("workflowStatus",addon ? error.message : "");
         }
         const folder = yaml ? addon : "MyAddon";
-        const tag = "vX.Y.Z" + (yaml ? suffix : "");
-        el("workflowToc").textContent = folder + "/" + folder + ".toc";
+        const tag = sequence ? "release" : "vX.Y.Z" + (yaml ? suffix : "");
+        el("workflowPath").textContent=".github/workflows/"+workflowFile();
+        el("tocHint").textContent=bigwigs ? "each supported TOC, for example" : "your TOC";
+        el("workflowToc").textContent = (bigwigs ? "" : folder + "/") + folder + ".toc";
+        el("sequenceWarning").textContent="This workflow needs write access to store IDs and notes on gazette-state/"+folder+
+            ". Only use trusted releases." + (source==="github" ? "" : " It runs on every tag without a slash.");
         el("workflowCommand").textContent = "/gazette check " + folder;
-        el("workflowTip").textContent = source === "github"
-            ? "Publish a GitHub release for " + tag + ". Its description supplies the notes for that version."
+        el("workflowTip").textContent = checkedIn
+            ? "Commit the provider with the exact packaged version, including any leading v. Push a release tag, such as v431.1."
+            : source === "github"
+            ? "Publish a GitHub release for " + (sequence ? "your tag" : tag) + ". Its description supplies the notes for that version."
             : source === "tag"
                 ? "Push an annotated " + tag + " tag. Its message supplies the notes for that version."
-                : "Update " + (yaml ? changelog : "your changelog") + " and push a " + tag + " tag. The workflow also prepares separate release notes.";
+                : source === "bigwigs"
+                    ? (changelog ? "Include the BigWigs Markdown file in your tagged commit."
+                        : "Push a " + tag + " tag. BigWigs prepares the commit changelog with -d -z before Gazette reads it.")
+                    : "Update " + (yaml ? changelog : "your changelog") + " and push a " + tag + " tag. The workflow also prepares separate release notes.";
         el("yaml").textContent = yaml;
         el("workflowDetails").hidden = el("workflowSave").disabled = el("workflowCopy").disabled = !yaml;
     }
+    function workflowFile() {
+        return el("workflowPackager").value==="bigwigs" ? "provider-bigwigs.yml" : "provider-generate.yml";
+    }
+    el("workflowPackager").oninput = event => {
+        // Keep shared links and reloads in sync without moving focus out of the form.
+        history.replaceState(null,"",event.target.value==="bigwigs" ? "#bigwigs" : "#workflow");
+    };
     el("workflow").oninput = workflow;
-    el("workflowSave").onclick = () => download("provider-generate.yml",el("yaml").textContent);
+    el("workflowVersion").textContent=GazetteWorkflow.bigwigsRevision.startsWith("v")
+        ? "This workflow requires the "+GazetteWorkflow.bigwigsRevision+" Gazette tag. " : "";
+    el("workflowSave").onclick = () => download(workflowFile(),el("yaml").textContent);
     el("workflowCopy").onclick = () => copy(el("yaml"),msg => feedback("workflowStatus",msg));
     edit(0);
     workflow();

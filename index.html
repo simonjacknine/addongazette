@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="Write and preview WoW patch notes for Retail, Classic and Forever. Build a local Addon Gazette API v1.1 provider.">
 <link rel="icon" href="data:,">
-<title>Provider studio · Addon Gazette</title>
+<title>Provider Studio · Addon Gazette</title>
 <script>
 // Restore the theme before the first paint, even in the standalone HTML build.
 (() => {
@@ -109,40 +109,99 @@ nav .cross-link{color:#8ce5cd;font-weight:600}
 @media(max-width:660px){nav .quickstart{display:none}}
 @media(max-width:510px){nav .api{display:none}.brand svg{width:26px}}
 @media(max-width:380px){.brand{font-size:18px;gap:4px}nav{gap:8px}nav a{font-size:12px}.brand svg{width:22px}}
-.intro{margin:36px 0 27px;gap:14px;flex-wrap:wrap}
-.intro p{color:var(--muted);margin-top:7px}
+/* Start with the author's source, then show just the relevant tool. */
+.intro{gap:20px;flex-wrap:wrap;margin:15px 0 25px}
+.intro p{color:var(--muted);margin-top:8px}
+.intro h1:focus{outline:none}
+#start .intro{margin:clamp(28px,5vw,56px) 0 32px;align-items:end}
+#start h1{font-size:clamp(40px,5vw,56px)}
+#start .eyebrow{display:flex;align-items:center;gap:7px;font:700 11px system-ui;letter-spacing:1.55px;color:var(--fixed);text-transform:uppercase;margin:0 0 10px}
+.eyebrow svg{width:15px;height:15px;fill:currentColor}
+.resume{display:grid;gap:5px;text-align:center}
+.resume small{font-size:12px}
+.paths,.resources{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.path,.resources a{color:var(--ink);text-decoration:none}
+.path{--accent:var(--teal);display:flex;flex-direction:column;align-items:start;border:1px solid var(--hair);border-radius:16px;background:var(--panel);padding:26px}
+.markdown{--accent:var(--fixed)}
+.automation{--accent:var(--improved)}
+.path-icon{color:var(--accent);border-radius:13px;background:color-mix(in srgb,var(--accent) 10%,var(--panel));display:grid;place-items:center;width:50px;height:50px;margin-bottom:20px}
+.path-icon svg{width:25px;height:25px}
+.path h2{font-size:clamp(23px,2.1vw,27px);line-height:1.16}
+.path p{color:var(--muted);font-size:15px;line-height:1.55;margin:11px 0 24px}
+.action{margin-top:auto;border-top:1px solid var(--hair);padding-top:17px;width:100%;display:flex;justify-content:space-between;align-items:center;font-size:15px;font-weight:650;color:var(--accent)}
+.action svg{width:21px;height:21px}
+.path:hover,.path:focus-visible{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 5%,var(--panel))}
+@media(prefers-reduced-motion:no-preference){
+    .path,.action svg{transition:transform .16s ease,background-color .16s ease,border-color .16s ease}
+    .path:hover{transform:translateY(-2px)}
+    .path:hover .action svg{transform:translateX(3px)}
+}
+.other{margin:40px 0 28px}
+.other h2{margin-bottom:13px}
+.resources{gap:0;border-block:1px solid var(--hair);padding:12px 0}
+.resources a{display:flex;align-items:center;gap:14px;padding:13px 20px}
+.resources a+a{border-left:1px solid var(--hair)}
+.resources span{font-size:13px;color:var(--muted)}
+.resources strong{display:block;color:var(--ink);font-size:15px;margin-bottom:3px}
+.resources svg{color:var(--teal);width:22px;height:22px}
+.resources svg:last-child{margin-left:auto;width:15px;height:15px;color:var(--muted)}
+.resources a:hover{background:var(--soft)}
+.resources a:hover strong{color:var(--teal)}
+.existing{display:flex;gap:8px 20px;align-items:baseline;flex-wrap:wrap;font-size:14px;color:var(--muted)}
+a{text-underline-offset:3px}
+
+/* Shared editor and configuration panels */
+.toolbar,.toolbar a,.guide-link{display:flex;align-items:center;gap:8px}
+.toolbar{margin-top:20px;justify-content:space-between;min-height:42px}
+.toolbar a,.guide-link{font-size:14px;font-weight:600;text-decoration:none}
+.toolbar a:hover,.guide-link:hover{text-decoration:underline}
+.toolbar svg{transform:rotate(180deg)}
 .buttons,.history{gap:9px}
-.buttons{flex-wrap:wrap}
-button.text,#fresh{background:none;border-color:transparent;color:var(--muted)}
-.layout{display:grid;grid-template-columns:1.07fr 1fr;gap:28px;align-items:start}
-.editor,.install,.preview{border-radius:16px;box-shadow:0 3px 12px #112c3006,0 1px 3px #112c3008;min-width:0}
-.editor,.install{border:1px solid var(--hair);background:var(--panel);padding:25px 29px}
-.switch{border-bottom:1px solid var(--hair);margin:-8px 0 24px;gap:26px}
-.switch button{background:transparent;border:0;border-bottom:3px solid transparent;border-radius:0;padding:7px 0 13px;color:var(--muted);font-size:16px}
-.switch button[aria-pressed=true]{border-bottom-color:var(--teal);color:var(--teal)}
-.history{padding:10px 12px;background:var(--soft);border-radius:10px;margin-bottom:22px}
-.history select{flex:1;font-weight:650;font-size:14px;min-width:0;margin:0}
-.history button{padding:6px;color:var(--teal);background:none;border:0}
-.history .text{color:var(--important)}
-.fields{display:grid;gap:15px;grid-template-columns:1fr 1.1fr 1.4fr}
-.fields label{min-width:0}
-label{font-weight:620;font-size:14px;display:block;margin:0 0 16px}
-label span,.hint,small,.install p,footer{font-weight:400;color:var(--muted);font-size:13px}
-label span{float:right}
+.buttons,.panel .bar{flex-wrap:wrap}
+button.text{background:none;border-color:transparent;color:var(--muted);padding-inline:9px}
+button.primary{background:var(--teal);color:var(--on-teal);border-color:var(--teal)}
+button.primary:hover:enabled{background:var(--primary-hover);color:var(--on-teal)}
+.layout{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:24px;align-items:start}
+.panel,.preview{border-radius:16px;min-width:0}
+.panel{border:1px solid var(--hair);background:var(--panel);padding:26px 28px;overflow-wrap:anywhere}
+.panel h2{display:flex;align-items:center;gap:11px}
+.step{font:650 14px system-ui;background:var(--soft);border:1px solid var(--hair);color:var(--teal);width:30px;height:30px;flex-shrink:0;display:grid;place-items:center;border-radius:50%}
+label{font-weight:620;font-size:14px;display:block;margin-top:16px}
+label span,.hint,small,.panel p,.panel li,footer{font-weight:400;color:var(--muted);font-size:13px}
+label span{display:inline-block;margin-left:6px}
+.panel p,.panel li{font-size:14px;line-height:1.65;margin-top:12px}
+.panel .hint{font-size:13px;line-height:1.5;margin:7px 0 0}
+.panel .save-hint{margin-top:18px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:15px}
+.pair label{min-width:0}
 textarea{resize:vertical;min-height:68px}
-.categories textarea{field-sizing:content;max-height:210px}
-.hint{margin:-7px 0 22px}
-#profile .hint{margin:8px 0 22px}
-.added{--accent:var(--new)}.changed{--accent:var(--improved)}.fixed{--accent:var(--fixed)}.important{--accent:var(--important)}
-i{display:inline-grid;place-items:center;width:20px;height:20px;background:color-mix(in srgb,var(--accent) 10%,var(--panel));font:700 15px system-ui;color:var(--accent);border-radius:5px;margin-right:8px}
-.sub{margin:25px 0 17px;border-top:1px solid var(--hair);padding-top:21px}
-aside{min-width:0;position:sticky;top:15px}
+input:read-only:not([type=file]){color:var(--muted);background:var(--page)}
+details{border-top:1px solid var(--hair);margin-top:17px;padding-top:15px}
+summary{cursor:pointer;color:var(--teal);font-size:14px;font-weight:600}
+summary small{float:right}
+.check{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:500}
+.check input{min-height:0;width:17px;height:17px;margin:0;accent-color:var(--teal)}
+.history{padding:10px 12px;background:var(--soft);border-radius:10px;margin-top:14px}
+.history select{flex:1;font-weight:650;font-size:14px;min-width:0;margin:0}
+.history .text,.group button{color:var(--important)}
+#add{color:var(--teal)}
+.sub{margin:19px 0 8px;flex-wrap:wrap;gap:6px}
+.sub label{margin:0}
+.group+.group{margin-top:15px}
+.group select,#moreKinds{width:auto;max-width:100%;margin:0;min-height:36px;font:600 14px system-ui;padding:6px 12px}
+.group select{background:var(--soft);border-color:var(--hair);color:var(--soft-ink)}
+#moreKinds{color:var(--teal);margin-top:11px;background:var(--panel)}
+.added{--accent:var(--new)}.changed{--accent:var(--improved)}.fixed,.deprecated{--accent:var(--fixed)}
+.important,.removed{--accent:var(--important)}.security{--accent:#c59fee}
+[data-theme="light"] .security{--accent:#7648a2}
+aside{min-width:0}
 .preview{background:radial-gradient(ellipse at 75% 35%,#275358,transparent 70%),#102f33;color:#faf8ec;padding:20px 25px 15px}
 .preview h2{font-size:21px}
 .toggle{border-radius:9px;background:#0c2225;padding:3px}
 .toggle button{background:none;border:none;color:#b9d1ce;min-height:31px;padding:5px 16px;font-size:13px}
 .toggle button[aria-pressed=true]{background:#f7ecd5;color:#172e31;border-radius:6px}
-article,pre{min-height:374px;max-height:490px;overflow:auto;overflow-wrap:anywhere;margin:19px 0 12px;border-radius:5px}
+article,.preview pre{min-height:265px}
+article,pre{max-height:490px;overflow:auto;overflow-wrap:anywhere;margin:19px 0 12px;border-radius:5px}
 article{box-shadow:0 6px 12px #041e213d,inset 0 0 35px #d695371c;background:var(--paper);color:var(--paper-ink);padding:24px 32px 28px;outline:1px solid #b98c4e7a;outline-offset:-9px}
 .mast,h3{color:var(--paper-title)}
 .mast{text-align:center;font:bold italic 21px var(--serif);letter-spacing:-.7px;border-bottom:3px double #8f6c39;padding-bottom:7px;margin-bottom:6px}
@@ -160,62 +219,87 @@ pre{background:#0b2024;color:#c5eadd;white-space:pre-wrap;padding:20px;font:13px
 .export{margin:17px 0}
 .export button{min-height:48px}
 #download{flex:1}
-#download,dialog .primary{background:var(--teal);color:var(--on-teal);border-color:var(--teal)}
-#download:hover:enabled,dialog .primary:hover:enabled{background:var(--primary-hover);color:var(--on-teal)}
-.install h2{font-size:20px}
-.install p{margin:9px 0 0;line-height:1.65;font-size:14px}
-.line{border-radius:8px;background:var(--soft);margin:10px 0;padding-left:13px}
+#emptyPreview{margin-top:18px;text-align:center;color:var(--paper-muted);font-size:14px}
+#changes .lines{display:block}
+.install h2{font-size:21px}
+.line{border-radius:8px;background:var(--soft);margin-top:10px;padding:0 8px 0 13px;min-height:42px}
 .line button{background:none;border-color:transparent}
 code{font:13px monospace;color:var(--soft-ink);overflow-wrap:anywhere}
 footer{text-align:center;padding:32px 0}
-#notice{background:var(--notice);color:var(--notice-ink);padding:12px 16px;margin-bottom:14px;border:1px solid var(--notice-border);border-radius:9px}
-@media(max-height:870px){aside{position:static}}
-@media(max-width:980px){.layout{gap:16px}.editor,.preview,.install{padding:18px}.fields{grid-template-columns:1fr 1fr}.fields label:last-child{grid-column:span 2}article{padding:22px}.export button{flex:auto}}
-@media(max-width:810px){.wrap{width:min(620px,93%)}.layout{display:block}aside{margin-top:16px;position:static}.intro{margin:26px 0 19px}h1{font-size:37px}.buttons button{padding:9px 11px;font-size:13px}.history{flex-wrap:wrap}.history select{flex-basis:100%}.history button{min-height:34px}.switch{gap:17px}.switch button{font-size:15px}#changes p{grid-template-columns:72px 1fr;gap:6px}#fresh{padding-left:0}article{max-height:600px}}
-@media(max-width:490px){.buttons{gap:6px}.intro .buttons button{font-size:12px;padding:6px 7px}.intro .buttons button svg{display:none}.export button{flex-basis:100%}.sub h2{font-size:20px}.preview h2{font-size:18px}.toggle button{padding:5px 11px}}
-.tools{display:flex;gap:14px;margin:0 0 22px}
-.tools button{flex:1;background:var(--soft);border-color:var(--hair);color:var(--soft-ink);min-height:54px;gap:10px;padding:10px 20px}
-.tools svg{width:20px;height:20px}
-.tools span{font-weight:400;color:var(--muted);font-size:13px;border-left:1px solid var(--border);padding-left:13px;margin-left:4px}
-.tools button::after{content:"→";margin-left:auto;font-size:19px;font-weight:400}
-input:read-only:not([type=file]){color:var(--muted);background:var(--page)}
-details{border-top:1px solid var(--hair);padding-top:13px}
-summary{cursor:pointer;color:var(--teal);font-size:14px;font-weight:600}
-details label{margin:12px 0 0}
-dialog{background:var(--panel);color:var(--ink);border:1px solid var(--hair);border-radius:16px;box-shadow:0 15px 70px #112c3029;width:min(560px,94%);padding:24px 30px 29px;max-height:92dvh;overflow-wrap:anywhere}
-dialog::backdrop{background:#0b2429a6}
-dialog .bar button{font-size:22px;font-weight:400;width:38px;min-height:36px;padding:0;border-color:transparent}
-dialog h2{font-size:26px}
-dialog p{margin:8px 0 18px;font-size:14px;color:var(--muted)}
-.template{margin-bottom:20px}
-dialog .pair{display:grid;grid-template-columns:1fr 1fr;gap:16px}
-dialog .pair label{min-width:0}
-dialog .tip,.feedback{font-size:13px;padding:11px 14px;border-radius:8px;background:var(--soft);margin:0 0 16px;color:var(--ink)}
+#notice,.panel .feedback{font-size:14px;padding:11px 14px;border:1px solid var(--notice-border);border-radius:8px;background:var(--notice);color:var(--notice-ink)}
+#notice{position:sticky;z-index:2;top:10px;margin-top:12px}
+.panel .buttons,.guide-link{margin-top:20px}
+.guide{background:linear-gradient(125deg,var(--panel),var(--page))}
+.guide ol{padding-left:22px;margin-bottom:20px}
+.guide li{padding-left:6px}
+.guide li::marker{font-weight:600;color:var(--teal)}
+.panel pre{max-height:320px;font-size:13px;padding:16px}
 #formatReport{white-space:pre-line}
-#checkFormat{margin-bottom:14px}
-dialog .feedback{background:var(--notice);color:var(--notice-ink)}
-dialog pre{min-height:0;max-height:250px;font-size:12px}
 #markdown{font:13px/1.5 monospace}
 input::file-selector-button{background:var(--soft);border:0;color:var(--soft-ink);padding:7px 10px;border-radius:5px;margin-right:10px;cursor:pointer;font-weight:600}
-@media(max-width:980px){.tools span{display:none}.tools button{padding:9px 13px;min-height:44px}}
-@media(max-width:520px){.tools{gap:7px;margin-bottom:15px}.tools button{font-size:12px;padding:6px;gap:5px}.tools button::after{display:none}.tools svg{width:15px;height:15px}dialog{padding:16px}dialog .pair{gap:9px}dialog label{font-size:13px}dialog .buttons button{flex:auto}}
-
-.categories{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:14px}
-.deprecated{--accent:var(--fixed)}.removed{--accent:var(--important)}.security{--accent:#c59fee}
-[data-theme="light"] .security{--accent:#7648a2}
-.check{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:500;color:var(--muted)}
-.check input{min-height:0;width:16px;height:16px;margin:0;accent-color:var(--teal)}
-@media(max-width:520px){.categories{grid-template-columns:1fr}}
+@media(max-width:1000px){
+    .paths,.layout{gap:14px}
+    .path,.panel,.preview{padding:19px}
+    .resources a{padding:10px 13px;gap:10px}
+    .export button{flex:auto}
+    article{padding:22px}
+    .buttons button{padding:9px 11px;font-size:13px}
+}
+@media(max-width:810px){
+    main.wrap{width:min(620px,93%)}
+    .paths,.resources,.layout{grid-template-columns:minmax(0,1fr)}
+    .path{display:grid;grid-template-columns:auto 1fr;column-gap:18px;align-items:center}
+    .path-icon{margin:0;grid-row:1/4;align-self:start;width:42px;height:42px}
+    .path p{margin:6px 0 13px;font-size:14px}
+    .action{border:0;padding:0;font-size:14px}
+    .resources a+a{border:0;border-top:1px solid var(--hair)}
+    .resources{padding:0}
+    .resources a{padding:16px 3px}
+    .other{margin:25px 0 21px}
+    .intro,#start .intro{margin:18px 0;gap:14px}
+    .resume{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+    h1{font-size:37px}
+    .buttons button{flex:auto}
+    #changes p{grid-template-columns:72px 1fr;gap:6px}
+    #fresh{padding-left:0}
+    article{max-height:600px}
+}
+@media(max-width:510px){
+    .toolbar{margin-top:12px;flex-wrap:wrap}
+    .toolbar .buttons{gap:4px}
+    .toolbar .buttons button{padding:7px 5px}
+    .toolbar .buttons svg{display:none}
+    .pair{display:block}
+    summary small{float:none;margin-left:6px}
+    .panel,.preview,.path{padding:16px}
+    .path{column-gap:12px}
+    .path h2{font-size:22px}
+    .path-icon{width:34px;height:34px;border-radius:9px}
+    .path-icon svg{width:20px;height:20px}
+    .panel h2{font-size:21px}
+    .preview h2{font-size:18px}
+    .toggle button{padding:5px 10px}
+    .export #download{flex-basis:100%}
+    .group select{padding-inline:6px}
+    .history{padding:6px;gap:3px}
+    .line button{padding-inline:8px}
+}
 </style>
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" class="icons">
   <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
-  <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V3H4v13h1"/></symbol>
+  <symbol id="copyIcon" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V3H4v13h1"/></symbol>
   <symbol id="folder" viewBox="0 0 24 24"><path d="M3 19V5h7l2 3h9v3H6l-3 8h16l3-8"/></symbol>
   <symbol id="disk" viewBox="0 0 24 24"><path d="M3 3h14l4 4v14H3zM8 3v6h8V3M7 21v-7h10v7"/></symbol>
   <symbol id="document" viewBox="0 0 24 24"><path d="M5 8V2h10l5 5v15H5v-6m10-14v6h5M2 12h11m-4-4 4 4-4 4"/></symbol>
   <symbol id="branch" viewBox="0 0 24 24"><circle cx="6" cy="5" r="3"/><circle cx="6" cy="19" r="3"/><circle cx="18" cy="7" r="3"/><path d="M6 8v8m12-6c0 5-12 1-12 6"/></symbol>
+  <symbol id="pen" viewBox="0 0 24 24"><path d="M3 21l5-1 13-13a2 2 0 0 0 0-3l-1-1a2 2 0 0 0-3 0L4 16zM14 6l4 4M4 16l4 4m5 1h8"/></symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+  <symbol id="external" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></symbol>
+  <symbol id="spark" viewBox="0 0 24 24"><path d="M10 3c1 6 2 9 8 10-6 1-7 3-8 9-1-6-2-8-8-9 6-1 7-4 8-10Zm9-1v6m-3-3h6"/></symbol>
+  <symbol id="source" viewBox="0 0 24 24"><path d="m6 6-5 6 5 6m12-12 5 6-5 6M15 2 9 22"/></symbol>
+  <symbol id="star" viewBox="0 0 24 24"><path d="m12 2 2.8 7.2L22 12l-7.2 2.8L12 22l-2.8-7.2L2 12l7.2-2.8Z"/></symbol>
 </svg>
 <svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" class="icons">
   <symbol id="book" viewBox="0 0 32 32"><path d="M16 9Q10 4 2 6v20q8-2 14 2 6-4 14-2V6Q22 4 16 9v19M6 11l6 1.5M6 16l6 1.5M6 21l6 1.5M20 12.5l6-1.5M20 17.5l6-1.5M20 22.5l6-1.5"/></symbol>
@@ -239,155 +323,263 @@ input::file-selector-button{background:var(--soft);border:0;color:var(--soft-ink
 </div></header>
 
 <main class="wrap">
-    <div class="intro">
-        <div>
-            <h1>Provider studio</h1>
-            <p>API v1.1 follows <a href="https://keepachangelog.com/en/1.1.0/" target="_blank" rel="noopener">Keep a Changelog 1.1.0</a> for structured patch notes.</p>
-        </div>
-        <div class="buttons">
-            <button id="fresh">Start fresh</button>
-            <button id="open"><svg><use href="#folder"/></svg>Open project</button>
-            <input id="upload" hidden type="file" accept=".json,application/json">
-            <button id="save"><svg><use href="#disk"/></svg>Save project</button>
-        </div>
-    </div>
-    <div class="tools">
-      <button id="importOpen"><svg><use href="#document"/></svg>Import changelog <span>Start from Markdown</span></button>
-      <button id="workflowOpen"><svg><use href="#branch"/></svg>GitHub workflow <span>Automate each release</span></button>
-    </div>
+    <noscript>Enable JavaScript to generate files locally, or use the <a href="https://github.com/simonjacknine/addongazette/blob/main/docs/QUICKSTART.md">Lua quickstart</a>.</noscript>
     <p id="notice" role="status" hidden></p>
-    <div class="layout">
-      <section class="editor" aria-label="Provider editor">
-        <div class="switch" aria-label="Edit section">
-            <button data-panel="notes" aria-pressed="true">Release notes</button>
-            <button data-panel="profile" aria-pressed="false">Addon profile</button>
+    <section id="start" class="view">
+        <div class="intro">
+            <div>
+                <p class="eyebrow"><svg aria-hidden="true"><use href="#star"/></svg>For addon developers</p>
+                <h1 tabindex="-1">Provider Studio</h1>
+                <p>Bring your patch notes into WoW. Choose one path based on where you write them.</p>
+            </div>
+            <div class="resume">
+                <button id="open"><svg aria-hidden="true"><use href="#folder"/></svg>Open project</button>
+                <input id="upload" hidden type="file" accept=".json,application/json">
+                <small>Resume a saved JSON file</small>
+            </div>
         </div>
-        <section id="notes">
-            <div class="history">
-                <select id="history" aria-label="Select a release"></select>
-                <button id="add">＋ Add release</button>
-                <button id="remove" class="text">Remove</button>
+        <div class="paths">
+            <a class="path manual" href="#write">
+                <span class="path-icon"><svg aria-hidden="true"><use href="#pen"/></svg></span>
+                <h2>Write notes here</h2>
+                <p id="writeHint">Enter a version and one change. Preview what players will see and download the Lua file.</p>
+                <span class="action"><span id="writeAction">Start fresh</span><svg aria-hidden="true"><use href="#arrow"/></svg></span>
+            </a>
+            <a class="path markdown" href="#import">
+                <span class="path-icon"><svg aria-hidden="true"><use href="#document"/></svg></span>
+                <h2>Use existing Markdown</h2>
+                <p>Import CHANGELOG.md once, review the releases and download the Lua file.</p>
+                <span class="action">Import changelog<svg aria-hidden="true"><use href="#arrow"/></svg></span>
+            </a>
+            <a class="path automation" href="#workflow">
+                <span class="path-icon"><svg aria-hidden="true"><use href="#branch"/></svg></span>
+                <h2>Automate releases</h2>
+                <p>Use GitHub Actions to build a verified addon ZIP from a changelog, annotated tag or GitHub release.</p>
+                <span class="action">GitHub workflow<svg aria-hidden="true"><use href="#arrow"/></svg></span>
+            </a>
+        </div>
+        <div class="other">
+            <h2>Working in your repository?</h2>
+            <div class="resources">
+                <a href="https://github.com/simonjacknine/addongazette/blob/main/docs/AI_START.md" target="_blank" rel="noopener">
+                    <svg aria-hidden="true"><use href="#spark"/></svg><span><strong>Use a coding assistant</strong>Get the prompt for your existing addon.</span><svg aria-hidden="true"><use href="#external"/></svg>
+                </a>
+                <a href="https://github.com/simonjacknine/addongazette/blob/main/docs/QUICKSTART.md#edit-a-plain-text-provider" target="_blank" rel="noopener">
+                    <svg aria-hidden="true"><use href="#source"/></svg><span><strong>Edit Lua directly</strong>Start from a working provider file.</span><svg aria-hidden="true"><use href="#external"/></svg>
+                </a>
+                <a href="https://github.com/simonjacknine/addongazette/blob/main/docs/GENERATION.md#add-to-an-existing-build" target="_blank" rel="noopener">
+                    <svg aria-hidden="true"><use href="#branch"/></svg><span><strong>Extend a build</strong>Add Gazette to your packaging workflow.</span><svg aria-hidden="true"><use href="#external"/></svg>
+                </a>
             </div>
-            <div class="fields">
-                <label>Release ID<input name="id" inputmode="numeric" placeholder="1"></label>
-                <label>Version<input name="version" placeholder="1.0.0"></label>
-                <label>Date<input name="date" type="date"></label>
-            </div>
-            <p class="hint" id="idHint">The highest ID is installed. Always give new updates a higher ID.</p>
-            <label class="check"><input type="checkbox" id="yanked"> Withdrawn release [YANKED]</label>
-            <label>Headline <span>Optional</span><input name="headline" placeholder="What changed?"></label>
-            <div class="sub"><h2>Changes</h2><small>One change per line</small></div>
-            <div class="categories">
-                <label class="added"><i>+</i>Added<textarea rows="2" name="added" placeholder="New features"></textarea></label>
-                <label class="changed"><i>↻</i>Changed<textarea rows="2" name="changed" placeholder="Changes in behavior"></textarea></label>
-                <label class="deprecated"><i>~</i>Deprecated<textarea rows="2" name="deprecated" placeholder="What to use instead"></textarea></label>
-                <label class="removed"><i>−</i>Removed<textarea rows="2" name="removed" placeholder="Features retired"></textarea></label>
-                <label class="fixed"><i>✓</i>Fixed<textarea rows="2" name="fixed" placeholder="Issues resolved"></textarea></label>
-                <label class="security"><i>!</i>Security<textarea rows="2" name="security" placeholder="Security updates"></textarea></label>
-            </div>
-            <label class="important"><i>!</i>Important <span>Gazette extension</span><textarea rows="2" name="important" placeholder="Anything players need to do?"></textarea></label>
-            <details id="plain">
-                <summary>Plain notes without categories</summary>
-                <label>One note per line<textarea name="lines" rows="4" placeholder="Write plain notes here and leave the categories empty."></textarea></label>
-            </details>
-        </section>
-        <section id="profile" hidden>
-            <h2>Addon details</h2>
-            <p class="hint">Optional. The provider reads the technical folder name from WoW.</p>
-            <label>Display name<input name="title" placeholder="Use the TOC title"></label>
-            <label>Author<input name="author" placeholder="Your name or team"></label>
-            <label>Category<select name="category"><option value="other">Other</option><option value="quests">Quests &amp; leveling</option><option value="combat">Combat</option><option value="interface">Interface</option><option value="utility">Utilities</option></select></label>
-            <label>Content language<input name="locale" list="locales" placeholder="e.g. enUS"></label>
-            <datalist id="locales"><option>enUS</option><option>deDE</option><option>frFR</option><option>esES</option><option>esMX</option><option>itIT</option><option>ptBR</option><option>koKR</option><option>zhCN</option><option>zhTW</option><option>ruRU</option></datalist>
-            <p class="hint">Describes the text you supply. For multiple languages use the <a href="https://github.com/simonjacknine/addongazette/tree/main/examples/Localized">localized example</a>.</p>
-            <label>Logo<input name="logo" placeholder="Media/Logo.tga or file ID"></label>
-            <label>Description<input name="description" placeholder="One line for the catalog"></label>
-            <button id="back">Continue to release notes →</button>
-        </section>
-      </section>
-      <aside>
-        <section class="preview">
-            <div class="bar"><h2>Live preview</h2><div class="toggle"><button id="showNotes" aria-pressed="true">Notes</button><button id="showLua" aria-pressed="false">Lua</button></div></div>
-            <article id="paper">
-                <div class="mast">The Gazette</div>
-                <div class="edition"><span id="previewVersion"></span><span id="previewDate"></span></div>
-                <h3 id="previewTitle"></h3><div id="byline"></div>
-                <div class="ornament"><b>◆</b></div>
-                <h4 id="previewHeadline"></h4><div id="changes"></div>
-            </article>
-            <pre id="code" tabindex="0" hidden></pre>
-            <div id="status" role="status"></div>
-        </section>
-        <div class="buttons export"><button id="download"><svg><use href="#down"/></svg>Download Lua</button>
-            <button id="exportLog"><svg><use href="#down"/></svg>Export Markdown</button>
-            <button id="copy"><svg><use href="#copy"/></svg>Copy Lua</button></div>
-        <section class="install"><h2>Install in your addon</h2>
-            <p>Save <code>GazetteProvider.lua</code> beside your TOC. Add this line to its file list.</p>
-            <div class="line"><code>GazetteProvider.lua</code><button id="toc" aria-label="Copy TOC line"><svg><use href="#copy"/></svg></button></div>
-            <p>Gazette targets <a href="https://github.com/simonjacknine/addongazette#install" target="_blank" rel="noopener">five live clients</a>. Keep your own Interface values and list the file once in each supported TOC.</p>
-            <p>Reload and run <code>/gazette check MyAddon</code> with your folder name. Save the project JSON to keep your history for the next update.</p>
-            <p>Already published? <a href="https://github.com/simonjacknine/addongazette/issues/new?template=directory.yml" target="_blank" rel="noopener">List your addon</a> once. Future releases need no new submission.</p>
-        </section>
-      </aside>
+        </div>
+        <div class="existing">
+            <span>Already shipping <code>GazetteProvider.lua</code>?</span>
+            <a href="https://github.com/simonjacknine/addongazette/blob/main/docs/VALIDATION.md#local-check" target="_blank" rel="noopener">Validate your provider</a>
+            <a href="https://github.com/simonjacknine/addongazette/blob/main/docs/GENERATION.md#migrate-a-provider" target="_blank" rel="noopener">Keep your release IDs when switching tools</a>
+        </div>
+    </section>
+    <div class="toolbar" hidden>
+        <a href="#start"><svg aria-hidden="true"><use href="#arrow"/></svg>All options</a>
+        <div class="buttons" id="projectActions" hidden>
+            <button id="fresh" class="text">Start fresh</button>
+            <button id="save"><svg aria-hidden="true"><use href="#disk"/></svg>Save project</button>
+        </div>
+        <a id="resumeEditor" href="#write" hidden>Resume editing →</a>
     </div>
-    <footer>Addon Gazette 1.3.1 &nbsp;·&nbsp; API v1.1 &nbsp;·&nbsp; Everything runs in this browser. Download your project before closing the page.</footer>
+    <section id="write" class="view" hidden>
+        <div class="intro">
+            <div>
+                <h1 tabindex="-1" id="editorTitle">Write release notes</h1>
+                <p id="editorHint">All you need is a version and one change. Studio assigns the release ID for you.</p>
+            </div>
+            <a id="returnImport" href="#import" hidden>Back to Markdown</a>
+        </div>
+        <div class="layout">
+            <section class="editor panel" aria-label="Provider editor">
+                <div class="bar">
+                    <h2><span class="step">1</span>Release notes</h2>
+                    <button id="add" class="text">＋ Add release</button>
+                </div>
+                <div class="history" hidden>
+                    <select id="history" aria-label="Select a release"></select>
+                    <button id="remove" class="text">Remove</button>
+                </div>
+                <label>Version<input name="version" placeholder="1.0.0" required spellcheck="false"></label>
+                <div class="sub"><label for="note0">Changes</label><small>One change per line</small></div>
+                <div id="groups"></div>
+                <template id="noteGroup">
+                    <div class="group">
+                        <div class="bar">
+                            <select aria-label="Note type"></select>
+                            <button class="text" aria-label="Remove category">Remove</button>
+                        </div>
+                        <textarea rows="4" placeholder="Describe what changed for players."></textarea>
+                    </div>
+                </template>
+                <select id="moreKinds" aria-label="Add category" hidden></select>
+                <p class="hint" id="kindHint">Keep plain text or choose a category such as Added or Fixed.</p>
+                <details id="settings">
+                    <summary>Release settings <small>Optional</small></summary>
+                    <label>Headline<input name="headline" placeholder="What changed?"></label>
+                    <div class="pair">
+                        <label>Date<input name="date" type="date"></label>
+                        <label>Release ID<input name="id" inputmode="numeric" placeholder="1" aria-describedby="idHint"></label>
+                    </div>
+                    <p class="hint" id="idHint"></p>
+                    <label class="check"><input type="checkbox" id="yanked"> Withdrawn release [YANKED]</label>
+                    <p class="hint">Only older releases can be withdrawn.</p>
+                </details>
+                <details id="profile">
+                    <summary>Addon profile <small>Optional</small></summary>
+                    <p class="hint">WoW supplies your addon folder name. Add details here to customize the catalog listing.</p>
+                <label>Display name<input name="title" placeholder="Use the TOC title"></label>
+                <label>Author<input name="author" placeholder="Your name or team"></label>
+                <label>Category<select name="category"><option value="other">Other</option><option value="quests">Quests &amp; leveling</option><option value="combat">Combat</option><option value="interface">Interface</option><option value="utility">Utilities</option></select></label>
+                <label>Content language<input name="locale" list="locales" placeholder="e.g. enUS"></label>
+                <datalist id="locales"><option>enUS</option><option>deDE</option><option>frFR</option><option>esES</option><option>esMX</option><option>itIT</option><option>ptBR</option><option>koKR</option><option>zhCN</option><option>zhTW</option><option>ruRU</option></datalist>
+                <p class="hint">Describes the text you supply. For multiple languages use the <a href="https://github.com/simonjacknine/addongazette/tree/main/examples/Localized">localized example</a>.</p>
+                <label>Logo<input name="logo" placeholder="Media/Logo.tga or file ID"></label>
+                <label>Description<input name="description" placeholder="One line for the catalog"></label>
+                </details>
+                <p class="hint save-hint">Use <strong>Save project</strong> to keep your history in a JSON file for the next update.</p>
+            </section>
+            <aside>
+                <section class="preview">
+                    <div class="bar"><h2>Live preview</h2><div class="toggle"><button id="showNotes" aria-pressed="true">Notes</button><button id="showLua" aria-pressed="false">Lua</button></div></div>
+                    <article id="paper">
+                        <div class="mast">The Gazette</div>
+                        <div class="edition"><span id="previewVersion"></span><span id="previewDate"></span></div>
+                        <h3 id="previewTitle"></h3><div id="byline"></div>
+                        <div class="ornament"><b>◆</b></div>
+                        <h4 id="previewHeadline"></h4><div id="changes"></div>
+                        <p id="emptyPreview">Your changes will appear here as you type.</p>
+                    </article>
+                    <pre id="code" tabindex="0" hidden></pre>
+                    <div id="status" role="status"></div>
+                </section>
+                <div class="buttons export">
+                    <button id="download" class="primary" disabled><svg aria-hidden="true"><use href="#down"/></svg>Download Lua</button>
+                    <button id="copy" disabled><svg aria-hidden="true"><use href="#copyIcon"/></svg>Copy Lua</button>
+                    <button id="exportLog" class="text" disabled>Export Markdown</button>
+                </div>
+                <section class="install panel">
+                    <h2><span class="step">2</span>Install &amp; test</h2>
+                    <p>Save <code>GazetteProvider.lua</code> next to your addon's <code>.toc</code> and include both in the ZIP. Add this line once to each supported TOC.</p>
+                    <div class="line"><code id="tocLine">GazetteProvider.lua</code><button id="toc" aria-label="Copy TOC line"><svg aria-hidden="true"><use href="#copyIcon"/></svg></button></div>
+                    <p>Enable both addons and run <code>/reload</code>. Replace <code>MyAddon</code> with your folder name. Look for <strong>ready</strong> and your version.</p>
+                    <div class="line"><code>/gazette check MyAddon</code></div>
+                    <p>Gazette stays optional for players. Keep your existing Interface values. <a href="https://github.com/simonjacknine/addongazette/issues/new?template=directory.yml" target="_blank" rel="noopener">List your addon</a> once it’s published.</p>
+                </section>
+            </aside>
+        </div>
+    </section>
+    <section id="import" class="view" hidden>
+        <div class="intro">
+            <div>
+                <h1 tabindex="-1">Import changelog</h1>
+                <p>Start from Markdown. Review the releases in the editor, then download your Lua file.</p>
+            </div>
+        </div>
+        <div class="layout">
+            <section class="panel">
+                <h2>Choose a file or paste text</h2>
+                <label>Markdown file<input type="file" id="markdownFile" accept=".md,text/markdown,text/plain"></label>
+                <label>Changelog<textarea id="markdown" rows="8" spellcheck="false" placeholder="Paste Markdown here or load the example template."></textarea></label>
+                <details>
+                    <summary>Import settings <small>Optional</small></summary>
+                    <div class="pair">
+                        <label>Target version<input id="importTag" placeholder="Latest version"></label>
+                        <label>Content language<input id="importLocale" list="locales" value="enUS"></label>
+                    </div>
+                </details>
+                <p id="formatReport" class="feedback" role="status" hidden></p>
+                <p id="importError" class="feedback" role="alert" hidden></p>
+                <div class="buttons">
+                    <button class="primary" id="importApply">Import into editor<svg aria-hidden="true"><use href="#arrow"/></svg></button>
+                    <button id="checkFormat">Check format</button>
+                </div>
+            </section>
+            <section class="panel guide">
+                <h2>Changelog example</h2>
+                <p>Use a simple list or group changes by <a href="https://keepachangelog.com/en/1.1.0/" target="_blank" rel="noopener">Keep a Changelog</a> category. Each published X.Y.Z version gets an automatic ID.</p>
+                <pre>## [1.1.0] - 2026-12-12
+### Added
+- Track nearby quests on your map.
+
+## 1.0.0
+- First release.</pre>
+                <p>Try the full template with all six categories and an unpublished draft.</p>
+                <div class="buttons">
+                    <button id="template">Use template</button>
+                    <button id="saveTemplate" class="text"><svg aria-hidden="true"><use href="#down"/></svg>Download template</button>
+                </div>
+                <p>To add a title, place <code>headline: Your title</code> just below a version heading. A full import keeps <code>[Unreleased]</code> in JSON and Markdown only.</p>
+                <p>Already shipping a provider? <a href="https://github.com/simonjacknine/addongazette/blob/main/docs/GENERATION.md#migrate-a-provider" target="_blank" rel="noopener">Keep your existing IDs when switching tools</a>.</p>
+            </section>
+        </div>
+    </section>
+    <section id="workflow" class="view" hidden>
+        <div class="intro">
+            <div>
+                <h1 tabindex="-1">GitHub workflow</h1>
+                <p>Set up GitHub Actions once. It reads your release notes and builds the addon ZIP for you. You can skip the editor.</p>
+            </div>
+        </div>
+        <div class="layout">
+            <section class="panel">
+                <h2><span class="step">1</span>Configure your workflow</h2>
+                <div class="pair">
+                    <label>Addon folder<input id="workflowAddon" placeholder="MyAddon" required spellcheck="false"></label>
+                    <label>Content language<input id="workflowLocale" list="locales" value="enUS"></label>
+                </div>
+                <p class="hint">Enter the folder name at the root of your repository. It must match your .toc filename.</p>
+                <label>Release source<select id="workflowSource">
+                    <option value="changelog">Changelog on a version tag</option>
+                    <option value="tag">Annotated Git tag</option>
+                    <option value="github">Published GitHub release</option>
+                </select></label>
+                <p class="hint" id="sourceHint"></p>
+                <details id="changelogSettings">
+                    <summary>Changelog settings <small>Optional</small></summary>
+                    <label>Changelog path<input id="workflowLog" value="CHANGELOG.md" spellcheck="false"></label>
+                    <label>Keep a Changelog format check<select id="workflowCheck">
+                        <option value="off">Off</option><option value="warn">Report warnings</option>
+                        <option value="strict">Stop on warnings</option></select></label>
+                </details>
+                <details>
+                    <summary>Languages and hotfix tags <small>Optional</small></summary>
+                    <label>Translations <span>One locale and file per line</span><textarea rows="2" id="workflowTranslations" placeholder="esES=CHANGELOG.es.md" spellcheck="false"></textarea></label>
+                    <label>Regional aliases <span>One client and content locale per line</span><textarea rows="2" id="workflowAliases" placeholder="esMX=esES" spellcheck="false"></textarea></label>
+                    <label>Tag suffix to remove <span>Optional</span><input id="workflowSuffix" placeholder="-hotfix" spellcheck="false"></label>
+                </details>
+                <details>
+                    <summary>List your addon after publishing <small>Optional</small></summary>
+                    <label>CurseForge project ID <span>Optional</span><input id="workflowProject" inputmode="numeric" placeholder="Your numeric project ID"></label>
+                    <p>Get a prefilled form in your workflow summary. Submit it once after publishing. Already listed? Skip this step.</p>
+                </details>
+                <p id="workflowStatus" class="feedback" role="status" hidden></p>
+                <div class="buttons">
+                    <button class="primary" id="workflowSave" disabled><svg aria-hidden="true"><use href="#down"/></svg>Download workflow</button>
+                    <button id="workflowCopy" disabled><svg aria-hidden="true"><use href="#copyIcon"/></svg>Copy YAML</button>
+                </div>
+                <details id="workflowDetails" hidden><summary>Preview workflow</summary><pre id="yaml" tabindex="0"></pre></details>
+            </section>
+            <section class="panel guide">
+                <h2><span class="step">2</span>Add to GitHub</h2>
+                <ol>
+                    <li>Save the workflow in your repository at <code>.github/workflows/provider-generate.yml</code>.</li>
+                    <li>List <code>GazetteProvider.lua</code> once in <code id="workflowToc">MyAddon/MyAddon.toc</code>. Set the TOC version to <code>@project-version@</code> or the final version.</li>
+                    <li id="workflowTip"></li>
+                    <li>Download the verified ZIP from the run’s artifacts. You control when and where to publish it.</li>
+                </ol>
+                <p>Install the addon and Gazette, reload WoW and run <code id="workflowCommand">/gazette check MyAddon</code>.</p>
+                <p>Already shipping a provider? <a href="https://github.com/simonjacknine/addongazette/blob/main/docs/GENERATION.md#migrate-a-provider" target="_blank" rel="noopener">Keep your existing IDs</a>.</p>
+                <a class="guide-link" href="https://github.com/simonjacknine/addongazette/blob/main/docs/GENERATION.md" target="_blank" rel="noopener">Full setup guide <svg aria-hidden="true"><use href="#external"/></svg></a>
+            </section>
+        </div>
+    </section>
+    <footer>Addon Gazette 1.3.1 &nbsp;·&nbsp; API v1.1 &nbsp;·&nbsp; Files are generated locally in your browser.</footer>
 </main>
-<dialog id="importDialog" aria-labelledby="importTitle">
-    <div class="bar"><h2 id="importTitle">Import changelog</h2><button class="close" aria-label="Close">×</button></div>
-    <p>The importer preserves all six <a href="https://keepachangelog.com/en/1.1.0/" target="_blank" rel="noopener">Keep a Changelog 1.1.0</a> categories. Simple lists also work. Each X.Y.Z version gets a numeric ID. The generated Lua file omits <code>[Unreleased]</code>. A full import keeps drafts in JSON and Markdown exports.</p>
-    <div class="buttons template">
-        <button id="template">Use template</button>
-        <button id="saveTemplate"><svg><use href="#down"/></svg>Download template</button>
-    </div>
-    <p class="hint">For an optional title, put <code>headline: Your title</code> just below a version heading and before its changes.</p>
-    <label class="file">Choose a Markdown file<input type="file" id="markdownFile" accept=".md,text/markdown,text/plain"></label>
-    <label>Or paste your notes<textarea id="markdown" rows="7" spellcheck="false" placeholder="## [1.1.0] - 2026-12-12&#10;### Added&#10;- Mark nearby quests on the map.&#10;&#10;## 1.0.0&#10;- First release."></textarea></label>
-    <div class="pair">
-        <label>Target version<input id="importTag" placeholder="Latest version"></label>
-        <label>Content language<input id="importLocale" list="locales" value="enUS"></label>
-    </div>
-    <p class="tip">Already published a provider? <a href="https://github.com/simonjacknine/addongazette/blob/main/docs/GENERATION.md#migrate-a-provider" target="_blank" rel="noopener">Keep your existing IDs during migration.</a></p>
-    <button id="checkFormat">Check format</button>
-    <p id="formatReport" class="feedback" role="status" hidden></p>
-    <p class="feedback" id="importError" role="alert" hidden></p>
-    <div class="buttons"><button class="primary" id="importApply">Import into editor</button><button class="close">Cancel</button></div>
-</dialog>
-<dialog id="workflowDialog" aria-labelledby="workflowTitle">
-    <div class="bar"><h2 id="workflowTitle">GitHub workflow</h2><button class="close" aria-label="Close">×</button></div>
-    <p>Generate, validate and package a provider on every release. This workflow reads the notes in your repository. It runs independently of the editor project.</p>
-    <div class="pair">
-        <label>Addon folder<input id="workflowAddon" value="MyAddon" spellcheck="false"></label>
-        <label>Content language<input id="workflowLocale" list="locales" value="enUS"></label>
-    </div>
-    <label>Release source<select id="workflowSource">
-        <option value="changelog">Changelog on a version tag</option>
-        <option value="tag">Annotated Git tag</option>
-        <option value="github">Published GitHub release</option>
-    </select></label>
-    <label id="workflowCheckLabel">Keep a Changelog format check<select id="workflowCheck">
-        <option value="off">Off</option><option value="warn">Report warnings</option>
-        <option value="strict">Stop on warnings</option></select></label>
-    <label id="workflowPath">Changelog path<input id="workflowLog" value="CHANGELOG.md" spellcheck="false"></label>
-    <details>
-        <summary>Translations, regional aliases and hotfix tags</summary>
-        <label>Translations <span>One locale and file per line</span><textarea rows="2" id="workflowTranslations" placeholder="esES=CHANGELOG.es.md" spellcheck="false"></textarea></label>
-        <label>Regional aliases <span>One client and content locale per line</span><textarea rows="2" id="workflowAliases" placeholder="esMX=esES" spellcheck="false"></textarea></label>
-        <label>Tag suffix to remove <span>Optional</span><input id="workflowSuffix" placeholder="-hotfix" spellcheck="false"></label>
-    </details>
-    <details>
-        <summary>List your addon after publishing</summary>
-        <label>CurseForge project ID <span>Optional</span><input id="workflowProject" inputmode="numeric" placeholder="Your numeric project ID"></label>
-        <p>Get a prefilled form in your workflow summary. Submit it once after publishing. Already listed? Skip this step.</p>
-    </details>
-    <p id="workflowTip" class="tip"></p>
-    <details id="workflowDetails"><summary>Preview workflow</summary><pre id="yaml" tabindex="0"></pre></details>
-    <p>Save as <code>.github/workflows/provider-generate.yml</code>. The verified ZIP will appear in the run’s artifacts. <a href="https://github.com/simonjacknine/addongazette/blob/main/docs/GENERATION.md" target="_blank" rel="noopener">Setup guide</a></p>
-    <p class="feedback" id="workflowStatus" role="status" hidden></p>
-    <div class="buttons">
-        <button class="primary" id="workflowSave"><svg><use href="#down"/></svg>Download workflow</button>
-        <button id="workflowCopy"><svg><use href="#copy"/></svg>Copy YAML</button>
-    </div>
-</dialog>
 <script>
 const GAZETTE_ADAPTER = "-- Addon Gazette API v1.1. The host addon also works without Gazette.\n-- Structured changes follow Keep a Changelog 1.1.0 (https://keepachangelog.com/en/1.1.0/).\n-- Use added, changed, deprecated, removed, fixed or security. Gazette also supports important.\nlocal addonName = ...\nlocal api = _G.AddonGazette\nif api == nil and C_AddOns and C_AddOns.DoesAddOnExist then\n    if not C_AddOns.DoesAddOnExist(\"AddonGazette\") then return end\n    if C_AddOns.GetAddOnEnableState and C_AddOns.GetAddOnEnableState(\"AddonGazette\") == 0 then return end\nend\n\nlocal installed\n-- A generator can prefill IDs of withdrawn releases outside the bundled history.\nlocal yankedIds = {--[[trimmed withdrawals]]}\nlocal count, last = 0, 0\nfor index, release in pairs(releases) do\n    count = count + 1\n    if type(index) ~= \"number\" or index < 1 or index % 1 ~= 0 then\n        last = math.huge\n    elseif index > last then\n        last = index\n    end\n    if type(release) ~= \"table\" or type(release.id) ~= \"number\" then\n        installed = nil\n        break\n    end\n    if release.yanked then yankedIds[#yankedIds + 1] = release.id end\n    if not installed or release.id > installed.id then installed = release end\nend\n\n-- Derive a plain text fallback only when the author did not supply one.\nlocal function addFallback(release)\n    if release.lines ~= nil then return end\n    local items = release.changes or release.blocks\n    local lines = {}\n    if type(items) == \"table\" then\n        for i, item in ipairs(items) do\n            if type(item) == \"table\" then lines[i] = item.text end\n        end\n    elseif type(release.markdown) == \"string\" then\n        for raw in release.markdown:gmatch(\"[^\\r\\n]+\") do\n            local line = raw:gsub(\"\\t\", \" \"):gsub(\"^#+ +\", \"\"):gsub(\"%*%*([^*]+)%*%*\", \"%1\")\n            if line:find(\"%S\") then lines[#lines+1] = line end\n        end\n    end\n    release.lines = lines\nend\n\nlocal provider = {\n    profile = profile,\n    yankedIds = yankedIds,\n    schemaVersion = 1.1,\n    currentReleaseId = installed and installed.id,\n    currentVersion = installed and installed.version,\n    getReleases = function(after)\n        -- Let Gazette report invalid array keys instead of truncating at a gap.\n        if count ~= last then return releases end\n        local result = {}\n        for _, release in ipairs(releases) do\n            if after == nil or release.id > after then\n                addFallback(release)\n                result[#result + 1] = release\n            end\n        end\n        return result\n    end,\n}\n\nif type(api) == \"table\" and api.apiVersion == 1 and (api.apiMinorVersion or 0) >= 1\n    and type(api.Register) == \"function\" then\n    return api.Register(addonName, provider)\nelseif api == nil then\n    local queue = _G.AddonGazettePendingV1\n    if queue == nil then\n        queue = {}\n        _G.AddonGazettePendingV1 = queue\n    end\n    if type(queue) == \"table\" then queue[#queue + 1] = {addonName, provider} end\nend\n\n--[[\nMIT License\n\nCopyright (c) 2026 SimonJackNine\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n]]\n";
 const GAZETTE_TEMPLATE = "# Changelog\n\nAll notable changes to this example addon are documented here.\n\n<!-- Replace OWNER/REPOSITORY, dates, version policy and examples before publishing. -->\n\nThe format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).\nThis example uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).\n\n## [Unreleased]\n\n### Added\n\n- Preview a route before importing it.\n\n## [1.1.0] - 2026-12-10\n\n### Added\n\n- Save map filters per character.\n\n### Changed\n\n- Map pins now appear in alphabetical order.\n\n### Deprecated\n\n- The command `/pins` will be retired in version 2.0. Use `/mapnotes` instead.\n\n### Removed\n\n- The duplicate reset button on the map has been removed. Reset is still available in settings.\n\n### Fixed\n\n- A saved filter now survives a UI reload.\n\n### Security\n\n- Imported notes are displayed as plain text to prevent misleading links.\n\n## [1.0.0] - 2026-11-02\n\n### Added\n\n- Add personal notes to the world map.\n\n[unreleased]: https://github.com/OWNER/REPOSITORY/compare/v1.1.0...HEAD\n[1.1.0]: https://github.com/OWNER/REPOSITORY/compare/v1.0.0...v1.1.0\n[1.0.0]: https://github.com/OWNER/REPOSITORY/releases/tag/v1.0.0\n";
@@ -1073,13 +1265,93 @@ if (typeof module!=="undefined") {
     const g = GazetteGenerator;
     const el = id => document.getElementById(id);
     const input = key => document.querySelector('[name="' + key + '"]');
-    let project = {
-        profile:{title:"Quest Atlas",author:"Northwind",category:"quests",locale:"enUS"},
-        releases:[{id:"1",version:"1.0.0",headline:"Find your way through the Barrens",
-            added:"Track nearby quests on your map.", changed:"Filter quests by zone and level.",
-            fixed:"Map pins now stay in place after a reload."}]
-    };
-    let active = 0, dirty = false;
+    const releaseFields = ["id","version","date","headline"];
+    const blankProject = () => ({profile:{},releases:[{id:"1"}]});
+    let project = blankProject();
+    let active = 0, dirty = false, started = false, imported = false;
+
+    // Routes change the visible tools only. Keep each draft alive until explicitly replaced.
+    function navigate() {
+        const hash = location.hash.slice(1);
+        const route = ["write","import","workflow"].includes(hash) ? hash : "start";
+        for (const view of document.querySelectorAll(".view")) view.hidden = view.id !== route;
+        document.querySelector(".toolbar").hidden = route === "start";
+        el("projectActions").hidden = route !== "write";
+        el("resumeEditor").hidden = !started || route === "write";
+        el("writeAction").textContent = started ? "Resume editing" : "Start fresh";
+        el("writeHint").textContent = started
+            ? "Continue your current project. Your notes and addon profile are still here."
+            : "Enter a version and one change. Preview what players will see and download the Lua file.";
+        notice("");
+        if (hash) el(route).querySelector("h1").focus({preventScroll:true});
+        window.scrollTo(0,0);
+    }
+    window.addEventListener("hashchange", navigate);
+
+    function changed() {
+        started = dirty = true;
+        notice("");
+        render();
+    }
+
+    const noteTypes = ["lines", ...g.kinds];
+    const typeLabel = key => key === "lines" ? "Plain text" : key[0].toUpperCase()+key.slice(1);
+
+    // Rebuild controls only when the chosen categories change, never while typing.
+    function showGroups(keys) {
+        const row = project.releases[active];
+        const available = g.kinds.filter(key => !keys.includes(key));
+        el("groups").replaceChildren();
+        for (const [index,key] of keys.entries()) {
+            const group = el("noteGroup").content.firstElementChild.cloneNode(true);
+            const select = group.querySelector("select");
+            const remove = group.querySelector("button");
+            const text = group.querySelector("textarea");
+            const choices = keys.length === 1 ? noteTypes : [key,...available];
+            select.replaceChildren(...choices.map(k => new Option(typeLabel(k),k)));
+            select.value = key;
+            text.id = "note" + index;
+            text.name = key;
+            text.setAttribute("aria-label", typeLabel(key) + " notes");
+            text.value = row[key] || "";
+            text.oninput = () => {
+                row[key] = text.value;
+                changed();
+            };
+            select.onchange = () => {
+                const next = select.value;
+                row[next] = text.value;
+                delete row[key];
+                // Preserve repeated changelog sections when relabelling a group.
+                if (row.order) row.order = row.order.split(" ").map(k => k === key ? next : k).join(" ");
+                showGroups(keys.map(k => k === key ? next : k));
+                changed();
+                el(text.id).focus();
+            };
+            remove.hidden = keys.length === 1;
+            remove.onclick = () => {
+                if (text.value.trim() && !confirm("Remove these " + typeLabel(key) + " notes?")) return;
+                delete row[key];
+                showGroups(keys.filter(k => k !== key));
+                changed();
+                el("note" + Math.max(0,index-1)).focus();
+            };
+            el("groups").append(group);
+        }
+        const plain = keys.includes("lines");
+        el("moreKinds").hidden = plain || !available.length;
+        el("moreKinds").replaceChildren(new Option("＋ Add category",""),
+            ...available.map(key => new Option(typeLabel(key),key)));
+        el("moreKinds").firstChild.disabled = true;
+        el("moreKinds").onchange = e => {
+            showGroups([...keys,e.target.value]);
+            el("note" + keys.length).focus();
+        };
+        el("kindHint").textContent = plain
+            ? "Keep plain text or choose a category such as Added or Fixed."
+            : "Only add categories you need. Changing the category keeps your text.";
+    }
+
     function notice(message) {
         el("notice").hidden = !message;
         el("notice").textContent = message;
@@ -1090,8 +1362,6 @@ if (typeof module!=="undefined") {
         el("history").replaceChildren(...releases.map((row,i) =>
             new Option("#" + (row.id || "?") + "  ·  " + (row.version || "Draft")+(row.yanked ? " [YANKED]" : ""), i)));
         el("history").value = active;
-        el("add").disabled = releases.length >= 256;
-        el("remove").disabled = releases.length === 1;
         el("previewTitle").textContent = profile.title || "Your addon";
         el("previewVersion").textContent = "Version " + (r.version || "—")+(r.yanked ? " [YANKED]" : "");
         el("previewDate").textContent = r.date || "";
@@ -1100,39 +1370,51 @@ if (typeof module!=="undefined") {
         el("changes").replaceChildren();
         for (const {kind,text} of g.items(r).slice(0,192)) {
             const p = document.createElement("p");
-            const b = document.createElement("b");
             p.className = kind;
-            b.textContent = kind==="lines" ? "Note" : kind[0].toUpperCase()+kind.slice(1);
-            p.append(b, text);
+            if (kind !== "lines") {
+                const b = document.createElement("b");
+                b.textContent = typeLabel(kind);
+                p.append(b);
+            }
+            p.append(text);
             el("changes").append(p);
         }
         const {errors,lua} = g.build(project,GAZETTE_ADAPTER);
         const invalid = errors.length > 0;
-        el("status").classList.toggle("invalid", invalid);
-        el("status").textContent = invalid ? errors[0] :
+        const hasNotes = el("changes").childElementCount > 0;
+        el("emptyPreview").hidden = hasNotes;
+        el("history").parentElement.hidden = releases.length === 1;
+        el("add").hidden = invalid && releases.length === 1;
+        el("add").disabled = invalid || releases.length >= 256;
+
+        let prompt = "";
+        if (!r.version?.trim()) prompt = hasNotes ? "Enter a version to continue." : "Enter a version and one change to download Lua.";
+        else if (!hasNotes) prompt = "Add at least one change to continue.";
+        el("status").classList.toggle("invalid", invalid && !prompt);
+        el("status").textContent = invalid ? prompt || errors[0] :
             "✓  Ready to export  ·  " + releases.length + (releases.length===1 ? " release" : " releases") +
             "  ·  Installed ID " + Math.max(...releases.map(row => Number(row.id)));
-        el("code").textContent = lua || errors.slice(0,12).join("\n");
+        el("code").textContent = lua || prompt || errors.slice(0,12).join("\n");
         el("exportLog").disabled = el("copy").disabled = el("download").disabled = invalid;
     }
     function edit(index) {
         active = index;
+        const row = project.releases[active];
         for (const key of g.profileKeys) input(key).value = project.profile[key] || (key==="category" ? "other" : "");
-        for (const key of g.releaseKeys) input(key).value = project.releases[active][key] || "";
-        el("yanked").checked = Boolean(project.releases[active].yanked);
+        for (const key of releaseFields) input(key).value = row[key] || "";
+        el("yanked").checked = Boolean(row.yanked);
         input("id").readOnly = project.idStrategy==="numeric";
         el("idHint").textContent = input("id").readOnly
             ? "Automatic ID from X.Y.Z. Use a higher version for each new release."
             : "The highest ID is installed. Always give new updates a higher ID.";
-        el("plain").open = Boolean(project.releases[active].lines);
+        el("editorTitle").textContent = imported ? "Review imported notes" : "Write release notes";
+        el("editorHint").textContent = imported
+            ? "Check your imported releases, then download Lua. Studio assigns IDs from the version numbers."
+            : "All you need is a version and one change. Studio assigns the release ID for you.";
+        el("returnImport").hidden = !imported;
+        const keys = [...new Set(g.items(row).map(item => item.kind))];
+        showGroups(keys.length ? keys : ["lines"]);
         render();
-    }
-    function selectPanel(panel) {
-        for (const button of document.querySelectorAll("[data-panel]")) {
-            const selected = panel === button.dataset.panel;
-            button.setAttribute("aria-pressed",selected);
-            el(button.dataset.panel).hidden = !selected;
-        }
     }
     const showLua = toggle => {
         el("showLua").setAttribute("aria-pressed",toggle);
@@ -1140,56 +1422,50 @@ if (typeof module!=="undefined") {
         el("paper").hidden = toggle;
         el("code").hidden = !toggle;
     };
-    for (const button of document.querySelectorAll("[data-panel]")) {
-        button.onclick = () => selectPanel(button.dataset.panel);
-    }
-    for (const key of [...g.releaseKeys,...g.profileKeys]) {
+    for (const key of [...releaseFields,...g.profileKeys]) {
         input(key).oninput = event => {
             const row = g.profileKeys.includes(key) ? project.profile : project.releases[active];
             row[key] = event.target.value;
             if (key==="version" && project.idStrategy==="numeric") {
                 row.id = input("id").value = g.autoId(row.version);
             }
-            notice("");
-            dirty = true;
-            render();
+            changed();
         };
     }
     el("yanked").onchange = e => {
         if (e.target.checked) project.releases[active].yanked="true";
         else delete project.releases[active].yanked;
-        dirty = true;
-        render();
+        changed();
     };
-    el("back").onclick = () => selectPanel("notes");
     el("showNotes").onclick = () => showLua(false);
     el("showLua").onclick = () => showLua(true);
     el("history").onchange = e => edit(Number(e.target.value));
     el("add").onclick = () => {
         const highest = Math.max(0,...project.releases.map(r => Number(r.id)||0));
         project.releases.push({id:project.idStrategy==="numeric" ? "" : String(highest+1)});
-        dirty = true;
+        started = dirty = true;
         edit(project.releases.length-1);
         input("version").focus();
     };
     el("remove").onclick = () => {
         if (!confirm("Remove this release from the project? Keep previously published releases for new installs.")) return;
         project.releases.splice(active,1);
-        dirty = true;
+        started = dirty = true;
         edit(Math.max(active-1,0));
     };
 
-    function replace(data) {
+    function replace(data, source) {
         if (dirty && !confirm("Discard unsaved project changes?")) return;
         project = data;
-        dirty = false;
-        notice("");
-        selectPanel("notes");
+        started = source !== "fresh";
+        imported = dirty = source === "import";
+        el("profile").open = el("settings").open = false;
         showLua(false);
         edit(project.releases.length-1);
-        return true;
+        if (location.hash === "#write") navigate();
+        else location.hash = "write";
     }
-    el("fresh").onclick = () => replace({profile:{},releases:[{id:"1"}]});
+    el("fresh").onclick = () => replace(blankProject(),"fresh");
     el("open").onclick = () => el("upload").click();
     el("upload").onchange = async event => {
         const file = event.target.files[0];
@@ -1197,7 +1473,7 @@ if (typeof module!=="undefined") {
         event.target.value = "";
         try {
             if (file.size > 16*1024*1024) throw Error();
-            replace(g.openProject(await file.text()));
+            replace(g.openProject(await file.text()),"file");
         } catch {
             notice("Could not open this file. Choose a Gazette project JSON file up to 16 MiB.");
         }
@@ -1234,24 +1510,16 @@ if (typeof module!=="undefined") {
         }
     }
     el("copy").onclick = () => copy(el("code"));
-    el("toc").onclick = () => copy(document.querySelector(".line code"));
+    el("toc").onclick = () => copy(el("tocLine"));
     function feedback(id,message) {
         el(id).textContent=message;
         el(id).hidden=!message;
     }
-    for (const button of document.querySelectorAll("dialog .close")) {
-        button.onclick=()=>button.closest("dialog").close();
-    }
-    el("importOpen").onclick=()=>{
-        feedback("importError","");
-        el("importLocale").value=project.profile.locale || "enUS";
-        el("importDialog").showModal();
-    };
     function clearFormat() {
         feedback("formatReport","");
         feedback("importError","");
     }
-    el("markdown").oninput=clearFormat;
+    el("importTag").oninput=el("importLocale").oninput=el("markdown").oninput=clearFormat;
     el("checkFormat").onclick=()=>{
         clearFormat();
         try {
@@ -1261,19 +1529,21 @@ if (typeof module!=="undefined") {
             const rows=GazetteChangelog.parse(source,{warnings});
             feedback("formatReport", warnings.length ?
                 warnings.slice(0,12).join("\n") + (warnings.length>12 ? "\nMore warnings in the CLI." : "") :
-                "Format checked · "+rows.length+" published releases · No warnings.");
+                "Format checked · "+rows.length+(rows.length===1 ? " published release" : " published releases")+" · No warnings.");
         } catch (error) {
             feedback("importError",error.message);
         }
     };
     el("template").onclick=()=>{
-        if (el("markdown").value.trim() && !confirm("Replace the text in this dialog with the template?")) return;
+        if (el("markdown").value.trim() && !confirm("Replace your Markdown with the template?")) return;
         clearFormat();
+        el("markdownFile").value="";
         el("markdown").value=GAZETTE_TEMPLATE;
         el("importTag").value="";
         el("importLocale").value="enUS";
-        feedback("importError","");
         el("markdown").focus();
+        el("markdown").setSelectionRange(0,0);
+        el("markdown").scrollTop=0;
     };
     el("saveTemplate").onclick=()=>download("CHANGELOG.md", GAZETTE_TEMPLATE);
     el("markdownFile").onchange=async event=>{
@@ -1281,26 +1551,28 @@ if (typeof module!=="undefined") {
         if (!file) return;
         clearFormat();
         el("importApply").disabled=true;
-        el("markdown").value="";
         try {
             if (file.size>8*1024*1024) throw Error();
-            el("markdown").value=new TextDecoder("utf-8",{fatal:true}).decode(await file.arrayBuffer());
-            feedback("importError","");
+            const text=new TextDecoder("utf-8",{fatal:true}).decode(await file.arrayBuffer());
+            if (el("markdown").value.trim() && !confirm("Replace your Markdown with this file?")) {
+                event.target.value="";
+                return;
+            }
+            el("markdown").value=text;
+            el("markdown").scrollTop=0;
         } catch {
+            event.target.value="";
             feedback("importError","Choose a UTF-8 changelog up to 8 MiB.");
         } finally {
             el("importApply").disabled=false;
         }
     };
     el("importApply").onclick=()=>{
+        clearFormat();
         try {
             const result=g.fromChangelog(el("markdown").value,el("importTag").value,el("importLocale").value.trim());
             if (result.trimmed && !confirm("Skip the "+result.trimmed+" oldest releases to fit the API limits?")) return;
-            if (!replace(result.project)) return;
-            dirty=true;
-            el("importDialog").close();
-            const count=project.releases.length;
-            notice("Imported "+count+(count===1 ? " release" : " releases")+". Check your addon profile before exporting.");
+            replace(result.project,"import");
         } catch (error) {
             feedback("importError",error.message);
         }
@@ -1320,33 +1592,38 @@ if (typeof module!=="undefined") {
         const source=el("workflowSource").value;
         const locale=el("workflowLocale").value.trim();
         const changelog=el("workflowLog").value.trim();
-        el("workflowCheckLabel").hidden=el("workflowPath").hidden=source!=="changelog";
-        let yaml="";
+        el("changelogSettings").hidden = source !== "changelog";
+        el("sourceHint").textContent = source === "changelog"
+            ? "Bundle release history from " + (changelog || "your Markdown file") + "."
+            : "Include one release per build. Choose a changelog to bundle earlier versions.";
+        const suffix = el("workflowSuffix").value.trim();
+        let yaml = "";
         try {
-            yaml=GazetteWorkflow.build({addon,source,locale,changelog,
+            yaml = GazetteWorkflow.build({addon,source,locale,changelog,
                 formatCheck:source==="changelog" ? el("workflowCheck").value : "off",projectId:el("workflowProject").value.trim(),
-                tagSuffix:el("workflowSuffix").value.trim(),
-                translations:mappings("workflowTranslations"),aliases:mappings("workflowAliases")});
-            const trigger=source==="github" ? "Publish a GitHub release for vX.Y.Z."
-                : source==="tag" ? "Push an annotated vX.Y.Z tag with your notes." : "Push a vX.Y.Z tag to prepare a verified ZIP and separate release notes.";
-            el("workflowTip").textContent="List GazetteProvider.lua once in "+addon+"/"+addon+".toc. Set its version to @project-version@ or the final version. "+trigger;
+                tagSuffix:suffix,translations:mappings("workflowTranslations"),aliases:mappings("workflowAliases")});
             feedback("workflowStatus","");
         } catch (error) {
-            el("workflowTip").textContent="";
-            feedback("workflowStatus",error.message);
+            feedback("workflowStatus",addon ? error.message : "");
         }
-        el("yaml").textContent=yaml;
-        el("workflowSave").disabled=el("workflowCopy").disabled=!yaml;
+        const folder = yaml ? addon : "MyAddon";
+        const tag = "vX.Y.Z" + (yaml ? suffix : "");
+        el("workflowToc").textContent = folder + "/" + folder + ".toc";
+        el("workflowCommand").textContent = "/gazette check " + folder;
+        el("workflowTip").textContent = source === "github"
+            ? "Publish a GitHub release for " + tag + ". Its description supplies the notes for that version."
+            : source === "tag"
+                ? "Push an annotated " + tag + " tag. Its message supplies the notes for that version."
+                : "Update " + (yaml ? changelog : "your changelog") + " and push a " + tag + " tag. The workflow also prepares separate release notes.";
+        el("yaml").textContent = yaml;
+        el("workflowDetails").hidden = el("workflowSave").disabled = el("workflowCopy").disabled = !yaml;
     }
-    el("workflowOpen").onclick=()=>{
-        el("workflowLocale").value=project.profile.locale || "enUS";
-        workflow();
-        el("workflowDialog").showModal();
-    };
-    el("workflowDialog").oninput=workflow;
-    el("workflowSave").onclick=()=>download("provider-generate.yml",el("yaml").textContent);
-    el("workflowCopy").onclick=()=>copy(el("yaml"),msg=>feedback("workflowStatus",msg));
+    el("workflow").oninput = workflow;
+    el("workflowSave").onclick = () => download("provider-generate.yml",el("yaml").textContent);
+    el("workflowCopy").onclick = () => copy(el("yaml"),msg => feedback("workflowStatus",msg));
     edit(0);
+    workflow();
+    navigate();
 })();
 
 </script>

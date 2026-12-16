@@ -23,6 +23,19 @@
       }
     },
     {
+      "projectId": 1810032,
+      "slug": "fieldkit-daylightui-plugin",
+      "name": "Field Kit (DaylightUI Plugin)",
+      "folder": "DaylightFieldKit",
+      "category": "Utility",
+      "description": "Check target range, track group buffs and manage consumables and loot. Requires DaylightUI.",
+      "flavor": "WoW Forever",
+      "status": "verified",
+      "checkedOn": "2026-12-16",
+      "version": "1.1.52",
+      "fileId": 10347173
+    },
+    {
       "projectId": 1867422,
       "slug": "forever-ui-studio",
       "name": "Forever UI Studio",

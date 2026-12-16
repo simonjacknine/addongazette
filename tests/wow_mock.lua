@@ -20,6 +20,22 @@ function methods:SetText(text)
 end
 function methods:SetScale(value) self.scale=value end
 function methods:SetAlpha(value) self.alpha=value end
+function methods:GetAlpha() return self.alpha or 1 end
+function methods:SetIgnoreParentAlpha(value) self.independentAlpha=value end
+function methods:SetTexCoord(...) self.texCoord={...} end
+local function setRGB(self,r,g,b) self.r,self.g,self.b=r,g,b end
+function CreateColor(r,g,b,a) return {r=r,g=g,b=b,a=a,SetRGB=setRGB} end
+function methods:SetGradient(axis,first,last)
+    self.gradient={axis,first.r,last.r}
+end
+function methods:SetVertexOffset(i,x,y)
+    assert(i>=1 and i<=4 and x==x and y==y)
+    self.vertices=self.vertices or {}
+    self.vertices[i]={x,y}
+end
+UPPER_LEFT_VERTEX,LOWER_LEFT_VERTEX,UPPER_RIGHT_VERTEX,LOWER_RIGHT_VERTEX=1,2,3,4
+mockTime=100
+function GetTime() return mockTime end
 function methods:SetPoint(...) self.point={...} end
 function methods:SetHitRectInsets(...) self.hitInsets={...} end
 function methods:SetMotionScriptsWhileDisabled(value) self.motionWhenDisabled=value end

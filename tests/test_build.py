@@ -84,7 +84,7 @@ class PackageTests(unittest.TestCase):
             subprocess.run([sys.executable, script], check=True, stdout=subprocess.DEVNULL)
             first = [path.read_bytes() for path in archives]
             with ZipFile(archives[0]) as package:
-                for icon in ("AddonGazette", "AddonGazette-Minimap"):
+                for icon in ("AddonGazette", "AddonGazette-Minimap", "TravelCover", "TravelSpread"):
                     asset = f"AddonGazette/Media/{icon}.tga"
                     self.assertEqual(package.read(asset), (ROOT / asset).read_bytes())
             subprocess.run([sys.executable, script], check=True, stdout=subprocess.DEVNULL)

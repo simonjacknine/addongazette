@@ -23,6 +23,7 @@ UI/Catalog.lua
 UI/NewsList.lua
 UI/DailyNews.lua
 UI/Search.lua
+UI/Opening.lua
 UI/Window.lua
 UI/Settings.lua
 UI/Launcher.lua

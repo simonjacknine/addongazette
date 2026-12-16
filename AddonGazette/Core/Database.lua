@@ -55,7 +55,7 @@ end
 
 local switches = {
     hideMinimap=true, hideCount=true, hideGlow=true, autoOpen=true, chat=true,
-    sound=true, forgetPosition=true,
+    sound=true, forgetPosition=true, skipOpeningAnimation=true,
     autoClean=true, welcomed=true,
 }
 local choices = {

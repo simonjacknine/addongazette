@@ -21,6 +21,7 @@ the account-wide `AddonGazetteDB` variable and the Lua load order.
 | `UI/NewsList.lua` | Shared reader controls and version rows, Daily News row heights and reading position |
 | `UI/Catalog.lua`, `UI/DailyNews.lua`, `UI/Search.lua` | View-specific controls and drawing |
 | `UI/Window.lua` | Window creation, screen bounds, dragging, shared controls and refresh |
+| `UI/Opening.lua` | Travel edition cover, page turn and handoff to the window |
 | `UI/Settings.lua`, `UI/Launcher.lua` | Native settings and minimap book |
 | `Core/Diagnostics.lua` | Read-only in-game provider checks in English and German |
 | `GazetteProvider.lua` | Gazette's own localized releases and API v1.1 registration |
@@ -259,6 +260,11 @@ beta clients are out of scope.
   See [WoWUIBugs #896](https://github.com/Stanzilla/WoWUIBugs/issues/896).
 - Return with `/gazette` and check that demo actions left live data alone.
   Verify minimap clicks, drag, settings, combat deferral and a late import.
+- Open via the minimap, `/gazette` and login. The travel cover should turn
+  right to left into a continuous spread with a fixed spine. Check for seams
+  at different UI scales. Click, scroll, drag or close mid-turn and verify
+  that the window keeps its position and opacity. Reopen immediately, then
+  try disabling **Opening animation**. Both should skip the effect.
 - Hover over checkboxes and labels, the four Daily News layouts and the
   archive controls. Check that the cleanup tooltip changes on preview
   without moving the cursor and explains disabled controls during the demo.

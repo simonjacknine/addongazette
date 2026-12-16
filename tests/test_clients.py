@@ -584,6 +584,99 @@ class ClientTests(unittest.TestCase):
             assert(not NS.IsSubscribed("AddonGazette"))
         """)
 
+    def test_paper_moves_around_a_fixed_spine_without_scaling_window_children(self):
+        for client in CLIENTS:
+            with self.subTest(client=client):
+                lua = session(client, "AddonGazetteDB={scale=0.8,windowX=0.04,windowY=-0.08}")
+                login(lua)
+                lua.execute("""
+                    local p=assert(w.opening, "missing paper layer")
+                    local x,y,scale=w.point[4],w.point[5],w:GetScale()
+                    assert(p.independentAlpha and p:IsShown() and w:GetAlpha()==0)
+                    assert(not p.right:IsShown())
+                    assert(p.right.asset==NS.UI.media.."TravelSpread.tga" and p.right.texCoord[1]==0.5)
+                    local function tick(time)
+                        mockTime=100+time
+                        p.scripts.OnUpdate(p)
+                        assert(w.point[4]==x and w.point[5]==y and w:GetScale()==scale)
+                        assert(w:GetWidth()==NS.UI.width and w:GetHeight()==NS.UI.height)
+                    end
+                    tick(.06)
+                    assert(p.front[1].asset==NS.UI.media.."TravelCover.tga")
+                    assert(p.front[1]:IsShown() and not p.inside[1]:IsShown())
+                    tick(.16)
+                    assert(p.right:IsShown())
+                    assert(p.right.gradient[1]=="HORIZONTAL" and p.right.gradient[2]<p.right.gradient[3])
+                    assert(p.front[1].vertices[1][1]==0 and p.front[1].vertices[2][1]==0)
+                    local edge=p.front[#p.front]
+                    assert(edge.vertices[3][1]<0 and edge.vertices[3][2]>0)
+                    assert(edge.vertices[4][1]>edge.vertices[3][1],"lower corner should trail")
+                    tick(.26)
+                    assert(p.inside[1]:IsShown() and not p.front[1]:IsShown())
+                    assert(p.inside[1].asset==p.right.asset and p.inside[1].texCoord[2]==0.5)
+                    tick(.36)
+                    assert(w:GetAlpha()==1 and p:GetAlpha()>0.8)
+                    assert(p.right.gradient[2]>.99)
+                    tick(.45)
+                    assert(w:GetAlpha()==1 and not p:IsShown())
+                    assert(not p.scripts.OnUpdate and not events.GLOBAL_MOUSE_DOWN)
+                    NS.Refresh()
+                    selectView(3)
+                    NS.Open("catalog")
+                    assert(not p:IsShown())
+                    NS.Toggle()
+                    click(AddonGazetteMinimapButton)
+                    assert(not p:IsShown() and w:GetAlpha()==1, "immediate reopen")
+                    NS.Toggle()
+                    mockTime=102
+                    click(AddonGazetteMinimapButton)
+                    assert(p==w.opening and p:IsShown() and p.front[1]:IsShown())
+                    dispatch("GLOBAL_MOUSE_DOWN")
+                    assert(not p:IsShown() and w:GetAlpha()==1 and not p.scripts.OnUpdate)
+                    for _,event in ipairs({"drag","scroll","hide"}) do
+                        w:Hide()
+                        mockTime=mockTime+2
+                        SlashCmdList.ADDONGAZETTE("")
+                        assert(p:IsShown())
+                        if event=="drag" then w.scripts.OnDragStart(w); w.scripts.OnDragStop(w)
+                        elseif event=="scroll" then w.scroll.scripts.OnMouseWheel(w.scroll,-1)
+                        else w:Hide() end
+                        assert(not p:IsShown() and w:GetAlpha()==1 and not events.GLOBAL_MOUSE_DOWN)
+                    end
+                    mockTime=mockTime+2
+                    w:SetAlpha(.85)
+                    NS.Open()
+                    assert(p:IsShown())
+                    mockTime=mockTime+.6
+                    flush()
+                    assert(not p:IsShown() and w:GetAlpha()==.85 and not p.scripts.OnUpdate)
+                """)
+
+    def test_disabled_or_unavailable_opening_art_never_hides_the_window(self):
+        for setup in ("AddonGazetteDB={skipOpeningAnimation=true}", """
+            local make=CreateFrame
+            function CreateFrame(...)
+                local frame=make(...)
+                local texture=frame.CreateTexture
+                function frame:CreateTexture(...)
+                    local t=texture(self,...)
+                    local set=t.SetTexture
+                    function t:SetTexture(path)
+                        if type(path)=="string" and path:find("TravelSpread") then return false end
+                        return set(self,path)
+                    end
+                    return t
+                end
+                return frame
+            end
+        """):
+            lua = session("Forever", setup)
+            login(lua)
+            lua.execute("""
+                assert(w:GetAlpha()==1 and not events.GLOBAL_MOUSE_DOWN)
+                assert(not w.opening or not w.opening:IsShown())
+            """)
+
     def test_minimap_book_and_slash_command_with_no_external_providers(self):
         for client in CLIENTS:
             with self.subTest(client=client):

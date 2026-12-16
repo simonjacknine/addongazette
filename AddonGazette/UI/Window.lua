@@ -153,6 +153,8 @@ local function createWindow()
     w.previous:SetPoint("RIGHT", w.next, "LEFT", -5, 0)
     w.page = w:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     w.page:SetPoint("RIGHT", w.previous, "LEFT", -10, 0)
+    -- A running client may still have the previous TOC cached on /reload.
+    if UI.attachOpening then UI.attachOpening(w) end
     tinsert(UISpecialFrames, w:GetName())
     return w
 end
@@ -225,8 +227,9 @@ function NS.Open(view)
         w = createWindow()
         UI.window = w
     end
-    if view == "news" or (not w:IsShown() and state.view == "news") then state.news = nil end
-    if not w:IsShown() then
+    local opening = not w:IsShown()
+    if view == "news" or (opening and state.view == "news") then state.news = nil end
+    if opening then
         offsetX, offsetY = NS.DB.windowX, NS.DB.windowY
         position()
     end
@@ -241,6 +244,7 @@ function NS.Open(view)
     end
     if view then UI.navigate(view) else UI.refresh() end
     w:Show()
+    if opening and w.playOpening then w.playOpening() end
 end
 
 function NS.Toggle()

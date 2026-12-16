@@ -292,7 +292,8 @@ class GazetteTests(unittest.TestCase):
 
     def load_window(self):
         self.load(ADDON / "Core/SettingsText.lua", "AddonGazette")
-        for module in ("Navigation", "Compat", "PatchNotes", "Catalog", "NewsList", "DailyNews", "Search", "Window"):
+        for module in ("Navigation", "Compat", "PatchNotes", "Catalog", "NewsList", "DailyNews", "Search",
+                       "Opening", "Window"):
             self.load(ADDON / f"UI/{module}.lua", "AddonGazette")
 
     def open_ui(self):
@@ -413,17 +414,27 @@ class GazetteTests(unittest.TestCase):
                         if label.text==heading then found=true end
                     end
                     assert(found,locale.." archive heading")
-                    local described,checks,choices={},0,0
+                    local described,checks,choices,animation={},0,0
                     for _,button in ipairs(panel.children) do
                         local text=hover(button)
                         assert(not described[text], "duplicate explanation")
                         described[text]=true
                         if button.label then
                             checks=checks+1
+                            if button.label.text==NS.SettingsText.skipOpeningAnimation.label then
+                                animation=button
+                            end
                             assert(button.hitInsets and button.hitInsets[2]<-5,"label cannot be hovered")
                         end
                     end
-                    assert(#panel.children==15 and checks==8)
+                    assert(#panel.children==16 and checks==9)
+                    assert(animation:GetChecked())
+                    animation:SetChecked(false)
+                    click(animation)
+                    assert(NS.DB.skipOpeningAnimation)
+                    animation:SetChecked(true)
+                    click(animation)
+                    assert(not NS.DB.skipOpeningAnimation)
                     local archive=hover(panel.clean)
                     assert(archive:find("20",1,true), locale.." manual retention")
                     local automatic=assert(NS.SettingsText.autoClean)
@@ -585,6 +596,7 @@ class GazetteTests(unittest.TestCase):
             dispatch("PLAYER_ENTERING_WORLD",true,false)
             flush()
             assert(NS.IsOpen() and NS.UI.state.view=="news" and NS.NewsCount()==1)
+            assert(AddonGazetteWindow.opening:IsShown())
             NS.Toggle()
             dispatch("PLAYER_ENTERING_WORLD",false,false)
             NS.SetSubscribed("Late",true)

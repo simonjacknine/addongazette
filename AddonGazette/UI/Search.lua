@@ -46,19 +46,15 @@ local function change(key, value)
 end
 
 local function dropdown(w, key, label, width, x, y, populate)
-    local menu = CreateFrame("DropdownButton", nil, w, "WowStyle1DropdownTemplate")
-    menu:SetWidth(width)
-    menu:SetPoint("TOPLEFT", x, y)
-    menu:SetDefaultText(label)
-    menu:SetupMenu(function(_, root)
+    local menu = UI.dropdown(w, width, label, function(_, root)
         local function choice(text, value)
             root:CreateRadio(text, function() return state.filters[key] == value end,
                 function() change(key, value) end)
         end
         choice(label, nil)
         populate(choice)
-        root:SetScrollMode(330)
-    end)
+    end, 330)
+    menu:SetPoint("TOPLEFT", x, y)
     w.dropdowns[key] = menu
     w.searchControls[#w.searchControls+1] = menu
     return menu
@@ -66,6 +62,7 @@ end
 
 function UI.resetSearch()
     local w = UI.window
+    UI.hideGamepadMenu(w)
     state.query, state.filters, state.page = "", {}, 1
     w.search:SetText("")
     -- Dropdowns cache their selected label, including names from the previous archive.

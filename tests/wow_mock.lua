@@ -110,6 +110,12 @@ end
 function methods:CreateMaskTexture() return object() end
 function methods:SetCustomOnMouseUpHandler(fn) self.activate=fn end
 function methods:SetupMenu(fn) self.menu=fn end
+-- DropdownButton's intrinsic mouse-down opens the menu before OnClick.
+-- Generating its selected label alone never transfers menu focus.
+function methods:OpenMenu()
+    self:GenerateMenu()
+    self.nativeOpens=(self.nativeOpens or 0)+1
+end
 function methods:HookScript(event,fn)
     local before=self.scripts[event]
     self.scripts[event]=function(...)
@@ -126,6 +132,9 @@ function CreateFrame(kind,name,parent,template)
         parent.children[#parent.children+1]=f
     end
     if template=="TabSystemTopButtonTemplate" then f.IconMask=object() end
+    if kind=="DropdownButton" then
+        f.scripts.OnMouseDown=function(self) self:OpenMenu() end
+    end
     if template=="ExpandBarTemplate" then f.ExpandButton=object() end
     if template=="TabSystemTopButtonTemplate" or template=="LargeSideTabButtonTemplate" then f.Icon=object() end
     if template=="ScrollFrameTemplate" then
@@ -182,6 +191,7 @@ function dispatch(event, ...)
 end
 function methods:GenerateMenu()
     local options = {}
+    self.scrollHeight=nil
     self.tooltips={}
     local root = {
         CreateRadio=function(_,label,selected,action)
@@ -189,7 +199,7 @@ function methods:GenerateMenu()
             if selected() then self:SetText(label) end
             return {SetTooltip=function(_,fn) self.tooltips[label]=fn end}
         end,
-        SetScrollMode=function() end,
+        SetScrollMode=function(_,height) self.scrollHeight=height end,
     }
     self.menu(self,root)
     self.options=options

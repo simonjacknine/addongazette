@@ -21,3 +21,12 @@ even during the demo. It never imports, subscribes or marks anything read.
 | Queue overflow | Only positions 1 through 256 are processed. Register once per addon, and register directly if the API is present. |
 
 See [all error codes](API.md#errors) and [batch limits](API.md#batch-limits).
+
+## WoW Forever gamepad warnings
+
+If Blizzard reports a blocked action for Addon Gazette, run
+`/gazette check AddonGazette` **before** reloading. Include the
+`ADDON_ACTION_BLOCKED` or `ADDON_ACTION_FORBIDDEN` line and the controls
+you used in your report. The line shows the function, input mode and
+visible Gazette view at the time of the warning. Only the most recent
+event attributed to Gazette is kept in memory. A UI reload clears it.

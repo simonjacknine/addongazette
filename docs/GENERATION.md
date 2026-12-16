@@ -1,6 +1,6 @@
 # Generate patch notes at release time
 
-**Addon Gazette 1.3.0 · API v1.1** · [Provider studio](https://simonjacknine.github.io/addongazette/) · [Ready-to-use workflow](provider-generate.yml) · [Action inputs](../action.yml)
+**Addon Gazette 1.3.1 · API v1.1** · [Provider studio](https://simonjacknine.github.io/addongazette/) · [Ready-to-use workflow](provider-generate.yml) · [Action inputs](../action.yml)
 
 The changelog importer follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/).
 It maps all six standard headings to [API v1.1 change types](API.md#structured-changes).

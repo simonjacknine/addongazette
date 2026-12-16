@@ -12,6 +12,18 @@ function NS.RegisterGazette()
     -- Add new releases first. Keep published IDs and translations together.
     local releases = {
         {
+            id=1003001, version="1.3.1", date="2026-12-16",
+            headline=german and "Gamepad-Menüs in WoW Forever" or "Gamepad menus in WoW Forever",
+            changes={
+                change("fixed",
+                    "Opening search filters, Daily News menus or subscription settings with a gamepad could trigger a Blizzard warning.",
+                    "Beim Öffnen der Suchfilter, der Menüs in den Tagesmeldungen oder der Abo-Einstellungen mit dem Gamepad konnte eine Blizzard-Warnung erscheinen."),
+                change("added",
+                    "If you see a warning, run /gazette check AddonGazette before reloading the UI to see which action Blizzard blocked.",
+                    "Falls eine Warnung erscheint, zeigt dir /gazette check AddonGazette vor dem Neuladen der Oberfläche die zuletzt blockierte Aktion an."),
+            },
+        },
+        {
             id=1003000, version="1.3.0", date="2026-12-15",
             headline=german and "Mehr Platz für Patchnotes" or "More room for patch notes",
             changes={

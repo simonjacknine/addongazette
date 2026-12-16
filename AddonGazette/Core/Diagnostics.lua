@@ -1,5 +1,5 @@
 -- Read-only support output. Never call provider code or change the current view.
-local _, NS = ...
+local addonName, NS = ...
 local L = NS.L
 local hints = {
     invalid_logo="Supply a relative BLP or TGA path or a numeric file ID.",
@@ -16,6 +16,21 @@ local function output(line)
     print("|cffffd100Addon Gazette|r · " .. NS.SafeText(line))
 end
 
+-- Only keep the last restriction attributed to Gazette in this UI session.
+-- Leave Blizzard's warning alone and report it on explicit request.
+local restriction
+if WOW_PROJECT_CAMELOT and WOW_PROJECT_ID == WOW_PROJECT_CAMELOT then
+    local listener = CreateFrame("Frame")
+    listener:RegisterEvent("ADDON_ACTION_BLOCKED")
+    listener:RegisterEvent("ADDON_ACTION_FORBIDDEN")
+    listener:SetScript("OnEvent", function(_, event, source, action)
+        if source ~= addonName or type(action) ~= "string" then return end
+        local mode = NS.UI.useGamepadMenu() and "gamepad" or "mouse/keyboard"
+        local view = NS.IsOpen() and NS.UI.state.view or "closed"
+        restriction = table.concat({event, action:sub(1, 160), mode, view}, "  ·  ")
+    end)
+end
+
 local function describe(issue)
     local parts = {issue.path, issue.code}
     if issue.allowed then parts[#parts+1] = L("Expected %s", table.concat(issue.allowed, ", ")) end
@@ -30,6 +45,7 @@ function NS.CheckProvider(name)
     if not NS.Provider.validName(name) then return output(L("Use the exact addon folder name.")) end
     local status = AddonGazette.GetStatus(name)
     output(name .. "  ·  API v" .. AddonGazette.apiVersion .. "." .. AddonGazette.apiMinorVersion .. "  ·  " .. status.state)
+    if name == addonName and restriction then output(restriction) end
     if status.current or status.highest then
         output(L("Installed ID %s  ·  Highest ID %s", tostring(status.current or "-"), tostring(status.highest or "-")))
     end

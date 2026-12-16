@@ -1,4 +1,4 @@
-# Addon Gazette 1.3.0&ensp;[![Verified addons in the directory](https://simonjacknine.github.io/addongazette/addons/count.svg)](https://simonjacknine.github.io/addongazette/addons/)
+# Addon Gazette 1.3.1&ensp;[![Verified addons in the directory](https://simonjacknine.github.io/addongazette/addons/count.svg)](https://simonjacknine.github.io/addongazette/addons/)
 
 **In-game patch notes for [five live WoW clients](#install).** Players can follow your addon and search past updates locally.
 Publish with **one Lua file and one TOC entry**. Gazette stays optional for your players.
@@ -101,7 +101,7 @@ Replace the Lua file and save your project again. The TOC stays the same.
 
 ## Install
 
-**[Download Addon Gazette 1.3.0](https://github.com/simonjacknine/addongazette/releases/download/v1.3.0/AddonGazette-1.3.0.zip)** for all five clients.
+**[Download Addon Gazette 1.3.1](https://github.com/simonjacknine/addongazette/releases/download/v1.3.1/AddonGazette-1.3.1.zip)** for all five clients.
 Close the game and extract the ZIP into
 `Interface/AddOns/` in each client folder you use. For example, on Retail you should have
 `World of Warcraft/_retail_/Interface/AddOns/AddonGazette/AddonGazette.toc`.

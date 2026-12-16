@@ -154,14 +154,16 @@ end
 function UI.closeNewsMenu()
     local token = activeMenu
     activeMenu = nil
+    UI.hideGamepadMenu(UI.window)
     local menu = token and token.menu
     if menu and menu:GetOwnerRegion() == token.owner then menu:Close() end
 end
 
 function UI.readerMenu(owner, build)
     local w = UI.window
+    local dismiss = activeMenu and activeMenu.popup and activeMenu.owner == owner
     UI.closeNewsMenu()
-    if not w:IsShown() or not w.newsHeader:IsShown() then return end
+    if dismiss or not w:IsShown() or not w.newsHeader:IsShown() then return end
     if GameTooltip:IsOwned(owner) then GameTooltip:Hide() end
     local token = {owner=owner, list=w.newsList, addon=state.addon}
     activeMenu = token
@@ -170,16 +172,21 @@ function UI.readerMenu(owner, build)
             if token ~= activeMenu or token.list ~= w.newsList or token.addon ~= state.addon
                 or not w:IsShown() then return end
             activeMenu = nil
+            if token.popup then token.popup:Hide() end
             action()
         end
     end
-    token.menu = MenuUtil.CreateContextMenu(owner, function(_, root)
+    local function generate(_, root)
         build(root, guard, token.list)
-    end)
-    if token.menu then
-        token.menu:SetClosedCallback(function()
-            if activeMenu == token then activeMenu = nil end
-        end)
+    end
+    local function closed()
+        if activeMenu == token then activeMenu = nil end
+    end
+    if UI.useGamepadMenu() then
+        token.popup = UI.openGamepadMenu(w, owner, generate, closed)
+    else
+        token.menu = MenuUtil.CreateContextMenu(owner, generate)
+        if token.menu then token.menu:SetClosedCallback(closed) end
     end
 end
 

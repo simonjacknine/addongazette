@@ -7,6 +7,21 @@ Addon versions use three numeric components. The provider API has its own versio
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-16
+
+### Added
+
+- In WoW Forever, run `/gazette check AddonGazette` before reloading the UI
+  to see the last action Blizzard blocked for Gazette, the input mode and
+  the view you had open.
+
+### Fixed
+
+- Fixed a Blizzard blocked-action warning when opening menus with a gamepad
+  in WoW Forever. This covers search filters, Daily News, version history,
+  subscriptions and the Daily News layout setting. Long lists open on the
+  page with your current selection.
+
 ## [1.3.0] - 2026-12-15
 
 ### Added
@@ -165,7 +180,8 @@ Addon versions use three numeric components. The provider API has its own versio
   temporary window positions and cancel pending clicks on refreshed rows.
   Search disables outdated results while typing.
 
-[unreleased]: https://github.com/simonjacknine/addongazette/compare/v1.3.0...HEAD
+[unreleased]: https://github.com/simonjacknine/addongazette/compare/v1.3.1...HEAD
+[1.3.1]: https://github.com/simonjacknine/addongazette/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/simonjacknine/addongazette/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/simonjacknine/addongazette/compare/v1.1.1...v1.2.0
 [1.1.1]: https://github.com/simonjacknine/addongazette/compare/v1.1.0...v1.1.1

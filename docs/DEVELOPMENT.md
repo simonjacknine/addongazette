@@ -16,7 +16,7 @@ the account-wide `AddonGazetteDB` variable and the Lua load order.
 | `Core/Search.lua` | Text matching, type and status filters, UTF-8 snippet boundaries and highlighting |
 | `Dev/Demo.lua` | Twenty sample providers with English and German release histories built on demand in an in-memory archive |
 | `UI/Navigation.lua` | Page state, view history and shared dimensions |
-| `UI/Compat.lua` | Loaded template and atlas checks, native and portable navigation controls |
+| `UI/Compat.lua` | Template and atlas checks, navigation controls, dropdowns and WoW Forever gamepad menus |
 | `UI/PatchNotes.lua` | Pooled labels, rows, actions, logos and formatted release bodies |
 | `UI/NewsList.lua` | Shared reader controls and version rows, Daily News row heights and reading position |
 | `UI/Catalog.lua`, `UI/DailyNews.lua`, `UI/Search.lua` | View-specific controls and drawing |
@@ -50,6 +50,15 @@ and draws only the viewport plus a small buffer. A binary search locates
 the first row. Both readers use the same headline and inline change layout.
 Heights are cached by release and invalidated on a scale or font change.
 Stable row keys restore the reading position after a refresh or Back.
+
+Use `UI.dropdown` for option lists and `UI.readerMenu` for reader actions.
+Both check the active input style whenever a menu opens. On WoW Forever,
+the native gamepad UI takes control of bindings as soon as a Blizzard menu
+opens. A dropdown can do this on mouse-down, before an ordinary click
+handler runs. Gazette routes `OpenMenu` on its own dropdown instances to
+plain buttons in this mode. Native menu generation still supplies the
+closed field's text. The local list reuses up to eight buttons and starts
+on the page containing the selected item.
 
 Automatic chooses a layout once per opening, based on unread releases
 across subscribed addons. A saved 1.0 collapse preference becomes
@@ -237,6 +246,17 @@ beta clients are out of scope.
   check the old action cannot run. Try both languages and all three text sizes.
   When testing with Gazette and Next!, check that both latest releases and
   the two earlier-update links fit in the default window.
+- On WoW Forever, enable the gamepad UI and start with `/reload`. In demo
+  Daily News, use the gamepad cursor to select all three **View** actions.
+  Try **…** and **Subscribed** in version history. Open each Search dropdown.
+  Page through **All addons**, select an addon on the last page, reopen
+  and verify the same selection. Reset filters and switch out of demo.
+  Try all four Daily News layouts in Settings, including their tooltips.
+  Check that clicking outside or leaving the view dismisses the list.
+  Open and close the game menu
+  and verify that the controller still works without a blocked-action
+  warning. Switch back to mouse and keyboard and check the native menus.
+  See [WoWUIBugs #896](https://github.com/Stanzilla/WoWUIBugs/issues/896).
 - Return with `/gazette` and check that demo actions left live data alone.
   Verify minimap clicks, drag, settings, combat deferral and a late import.
 - Hover over checkboxes and labels, the four Daily News layouts and the

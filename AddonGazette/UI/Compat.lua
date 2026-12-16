@@ -173,3 +173,234 @@ function UI.categoryTab(parent, icon, label, height)
     tab:SetSize(44, height)
     return tab
 end
+
+-- Forever's MenuProxy callbacks enter the protected gamepad binding stack
+-- (WoWUIBugs #896). Check the active UI each time a menu opens.
+local forever = project and project == WOW_PROJECT_CAMELOT
+local transitionEvent = forever and "INPUT_DEVICE_INTERFACE_TRANSITION"
+if transitionEvent and C_EventUtils and C_EventUtils.IsEventValid
+    and not C_EventUtils.IsEventValid(transitionEvent) then transitionEvent = nil end
+
+function UI.useGamepadMenu()
+    return forever and InputUtil and InputUtil.IsGamepadUIEnabled and InputUtil.IsGamepadUIEnabled()
+end
+
+-- The reader, search and settings share a small subset of the menu API.
+-- Collect choices afresh on each open. Keep only one page of real buttons.
+local pageSize = 8
+local function collectChoices(owner, generate)
+    local items, selected, root = {}, 1, {}
+    function root:CreateButton(caption, action)
+        items[#items + 1] = {caption=caption, action=action}
+    end
+    function root:CreateDivider()
+        items.divider = #items
+    end
+    function root:CreateRadio(caption, isSelected, action)
+        self:CreateButton(caption, action)
+        local item = items[#items]
+        item.checked = isSelected()
+        if item.checked then selected = #items end
+        function item:SetTooltip(fill) self.tooltip = fill end
+        return item
+    end
+    generate(owner, root)
+    return items, math.ceil(selected / pageSize)
+end
+
+local function hideTooltip(button)
+    if GameTooltip:IsOwned(button) then GameTooltip:Hide() end
+end
+
+local function choiceButton(popup)
+    local button = CreateFrame("Button", nil, popup)
+    local label = button:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+    button.label = label
+    label:SetJustifyH("LEFT")
+    label:SetNonSpaceWrap(true)
+    label:SetMaxLines(2)
+    button:SetFontString(label)
+    button:SetPushedTextOffset(0, -1)
+    local highlight = button:CreateTexture(nil, "HIGHLIGHT")
+    highlight:SetAllPoints()
+    highlight:SetColorTexture(1, 0.82, 0.48, 0.14)
+    button.ring = button:CreateTexture(nil, "ARTWORK")
+    button.ring:SetAtlas("common-dropdown-tickradial", true)
+    button.ring:SetPoint("LEFT", 4, 0)
+    button.dot = button:CreateTexture(nil, "OVERLAY")
+    button.dot:SetAtlas("common-dropdown-icon-radialtick-yellow", true)
+    button.dot:SetPoint("TOPLEFT", button.ring)
+    button:SetScript("OnEnter", function(self)
+        local item = self.item
+        if not item or not (item.tooltip or label:IsTruncated()) then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        if item.tooltip then item.tooltip(GameTooltip) else GameTooltip:SetText(item.caption) end
+        GameTooltip:Show()
+    end)
+    button:SetScript("OnLeave", hideTooltip)
+    button:SetScript("OnHide", hideTooltip)
+    -- A press can span a page change, a scroll or a different menu.
+    button:SetScript("OnMouseDown", function(self) self.press = popup.revision end)
+    button:SetScript("OnClick", function(self)
+        local press, item = self.press, self.item
+        self.press = nil
+        if not item or (press and press ~= popup.revision) then return end
+        if item.checked == nil then return item.action() end -- Reader validates and closes its own menu.
+        local dropdown = popup.owner
+        popup:Hide()
+        item.action()
+        dropdown:GenerateMenu() -- Refresh the native closed field's selected text.
+    end)
+    return button
+end
+
+local function clearChoices(popup)
+    for _, button in ipairs(popup.buttons) do
+        hideTooltip(button)
+        button.item = nil
+        button:Hide()
+    end
+end
+
+local function showPage(popup, page)
+    local items = popup.items
+    local pages = math.ceil(#items / pageSize)
+    if page < 1 or page > pages then return end
+    popup.page, popup.revision = page, popup.revision + 1
+    clearChoices(popup)
+    popup.divider:Hide()
+    local first = (page - 1) * pageSize
+    local width, top = math.max(144, popup.owner:GetWidth() - 16), 8
+    for i = 1, math.min(pageSize, #items - first) do
+        if items.divider == first + i - 1 then
+            popup.divider:SetPoint("TOPLEFT", 14, -top - 4)
+            popup.divider:Show()
+            top = top + 9
+        end
+        local item = items[first + i]
+        local button = popup.buttons[i] or choiceButton(popup)
+        popup.buttons[i], button.item = button, item
+        local radio = item.checked ~= nil
+        button.ring:SetShown(radio)
+        button.dot:SetShown(item.checked == true)
+        local left = radio and 26 or 10
+        local label = button.label
+        label:SetPoint("LEFT", left, 0)
+        label:SetWidth(0)
+        button:SetText(item.caption)
+        local size = math.min(420, math.ceil(label:GetStringWidth()))
+        width = math.max(width, left + size + 10)
+        label:SetWidth(size)
+        button:SetHeight(math.max(28, math.ceil(label:GetStringHeight()) + 10))
+        button:SetPoint("TOPLEFT", 8, -top)
+        top = top + button:GetHeight()
+        button:Show()
+    end
+    for _, button in ipairs(popup.buttons) do button:SetWidth(width) end
+    popup.divider:SetWidth(width - 12)
+    popup.previous:SetShown(pages > 1)
+    popup.next:SetShown(pages > 1)
+    popup.counter:SetShown(pages > 1)
+    if pages > 1 then
+        popup.previous:SetEnabled(page > 1)
+        popup.next:SetEnabled(page < pages)
+        popup.counter:SetText(("%d / %d"):format(page, pages))
+        top = top + 32
+    end
+    popup:SetSize(width + 16, top + 8)
+end
+
+function UI.hideGamepadMenu(parent)
+    local popup = parent and parent.gazettePopup
+    if popup then popup:Hide() end
+end
+
+local function createPopup(parent)
+    local popup = CreateFrame("Frame", nil, parent, "TooltipBackdropTemplate")
+    popup:Hide()
+    popup:SetClampedToScreen(true)
+    popup:EnableMouse(true)
+    popup:EnableMouseWheel(true)
+    popup.buttons, popup.revision = {}, 0
+    popup.divider = popup:CreateTexture(nil, "ARTWORK")
+    popup.divider:SetColorTexture(0.82, 0.64, 0.37, 0.45)
+    popup.divider:SetHeight(1)
+    popup.previous = CreateFrame("Button", nil, popup, "PagingControlsPrevPageButtonTemplate")
+    popup.next = CreateFrame("Button", nil, popup, "PagingControlsNextPageButtonTemplate")
+    popup.previous:SetPoint("BOTTOMLEFT", 8, 8)
+    popup.next:SetPoint("BOTTOMRIGHT", -8, 8)
+    popup.counter = popup:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+    popup.counter:SetPoint("BOTTOM", 0, 17)
+    local function step(delta)
+        if popup.items then showPage(popup, popup.page + delta) end
+    end
+    popup.previous:SetScript("OnClick", function() step(-1) end)
+    popup.next:SetScript("OnClick", function() step(1) end)
+    popup:SetScript("OnMouseWheel", function(_, delta) step(delta > 0 and -1 or 1) end)
+    popup:SetScript("OnEvent", function(self, event)
+        if event == transitionEvent
+            or (not self:IsMouseOver() and not self.owner:IsMouseOver()) then self:Hide() end
+    end)
+    popup:SetScript("OnHide", function(self)
+        self:UnregisterEvent("GLOBAL_MOUSE_DOWN")
+        if transitionEvent then self:UnregisterEvent(transitionEvent) end
+        local closed = self.closed
+        self.items, self.owner, self.closed = nil, nil, nil
+        clearChoices(self)
+        if closed then closed() end
+    end)
+    parent:HookScript("OnHide", UI.hideGamepadMenu)
+    parent.gazettePopup = popup
+    return popup
+end
+
+function UI.openGamepadMenu(parent, owner, generate, closed)
+    local popup = parent.gazettePopup or createPopup(parent)
+    local dismiss = popup.owner == owner
+    popup:Hide()
+    if dismiss then return end
+    hideTooltip(owner)
+    popup.owner, popup.closed = owner, closed
+    popup.items, popup.page = collectChoices(owner, generate)
+    showPage(popup, popup.page)
+    popup:SetFrameLevel(owner:GetFrameLevel() + 10)
+    popup:ClearAllPoints()
+    local _, y = owner:GetCenter()
+    local _, middle = parent:GetCenter()
+    if y and middle and y < middle then
+        popup:SetPoint("BOTTOMRIGHT", owner, "TOPRIGHT", 0, 2)
+    else
+        popup:SetPoint("TOPRIGHT", owner, "BOTTOMRIGHT", 0, -2)
+    end
+    popup:RegisterEvent("GLOBAL_MOUSE_DOWN")
+    if transitionEvent then popup:RegisterEvent(transitionEvent) end
+    popup:Show()
+    return popup
+end
+
+function UI.dropdown(parent, width, defaultText, generate, scrollHeight)
+    local menu = CreateFrame("DropdownButton", nil, parent, "WowStyle1DropdownTemplate")
+    menu:SetWidth(width)
+    if defaultText then menu:SetDefaultText(defaultText) end
+    menu:SetupMenu(function(owner, root)
+        generate(owner, root)
+        if scrollHeight then root:SetScrollMode(scrollHeight) end
+    end)
+    if forever then
+        -- The intrinsic mouse-down calls OpenMenu before OnClick. Route only
+        -- this Gazette instance, keeping Blizzard's template and label.
+        local nativeOpen = menu.OpenMenu
+        function menu:OpenMenu(...)
+            if not UI.useGamepadMenu() then
+                UI.hideGamepadMenu(parent)
+                return nativeOpen(self, ...)
+            end
+            if self:IsEnabled() == false then return end
+            UI.openGamepadMenu(parent, self, generate)
+        end
+        menu:HookScript("OnHide", function(self)
+            if parent.gazettePopup and parent.gazettePopup.owner == self then UI.hideGamepadMenu(parent) end
+        end)
+    end
+    return menu
+end

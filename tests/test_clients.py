@@ -103,6 +103,301 @@ class ClientTests(unittest.TestCase):
             assert(not w.catalogEdge:IsShown())
         """, 'AddonGazetteDB={catalogTheme="parchment"}')
 
+    def test_forever_gamepad_reader_actions_avoid_blizzard_menu_focus(self):
+        lua = session("Forever", """
+            InputUtil={IsGamepadUIEnabled=function() return gamepad end}
+            local native=MenuUtil.CreateContextMenu
+            function MenuUtil.CreateContextMenu(...)
+                assert(not gamepad, "native menu would transfer focus to Blizzard's gamepad UI")
+                return native(...)
+            end
+        """)
+        login(lua)
+        lua.execute("""
+            SlashCmdList.ADDONGAZETTE("demo")
+            selectView(1)
+            openMenu(w.newsView)[1].action()
+            gamepad=true
+            local function pick(owner, index, label)
+                click(owner)
+                local menu=w.gazettePopup
+                assert(menu:IsShown() and menu.buttons[index]:GetText()==label)
+                click(menu.buttons[index])
+                assert(not menu:IsShown() and not events.GLOBAL_MOUSE_DOWN)
+            end
+            pick(w.newsView, 3, "Collapse all")
+            assert(not w.newsList.rows[1].expanded)
+            pick(w.newsView, 2, "Expand all")
+            assert(w.newsList.rows[1].expanded and NS.UI.state.news.mode=="all")
+            pick(w.newsView, 1, "Show latest")
+            assert(NS.UI.state.news.mode=="latest" and NS.NewsCount()==30)
+            local name=w.newsList.groups[1].name
+            pick(w.content.folds[1].more, 3, "Version history")
+            assert(NS.UI.state.addon==name)
+            click(w.subscribe)
+            assert(not w.gazettePopup.buttons[3]:IsShown())
+            click(w.gazettePopup.buttons[1])
+            assert(NS.IsMuted(name) and not w.gazettePopup:IsShown())
+            pick(w.subscribe, 1, "Enable alerts")
+            assert(not NS.IsMuted(name))
+            selectView(1)
+            gamepad=false
+            assert(#openMenu(w.newsView)==3 and not w.gazettePopup:IsShown())
+        """)
+
+    def test_forever_gamepad_dismisses_reader_actions_before_row_reuse(self):
+        lua = session("Forever", "InputUtil={IsGamepadUIEnabled=function() return true end}")
+        login(lua)
+        lua.execute("""
+            SlashCmdList.ADDONGAZETTE("demo")
+            selectView(1)
+            click(w.newsView)
+            assert(not MenuUtil.current, "View used the native menu in gamepad mode")
+            local menu=w.gazettePopup
+            click(w.newsView)
+            assert(not menu:IsShown())
+            click(w.newsView)
+            menu.IsMouseOver=function() return true end
+            dispatch("GLOBAL_MOUSE_DOWN")
+            assert(menu:IsShown())
+            menu.IsMouseOver=function() return false end
+            dispatch("GLOBAL_MOUSE_DOWN")
+            assert(not menu:IsShown())
+            -- The first scroll stays within the buffer and keeps the page revision.
+            for _,offset in ipairs({1,450}) do
+                click(w.content.folds[1].more)
+                local action=menu.buttons[1]
+                action.scripts.OnMouseDown(action)
+                w.scroll:SetVerticalScroll(offset)
+                assert(not menu:IsShown() and not events.GLOBAL_MOUSE_DOWN)
+                click(w.content.folds[2].more)
+                action.scripts.OnClick(action,"LeftButton")
+                assert(NS.NewsCount()==30, "a stale press marked another release read")
+                action.scripts.OnMouseDown(action)
+                click(action)
+                assert(NS.NewsCount()==29 and not menu:IsShown())
+                click(w.undo)
+                assert(NS.NewsCount()==30)
+            end
+            click(w.newsView)
+            w:Hide()
+            assert(not menu:IsShown() and not events.GLOBAL_MOUSE_DOWN)
+        """)
+
+    def test_other_clients_keep_native_context_menus_with_gamepad(self):
+        self.check_shared_clients("""
+            SlashCmdList.ADDONGAZETTE("demo")
+            selectView(1)
+            assert(#openMenu(w.newsView)==3 and not w.gazettePopup)
+        """, "InputUtil={IsGamepadUIEnabled=function() return true end}")
+
+    def test_forever_gamepad_search_filters_labels_and_input_switch(self):
+        lua = session("Forever", "InputUtil={IsGamepadUIEnabled=function() return gamepad end}")
+        login(lua)
+        lua.execute("""
+            SlashCmdList.ADDONGAZETTE("demo")
+            selectView(3)
+            local menus=w.dropdowns
+            local function press(menu) menu.scripts.OnMouseDown(menu,"LeftButton") end
+            press(menus.category)
+            assert(menus.category.nativeOpens==1)
+            gamepad=true
+            local function pick(key, caption, expected)
+                local menu=menus[key]
+                local before=menu.nativeOpens
+                press(menu)
+                assert(menu.nativeOpens==before, "Blizzard opened the "..key.." menu")
+                local popup=w.gazettePopup
+                assert(popup:IsShown() and popup.buttons[1].dot:IsShown())
+                for _,b in ipairs(popup.buttons) do
+                    if b:IsShown() and b:GetText()==caption then
+                        click(b)
+                        assert(not popup:IsShown() and NS.UI.state.filters[key]==expected)
+                        assert(menu:GetText()==caption)
+                        return
+                    end
+                end
+                error("missing choice "..caption)
+            end
+            pick("category","Quests & Leveling","quests")
+            pick("kind","Fixed","fixed")
+            pick("sort","Date","date")
+            assert(w.content.buttonCount>0)
+            press(menus.category)
+            local popup=w.gazettePopup
+            assert(popup.buttons[2].dot:IsShown() and not popup.buttons[1].dot:IsShown())
+            click(popup.buttons[1])
+            assert(not NS.UI.state.filters.category and menus.category:GetText()=="All categories")
+            press(menus.kind)
+            press(menus.kind)
+            assert(not popup:IsShown())
+            press(menus.kind)
+            selectView(2)
+            assert(not popup:IsShown())
+            selectView(3)
+            press(menus.sort)
+            gamepad=false
+            dispatch("INPUT_DEVICE_INTERFACE_TRANSITION")
+            assert(not popup:IsShown() and not events.GLOBAL_MOUSE_DOWN)
+            press(menus.category)
+            assert(menus.category.nativeOpens==2)
+        """)
+
+    def test_forever_gamepad_long_addon_list_and_archive_switch(self):
+        lua = session("Forever", "InputUtil={IsGamepadUIEnabled=function() return true end}")
+        login(lua)
+        lua.execute("""
+            SlashCmdList.ADDONGAZETTE("demo")
+            selectView(3)
+            local menu=w.dropdowns.addon
+            menu:OpenMenu()
+            assert(not menu.nativeOpens, "addon names opened the native Blizzard menu")
+            local popup=w.gazettePopup
+            local first=popup.buttons[1]
+            local seen={}
+            first.scripts.OnMouseDown(first)
+            click(popup.next)
+            first.scripts.OnClick(first,"LeftButton")
+            assert(popup:IsShown() and not NS.UI.state.filters.addon)
+            popup.scripts.OnMouseWheel(popup,1)
+            assert(first:GetText()=="All addons")
+            repeat
+                for _,button in ipairs(popup.buttons) do
+                    if button:IsShown() then seen[button:GetText()]=true end
+                end
+                if not popup.next:IsEnabled() then break end
+                click(popup.next)
+            until false
+            assert(#popup.buttons<20 and seen["All addons"])
+            for _,name in ipairs(NS.Catalog()) do assert(seen[NS.Title(name)]) end
+            local last=first:GetText()
+            click(first)
+            assert(menu:GetText()==last and NS.UI.state.filters.addon and w.content.buttonCount>0)
+            menu:OpenMenu()
+            assert(first.dot:IsShown() and first:GetText()==last)
+            click(w.searchControls[#w.searchControls])
+            assert(not popup:IsShown() and menu:GetText()=="All addons")
+            menu:OpenMenu()
+            NS.ToggleLive()
+            assert(not popup:IsShown() and not NS.IsDemo())
+            selectView(3)
+            menu:OpenMenu()
+            assert(not popup.next:IsShown() and not popup.buttons[3]:IsShown())
+            assert(popup.buttons[2]:GetText()=="Addon Gazette")
+        """)
+
+    def test_forever_gamepad_layout_settings_keep_tooltips_without_main_window(self):
+        lua = session("Forever", """
+            InputUtil={IsGamepadUIEnabled=function() return true end}
+            function GetLocale() return "deDE" end
+        """)
+        lua.execute("""
+            dispatch("ADDON_LOADED","AddonGazette")
+            panel.scripts.OnShow(panel)
+            local layout=panel.newsLayout
+            layout.scripts.OnMouseDown(layout,"LeftButton")
+            assert(not layout.nativeOpens,"settings opened the native Blizzard menu")
+            local popup=panel.gazettePopup
+            for i,mode in ipairs({"automatic","latest","collapsed","all"}) do
+                if i>1 then layout:OpenMenu() end
+                local b=popup.buttons[i]
+                b.scripts.OnEnter(b)
+                assert(GameTooltip.title==b:GetText() and #GameTooltip.description>0)
+                click(b)
+                assert(not popup:IsShown() and not GameTooltip:IsOwned(b))
+                assert(NS.DB.newsLayout==mode and layout:GetText()==b:GetText())
+            end
+            layout:OpenMenu()
+            panel:Hide()
+            assert(not popup:IsShown() and not events.GLOBAL_MOUSE_DOWN)
+            assert(not AddonGazetteWindow)
+        """)
+
+    def test_other_clients_keep_native_dropdowns_with_gamepad(self):
+        self.check_shared_clients("""
+            selectView(3)
+            for _,menu in pairs(w.dropdowns) do
+                menu:OpenMenu()
+                assert(menu.nativeOpens==1 and menu.scrollHeight==330)
+            end
+            panel.newsLayout:OpenMenu()
+            assert(panel.newsLayout.nativeOpens==1 and not panel.newsLayout.scrollHeight)
+        """, "InputUtil={IsGamepadUIEnabled=function() return true end}")
+
+    def test_forever_gamepad_menu_still_works_without_optional_transition_event(self):
+        lua = session("Forever", """
+            InputUtil={IsGamepadUIEnabled=function() return true end}
+            C_EventUtils={IsEventValid=function(name) return name~="INPUT_DEVICE_INTERFACE_TRANSITION" end}
+        """)
+        login(lua)
+        lua.execute("""
+            selectView(3)
+            w.dropdowns.sort:OpenMenu()
+            assert(not events.INPUT_DEVICE_INTERFACE_TRANSITION)
+            click(w.gazettePopup.buttons[2])
+            assert(w.dropdowns.sort:GetText()=="Date")
+        """)
+
+    def test_forever_gamepad_ui_warning_diagnostics_are_local_and_on_demand(self):
+        lua = session("Forever", "InputUtil={IsGamepadUIEnabled=function() return true end}")
+        login(lua)
+        lua.execute("""
+            local output={}
+            function print(s) output[#output+1]=s end
+            selectView(3)
+            dispatch("ADDON_ACTION_BLOCKED","AddonGazette","Previous()")
+            dispatch("ADDON_ACTION_FORBIDDEN","AddonGazette","SetPreferredGamepadInteractTarget()")
+            dispatch("ADDON_ACTION_BLOCKED","Other","Unrelated()")
+            assert(#output==0)
+            SlashCmdList.ADDONGAZETTE("check Other")
+            assert(not table.concat(output):find("ADDON_ACTION"))
+            SlashCmdList.ADDONGAZETTE("check AddonGazette")
+            local report=table.concat(output)
+            assert(report:find("ADDON_ACTION_FORBIDDEN") and report:find("SetPreferredGamepadInteractTarget"))
+            assert(report:find("gamepad") and report:find("search"))
+            assert(not report:find("Previous") and not report:find("Unrelated"))
+        """)
+
+    def test_forever_gamepad_navigation_and_settings_keep_normal_controls(self):
+        lua = session("Forever", """
+            InputUtil={IsGamepadUIEnabled=function() return true end}
+            local function unexpected() error("unexpected native panel or menu") end
+            MenuUtil.CreateContextMenu,ShowUIPanel,HideUIPanel=unexpected,unexpected,unexpected
+        """)
+        login(lua)
+        lua.execute("""
+            local mini=AddonGazetteMinimapButton
+            mini.scripts.OnClick(mini,"RightButton")
+            assert(opened==27)
+            mini.scripts.OnClick(mini,"LeftButton")
+            assert(not w:IsShown())
+            mini.scripts.OnClick(mini,"MiddleButton")
+            assert(w:IsShown() and NS.UI.state.view=="catalog")
+            click(w.unsupportedTab)
+            click(w.catalogTabs[2])
+            typeText(w.catalogSearch,"Gazette")
+            click(w.content.cards[1].star)
+            click(w.content.cards[1])
+            click(w.overview)
+            click(w.overview)
+            click(w.subscribe)
+            assert(w.gazettePopup:IsShown())
+            click(w.back)
+            assert(not w.gazettePopup:IsShown())
+            selectView(1)
+            markAll(w)
+            click(w.undo)
+            selectView(3)
+            typeText(w.search,"Gazette")
+            w.onlySubscribed:SetChecked(true)
+            click(w.onlySubscribed)
+            w.onlyUnread:SetChecked(true)
+            click(w.onlyUnread)
+            click(w.content.buttons[1])
+            click(w.back)
+            assert(NS.UI.state.view=="search" and not MenuUtil.current)
+        """)
+
     def test_forever_keeps_the_spellbook_catalog(self):
         lua = session("Forever")
         login(lua)
@@ -345,13 +640,14 @@ class ClientTests(unittest.TestCase):
                             assert(w.headline.text==NS.NewsCaption(5,2))
                             assert(c.foldCount==4 and c.folds[1].logo.width==30)
                             assert(c.folds[1].detail.size==12 and not c.folds[1].count:IsShown())
-                            assert(c.folds[1].detail.text:find(german and "15. Dez. 2026" or "Dec 15, 2026",1,true))
+                            assert(c.folds[1].detail.text:find(german and "16. Dez. 2026" or "Dec 16, 2026",1,true))
                             assert(not c.folds[1].detail.text:find(GetLocale()))
                             c.folds[1].scripts.OnEnter(c.folds[1])
                             assert(GameTooltip.lines[1]:find(GetLocale()))
                             c.folds[1].scripts.OnLeave(c.folds[1])
                             assert(c.labels[1].size==size+5 and c.labels[2].size==size)
-                            assert(c.labels[2].text:find(german and "Neu" or "Added"))
+                            assert(c.labels[2].text:find(german and "Behoben" or "Fixed"))
+                            assert(c.labels[3].text:find(german and "Neu" or "Added"))
                             assert(c.labels[4].text:find(german and "Behoben" or "Fixed"))
                             assert(c.labels[4].text:find("Gamepad") and c.labelCount==4)
                             assert(c.labels[1].point[4]==c.labels[4].point[4] and c.labels[4].width>750)

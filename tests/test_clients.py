@@ -625,12 +625,23 @@ class ClientTests(unittest.TestCase):
                             end,
                         }
                         assert(AddonGazette.Register("Compass",provider))
+                        -- Keep the wrapping and row positions independent of Gazette's own releases.
+                        local prior={id=1,version="1.0",headline="Saved routes",lines={"Previous"}}
+                        local latest={id=2,version="2.0",date="2026-12-16",headline="Route planning",
+                            changes={
+                                {type="fixed",text=string.rep("Route ",20)},
+                                {type="added",text=string.rep("Tracker ",16)},
+                            }}
+                        assert(AddonGazette.Register("Atlas",{
+                            schemaVersion=1.1, currentVersion=latest.version, currentReleaseId=latest.id,
+                            profile={title="Atlas Guide", locale=GetLocale(), logo="Media/Atlas.tga"},
+                            getReleases=function() return {latest,prior} end,
+                        }))
                         NS.SetSubscribed("Compass",true)
-                        NS.SetSubscribed("AddonGazette",true)
+                        NS.SetSubscribed("Atlas",true)
                         NS.SetUnread("Compass",2,true)
                         NS.SetUnread("Compass",1,true)
-                        local prior=NS.Releases("AddonGazette")[2]
-                        NS.SetUnread("AddonGazette",prior.id,true)
+                        NS.SetUnread("Atlas",prior.id,true)
                         flush()
                         NS.Open("news")
                         local c=w.content
@@ -660,9 +671,9 @@ class ClientTests(unittest.TestCase):
                         assert(c.labels[4].text==prior.headline and NS.NewsCount()==5)
                         local menu=openMenu(c.folds[2].more)
                         assert(menu[1].text:find(prior.version,1,true))
-                        assert(menu[2].text:find("Addon Gazette") and menu[2].text:find("2"))
+                        assert(menu[2].text:find("Atlas Guide") and menu[2].text:find("2"))
                         menu[1].action()
-                        assert(NS.UnreadCount("AddonGazette")==1 and c.folds[2].key=="Compass")
+                        assert(NS.UnreadCount("Atlas")==1 and c.folds[2].key=="Compass")
                         click(w.undo)
                         assert(c.labels[4].text==prior.headline and NS.NewsCount()==5)
                         openMenu(w.newsView)[1].action()

@@ -1,6 +1,6 @@
 # Generate patch notes at release time
 
-**Addon Gazette 1.3.1 · API v1.1** · [GitHub workflow in Provider Studio](https://simonjacknine.github.io/addongazette/#workflow) · [Ready-to-use workflow](provider-generate.yml) · [Action inputs](../action.yml)
+**Addon Gazette 1.4.0 · API v1.1** · [GitHub workflow in Provider Studio](https://simonjacknine.github.io/addongazette/#workflow) · [Ready-to-use workflow](provider-generate.yml) · [Action inputs](../action.yml)
 
 The changelog importer follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/).
 It maps all six standard headings to [API v1.1 change types](API.md#structured-changes).
@@ -16,6 +16,10 @@ Gazette remains optional for players. The generator runs outside WoW.
 Changing the ID of an old release can duplicate it or hide a later update.
 
 [Format checks](#check-the-format) · [Release notes](#generate-github-release-notes) · [Export](#export-markdown) · [Regional aliases](#regional-aliases) · [Drafts and hotfix tags](#drafts-and-hotfix-tags) · [Release and CurseForge workflows](#release-and-curseforge-workflows)
+
+**Already using BigWigs Packager?** [Start with the BigWigs preset](BIGWIGS.md).
+It keeps your version token, prepares the checkout and verifies normal and
+NoLib packages. The standalone workflow below creates its own ZIP.
 
 ## Set up once
 
@@ -523,6 +527,7 @@ release. Choose a source explicitly. A missing source stops the build.
 | `notes` | A single Markdown body with optional category headings |
 | `github` | Published release event or REST response via `--release-file`, or `gh api` with `--repository owner/repo` |
 | `tag` | Message of the selected annotated Git tag, excluding signatures |
+| `bigwigs` | [One BigWigs-generated Markdown changelog](BIGWIGS.md#use-the-bigwigs-commit-changelog) from `changelog`. Use the 1.4.0 Action or later. |
 | `commits` | Opt-in Conventional Commits from an explicit `--from-tag` up to the target tag |
 
 ```sh

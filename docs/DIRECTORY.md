@@ -26,6 +26,7 @@ In Provider Studio, open **GitHub workflow → List your addon after publishing*
     mode: verify-zip
     archive: dist/MyAddon.zip
     toc: dist/MyAddon/MyAddon.toc
+    gazette-curseforge-slug: addon-gazette
     directory-registration: 'true'
     curseforge-project-id: '123456'
 ```
@@ -36,9 +37,23 @@ Once listed, you can remove the two directory inputs. Keep your usual provider a
 
 ## Optional CurseForge dependency
 
-Once Gazette has a public CurseForge project, add **Addon Gazette** as an **Optional Dependency** on your addon's compatible files. A project-wide default applies to all files, so use it only if all of them support Gazette. This also helps players find your addon under **Relations → Dependents**. Players can keep using your addon without Gazette.
+[Addon Gazette](https://www.curseforge.com/wow/addons/addon-gazette) uses
+project ID `1870178` and slug `addon-gazette`. Players can keep using your
+addon without Gazette. In [BigWigs mode](BIGWIGS.md), the 1.4.0 Action
+adds the optional relation to the working copy of the metadata by default.
+For manual builds you can also include it in your own `.pkgmeta`.
 
-If you automate uploads, set `gazette-curseforge-slug` on the check step to Gazette's published slug. It is separate from **your** numeric project ID. Pass the `curseforge-relation` output through an environment variable to your uploader.
+```yaml
+optional-dependencies:
+  - addon-gazette
+```
+
+With a custom uploader, use the 1.4.0 Action or later. It returns
+`curseforge-relation` by default on `generate`, `validate` and `verify-zip`.
+Earlier revisions require `gazette-curseforge-slug: addon-gazette`.
+Use `optional-dependency: 'false'` to suppress the output and any automatic
+addition. This preserves manually configured relations. The directory
+submission link remains opt-in.
 
 ```yaml
 env:
@@ -76,7 +91,9 @@ For a new submission, download the public WoW Forever game ZIP and inspect it lo
 python3 tools/audit_directory.py --verify-zip MyAddon.zip --folder MyAddon
 ```
 
-This offline check reads the TOC and `GazetteProvider.lua`, looks for interface 16001, registration and pending queue support, and reports the version and SHA-256 digest. It never executes addon Lua. Inspect the provider and registration path before accepting the entry. Review custom layouts manually.
+The offline check prefers `MyAddon_Camelot.toc` or `MyAddon-Camelot.toc`
+for WoW Forever, then falls back to `MyAddon.toc`. Conflicting aliases
+require review. It reads the effective TOC and `GazetteProvider.lua`, looks for interface 16001, registration and pending queue support, and reports the version and SHA-256 digest. It never executes addon Lua. Inspect the provider and registration path before accepting the entry. Review custom layouts manually.
 
 - Edit [addons.json](../site/addons/addons.json). Reuse the numeric `projectId` across renames. Record the current slug, exact technical folder, category, short description and `WoW Forever` flavor.
 - Set `version` and `checkedOn` to the version and UTC date of the first successful review. Record the original CurseForge `fileId`, a `github` block with repository, tag, game ZIP name and SHA-256 digest, or both. These fields document the original review. Leave them unchanged when new releases ship. Only the project slug determines the download URL.

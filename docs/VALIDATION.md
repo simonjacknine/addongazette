@@ -7,6 +7,11 @@ code as the addon. It never writes to the game or SavedVariables.
 To turn Markdown or release messages into a checked provider, see
 [automatic generation](GENERATION.md). Generation, preview and migration also need Node.js.
 
+For [BigWigs projects](BIGWIGS.md), `validate --packager bigwigs` also
+prepares the checkout for packaging. For a read-only check on a built ZIP,
+use `verify-zip --packager bigwigs` against a trusted source provider.
+This mode needs Lupa. Regular `verify-zip` compares staged bytes only.
+
 ## Local check
 
 From a checkout of [Addon Gazette](https://github.com/simonjacknine/addongazette),

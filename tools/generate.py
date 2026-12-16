@@ -11,9 +11,14 @@ import tempfile
 import zipfile
 from pathlib import Path
 
-import sources
-from build import ROOT, adapter
-from history import Store, canonical_types, key, merge, retain, seed, write_atomic
+if __package__:
+    from . import sources
+    from .build import ROOT, adapter
+    from .history import Store, canonical_types, key, merge, retain, seed, write_atomic
+else:
+    import sources
+    from build import ROOT, adapter
+    from history import Store, canonical_types, key, merge, retain, seed, write_atomic
 
 TOOLS = ROOT / "tools"
 MARKER = b"-- Addon Gazette generated provider v1.1 / SHA256 "
@@ -48,10 +53,18 @@ def locale_aliases(specs, languages, fallback):
     return aliases
 
 
+def packaging_arguments(parser):
+    parser.add_argument("--packager", choices=["bigwigs"], help="prepare a BigWigs checkout")
+    parser.add_argument("--pkgmeta", type=Path, help="custom metadata path used by release.sh -m")
+    parser.add_argument("--no-optional-dependency", action="store_true",
+                        help="leave existing CurseForge relations unchanged")
+
+
 def arguments(commands):
     for mode in ("generate", "preview"):
         parser = commands.add_parser(mode, help=f"{mode} an API v1.1 provider from release notes")
         sources.arguments(parser)
+        packaging_arguments(parser)
         parser.add_argument("--format-check", choices=("off", "warn", "strict"), default="off",
                             help="optional Keep a Changelog checks for changelog inputs")
         parser.add_argument("--changelog", type=Path, default=Path("CHANGELOG.md"))
@@ -96,8 +109,13 @@ def arguments(commands):
     parser.add_argument("--id-strategy", choices=("numeric", "sequence"), default="numeric")
     parser.add_argument("--tag-suffix")
     parser = commands.add_parser("verify-zip", help="check the provider in the final game ZIP")
-    parser.add_argument("archive", type=Path)
-    parser.add_argument("--toc", required=True, type=Path)
+    packaging_arguments(parser)
+    parser.add_argument("archive", type=Path, help="ZIP path or a quoted BigWigs ZIP glob")
+    parser.add_argument("--toc", type=Path)
+    parser.add_argument("--tag", help="expected BigWigs tag for @project-version@")
+    parser.add_argument("--github-output", type=Path, help="write the verified archive digests")
+    parser.add_argument("--require-folder", action="append", default=[], help="required extra addon in each ZIP")
+    parser.add_argument("--locale", action="append", help="client locale for BigWigs validation")
     parser.add_argument("--provider", type=Path)
     parser.add_argument("--name")
 

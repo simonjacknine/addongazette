@@ -15,11 +15,11 @@ Building an addon? [Share your patch notes with Gazette](#for-addon-developers).
 
 ## Install
 
-[**Download Addon Gazette 1.3.1 (ZIP)**](https://github.com/simonjacknine/addongazette/releases/download/v1.3.1/AddonGazette-1.3.1.zip)
+[**Download the latest Addon Gazette release**](https://github.com/simonjacknine/addongazette/releases/latest)
 for Retail, Classic Era (including Hardcore), Burning Crusade Classic Anniversary,
 Mists of Pandaria Classic or WoW Forever.
 
-1. Close WoW and extract the ZIP into your client's `Interface/AddOns/` folder.
+1. Download the `AddonGazette-*.zip` asset. Close WoW and extract it into your client's `Interface/AddOns/` folder.
 2. Start WoW, enable **Addon Gazette** and type `/gazette`.
 3. Open the **Addon Catalog** and select the star next to an addon to follow it in **Daily News**.
 
@@ -130,7 +130,13 @@ Players can use your addon with or without Gazette.
 | --- | --- |
 | Write notes by hand | [Start fresh](https://simonjacknine.github.io/addongazette/#write) with a version and one change. |
 | Reuse `CHANGELOG.md` | [Import Markdown](https://simonjacknine.github.io/addongazette/#import) and review your release history. |
+| Use BigWigs Packager | [Build a workflow](https://simonjacknine.github.io/addongazette/#bigwigs) or [add Gazette to your existing job](docs/BIGWIGS.md). |
 | Automate releases | [Set up GitHub Actions](https://simonjacknine.github.io/addongazette/#workflow) for a changelog, annotated tag or GitHub release. |
+
+**Already using BigWigs?** With the [1.4.0 integration](docs/BIGWIGS.md),
+keep `@project-version@` in your TOC. Gazette prepares the Lua file and
+adds an optional CurseForge relation by default. Choose
+`optional-dependency: 'false'` to keep your current relations unchanged.
 
 <details>
 <summary>Install and test your provider</summary>

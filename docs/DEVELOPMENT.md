@@ -108,13 +108,27 @@ node --test tests/generator.test.js
 Set `GAZETTE_NEXT_ADDON_DIR` to the Next! addon directory to include its
 real localized patch notes. See the [API test instructions](API.md#testing).
 
+### Test BigWigs packaging locally
+
+Set `BIGWIGS_RELEASE_SH` to the absolute path of the original
+[v2.7.0 release.sh](https://github.com/BigWigsMods/packager/blob/01e8631a69c69d7654c788d152630d5fed9e3812/release.sh).
+On Linux with Bash, Git and zip installed, run
+`.venv/bin/python -m unittest discover -s tests -p 'test_bigwigs*.py' -v`.
+The integration tests check the script's SHA-256, use disposable local
+repositories and disable uploads. Two tests apply the experimental
+[pre-upload patch](bigwigs-pre-upload.patch) to a temporary copy.
+CI fetches the pinned script and checks its digest before running the suite.
+Update the revision and checksum together in the workflow, Studio, tests
+and [BigWigs guide](BIGWIGS.md) when upgrading the packager.
+
 ### Build the examples and provider editor
 
 [Generation](GENERATION.md) uses `tools/gazette`, `tools/generate.py`,
 `tools/sources.py` and `tools/history.py`. Both CLI and Studio use
 `site/changelog.js`. When updating Action pins, keep `site/workflow.js`,
-[the example workflow](provider-generate.yml) and the documentation in sync.
-The editor tests compare the downloaded default workflow with the example.
+[the example workflow](provider-generate.yml), the [BigWigs preset](provider-bigwigs.yml)
+and [checked-in provider preset](provider-bigwigs-checked-in.yml) in sync.
+The editor tests compare the downloads with their examples.
 
 Run `python3 tools/build.py` from the root to build the runtime ZIP, the
 example archive and `dist/pages/index.html`. Open the resulting HTML file

@@ -12,6 +12,21 @@ function NS.RegisterGazette()
     -- Add new releases first. Keep published IDs and translations together.
     local releases = {
         {
+            id=1004000, version="1.4.0", date="2026-12-16",
+            headline=german and "Patchnotes mit BigWigs veröffentlichen" or "Publish notes with BigWigs",
+            changes={
+                change("added",
+                    "Addon authors can use BigWigs Packager in Provider Studio to share patch notes across game clients.",
+                    "Addon-Autoren können im Provider Studio mit dem BigWigs Packager Patchnotes für mehrere Spielclients bereitstellen."),
+                change("changed",
+                    "BigWigs builds can now list Gazette as an optional download on CurseForge by default.",
+                    "BigWigs-Builds können Gazette auf CurseForge jetzt standardmäßig als optionalen Download aufführen."),
+                change("fixed",
+                    "The addon directory now recognizes WoW Forever support in a separate Camelot manifest.",
+                    "Das Addon-Verzeichnis erkennt die Unterstützung für WoW Forever jetzt auch in einer separaten Camelot-TOC."),
+            },
+        },
+        {
             id=1003001, version="1.3.1", date="2026-12-16",
             headline=german and "Gamepad-Menüs in WoW Forever" or "Gamepad menus in WoW Forever",
             changes={

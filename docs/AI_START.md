@@ -49,6 +49,12 @@ to surface issues before packaging. Preserve withdrawals in every language.
   generation, [migrate the existing IDs](GENERATION.md#migrate-a-provider) first.
   Use the last shipped provider for comparison. Get the author's consent before
   executing a migration.
+- **BigWigs Packager** projects use the [BigWigs guide](BIGWIGS.md).
+  Read `.pkgmeta`, `pkgmeta.yaml` or the file selected with `-m`. Preserve
+  existing flags, external libraries, modules and upload steps. Prepare
+  providers in a disposable checkout. Keep Gazette optional and respect
+  requests to disable the default CurseForge relation. Check every ZIP before
+  handing it to the publisher. A second packager run creates new archives.
 - **An existing release build** can [generate the provider before packaging](GENERATION.md#add-to-an-existing-build).
   Use the actual staging paths and the pinned Action revision from the guide.
   Run `generate` after TOC version substitution and `verify-zip` on the artifact

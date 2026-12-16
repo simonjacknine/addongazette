@@ -1,9 +1,9 @@
-# Addon Gazette 1.3.1 · Provider API v1.1
+# Addon Gazette 1.4.0 · Provider API v1.1
 
 Publish patch notes with the addon you already ship. Gazette reads them locally
 and gives players a searchable archive and an opt-in news feed.
 
-The [1.3.1 reader](../README.md#install) targets Retail, Classic Era (including
+The [1.4.0 reader](../README.md#install) targets Retail, Classic Era (including
 Hardcore), Burning Crusade Classic Anniversary, Mists of Pandaria Classic and
 WoW Forever. The same API accepts schemas `1` and `1.1` on all five clients.
 Keep your addon's own Interface values. List `GazetteProvider.lua` exactly once
@@ -28,6 +28,11 @@ are independent.
 [Quickstart](#quickstart) · [Registration](#registration) · [Archive](#release-ids-and-archive-behavior) · [Formats](#content-formats) · [Limits](#batch-limits) · [Profile](#addon-profile) · [Languages](#localized-releases) · [Validation](#validate-a-batch) · [Diagnostics](#diagnostics) · [Errors](#errors) · [Testing](#testing)
 
 ## Quickstart
+
+**BigWigs Packager** can use the same registration code. [Prepare your
+provider](BIGWIGS.md) with the original TOC, preserve the full version tag
+and verify all shipped flavors. The default optional CurseForge relation
+does not change loading order, the API schema or the player's installation requirements.
 
 **Starting from a CHANGELOG.md?** Import the [full file](../examples/CHANGELOG.md)
 with [Studio or the generator](GENERATION.md#changelog-format) before packaging.

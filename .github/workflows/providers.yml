@@ -55,8 +55,10 @@ jobs:
         working-directory: dist
         env:
           RELEASE_ID: ${{ steps.generate.outputs.release-id }}
+          RELATION: ${{ steps.generate.outputs.curseforge-relation }}
         run: |
           test "$RELEASE_ID" = 1000000
+          test "$RELATION" = '{"slug":"addon-gazette","type":"optionalDependency"}'
           zip -qr Atlas.zip Atlas
       - name: Check optional metadata in a trusted test package
         id: example
@@ -90,17 +92,28 @@ jobs:
         run: |
           python3 -m pip install --only-binary=:all: -r tests/requirements.txt
           node --test tests/generator.test.js
+          export BIGWIGS_RELEASE_SH="$RUNNER_TEMP/release.sh"
+          curl -fsSL --retry 3 --max-time 30 \
+            https://raw.githubusercontent.com/BigWigsMods/packager/01e8631a69c69d7654c788d152630d5fed9e3812/release.sh \
+            -o "$BIGWIGS_RELEASE_SH"
+          echo "7790a5ff791ce307a0931b233a4ca0d53553c8583f1f49c19eeb43b95adc773c  $BIGWIGS_RELEASE_SH" | sha256sum --check
           python3 -m unittest discover -s tests -v
           python3 tools/build.py
           version="$(sed -n 's/^## Version: //p' AddonGazette/AddonGazette.toc | tr -d '\r')"
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           echo "archive=dist/AddonGazette-$version.zip" >> "$GITHUB_OUTPUT"
       - name: Check Gazette's own provider in the game ZIP
+        id: self
         uses: ./
         with:
           mode: verify-zip
           archive: ${{ steps.package.outputs.archive }}
+          optional-dependency: 'false'
           toc: AddonGazette/AddonGazette.toc
+      - name: Check that the opt-out suppressed the relation
+        env:
+          RELATION: ${{ steps.self.outputs.curseforge-relation }}
+        run: test -z "$RELATION"
       - name: Extract the matching release notes
         if: github.event_name == 'push' && github.ref_type == 'tag'
         id: notes

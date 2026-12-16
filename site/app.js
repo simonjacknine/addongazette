@@ -11,7 +11,11 @@
     // Routes change the visible tools only. Keep each draft alive until explicitly replaced.
     function navigate() {
         const hash = location.hash.slice(1);
-        const route = ["write","import","workflow"].includes(hash) ? hash : "start";
+        const route = hash==="bigwigs" ? "workflow" : ["write","import","workflow"].includes(hash) ? hash : "start";
+        if (route==="workflow") {
+            el("workflowPackager").value=hash==="bigwigs" ? "bigwigs" : "standalone";
+            workflow();
+        }
         for (const view of document.querySelectorAll(".view")) view.hidden = view.id !== route;
         document.querySelector(".toolbar").hidden = route === "start";
         el("projectActions").hidden = route !== "write";
@@ -326,38 +330,81 @@
             }
             return result;
         }
-        const addon=el("workflowAddon").value.trim();
+        const packager=el("workflowPackager").value;
+        const bigwigs=packager==="bigwigs";
+        for (const id of ["bigwigsLog","bigwigsProvider"]) el(id).hidden=el(id).disabled=!bigwigs;
+        if (el("workflowSource").selectedOptions[0].disabled) el("workflowSource").value="changelog";
         const source=el("workflowSource").value;
+        const checkedIn=source==="provider";
+        const idStrategy=bigwigs && !checkedIn ? el("workflowIds").value : "numeric";
+        const sequence=idStrategy==="sequence";
+        el("bigwigsSettings").hidden=el("bigwigsGuide").hidden=!bigwigs;
+        el("workflowLocaleLabel").textContent=checkedIn ? "Test locale" : "Content language";
+        el("idSetting").hidden=el("workflowLanguages").hidden=checkedIn;
+        const optionalDependency=el("workflowDependency").checked;
+        el("workflowMetadata").textContent="plain-copy:\n  - GazetteProvider.lua"+
+            (optionalDependency ? "\noptional-dependencies:\n  - addon-gazette" : "");
+        el("sequenceSettings").hidden=el("sequenceWarning").hidden=!sequence;
+        el("suffixSetting").hidden=el("suffixTitle").hidden=bigwigs;
+        el("folderHint").textContent=bigwigs
+            ? "Enter the installed addon folder. Match the package name in your .pkgmeta."
+            : "Enter the folder name at the root of your repository. It must match your .toc filename.";
+        const addon=el("workflowAddon").value.trim();
         const locale=el("workflowLocale").value.trim();
-        const changelog=el("workflowLog").value.trim();
-        el("changelogSettings").hidden = source !== "changelog";
-        el("sourceHint").textContent = source === "changelog"
+        const changelog=el(source==="bigwigs" ? "workflowCommitFile" : "workflowLog").value.trim();
+        el("changelogSettings").hidden = source!=="changelog";
+        el("commitSetting").hidden = source!=="bigwigs";
+        el("sourceHint").textContent = checkedIn
+            ? "Validate a trusted Lua file already in Git. Its existing release IDs and translations stay intact."
+            : source === "changelog"
             ? "Bundle release history from " + (changelog || "your Markdown file") + "."
-            : "Include one release per build. Choose a changelog to bundle earlier versions.";
-        const suffix = el("workflowSuffix").value.trim();
+            : source === "bigwigs"
+                ? "Review the commit titles that players will see. Use BigWigs automatic changelogs or supply a file below."
+                : "Read one release per build. A changelog can supply earlier versions.";
+        const suffix = bigwigs ? "" : el("workflowSuffix").value.trim();
         let yaml = "";
         try {
-            yaml = GazetteWorkflow.build({addon,source,locale,changelog,
+            yaml = GazetteWorkflow.build({addon,source,locale,changelog,packager,idStrategy,
+                optionalDependency,initState:sequence && el("workflowInit").checked,
                 formatCheck:source==="changelog" ? el("workflowCheck").value : "off",projectId:el("workflowProject").value.trim(),
-                tagSuffix:suffix,translations:mappings("workflowTranslations"),aliases:mappings("workflowAliases")});
+                tagSuffix:suffix,translations:checkedIn ? {} : mappings("workflowTranslations"),
+                aliases:checkedIn ? {} : mappings("workflowAliases")});
             feedback("workflowStatus","");
         } catch (error) {
             feedback("workflowStatus",addon ? error.message : "");
         }
         const folder = yaml ? addon : "MyAddon";
-        const tag = "vX.Y.Z" + (yaml ? suffix : "");
-        el("workflowToc").textContent = folder + "/" + folder + ".toc";
+        const tag = sequence ? "release" : "vX.Y.Z" + (yaml ? suffix : "");
+        el("workflowPath").textContent=".github/workflows/"+workflowFile();
+        el("tocHint").textContent=bigwigs ? "each supported TOC, for example" : "your TOC";
+        el("workflowToc").textContent = (bigwigs ? "" : folder + "/") + folder + ".toc";
+        el("sequenceWarning").textContent="This workflow needs write access to store IDs and notes on gazette-state/"+folder+
+            ". Only use trusted releases." + (source==="github" ? "" : " It runs on every tag without a slash.");
         el("workflowCommand").textContent = "/gazette check " + folder;
-        el("workflowTip").textContent = source === "github"
-            ? "Publish a GitHub release for " + tag + ". Its description supplies the notes for that version."
+        el("workflowTip").textContent = checkedIn
+            ? "Commit the provider with the exact packaged version, including any leading v. Push a release tag, such as v431.1."
+            : source === "github"
+            ? "Publish a GitHub release for " + (sequence ? "your tag" : tag) + ". Its description supplies the notes for that version."
             : source === "tag"
                 ? "Push an annotated " + tag + " tag. Its message supplies the notes for that version."
-                : "Update " + (yaml ? changelog : "your changelog") + " and push a " + tag + " tag. The workflow also prepares separate release notes.";
+                : source === "bigwigs"
+                    ? (changelog ? "Include the BigWigs Markdown file in your tagged commit."
+                        : "Push a " + tag + " tag. BigWigs prepares the commit changelog with -d -z before Gazette reads it.")
+                    : "Update " + (yaml ? changelog : "your changelog") + " and push a " + tag + " tag. The workflow also prepares separate release notes.";
         el("yaml").textContent = yaml;
         el("workflowDetails").hidden = el("workflowSave").disabled = el("workflowCopy").disabled = !yaml;
     }
+    function workflowFile() {
+        return el("workflowPackager").value==="bigwigs" ? "provider-bigwigs.yml" : "provider-generate.yml";
+    }
+    el("workflowPackager").oninput = event => {
+        // Keep shared links and reloads in sync without moving focus out of the form.
+        history.replaceState(null,"",event.target.value==="bigwigs" ? "#bigwigs" : "#workflow");
+    };
     el("workflow").oninput = workflow;
-    el("workflowSave").onclick = () => download("provider-generate.yml",el("yaml").textContent);
+    el("workflowVersion").textContent=GazetteWorkflow.bigwigsRevision.startsWith("v")
+        ? "This workflow requires the "+GazetteWorkflow.bigwigsRevision+" Gazette tag. " : "";
+    el("workflowSave").onclick = () => download(workflowFile(),el("yaml").textContent);
     el("workflowCopy").onclick = () => copy(el("yaml"),msg => feedback("workflowStatus",msg));
     edit(0);
     workflow();

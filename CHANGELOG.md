@@ -7,6 +7,29 @@ Addon versions use three numeric components. The provider API has its own versio
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-16
+
+### Added
+
+- Choose BigWigs Packager in Provider Studio or use `packager: bigwigs` in
+  the GitHub Action. Prepare a generated or checked-in provider while keeping
+  your existing build and client support.
+- Import the current BigWigs commit changelog. Use a persistent sequence for
+  short version tags, betas and backports.
+- Check every matching ZIP, including NoLib variants, against the trusted
+  provider and each packaged TOC. Report SHA-256 digests and missing modules.
+
+### Changed
+
+- Gazette is an optional CurseForge dependency by default in BigWigs builds.
+  Set `optional-dependency: 'false'` to leave your relations alone. Other
+  uploaders can use the Action's relation output. The addon still works
+  without Gazette installed.
+
+### Fixed
+
+- The directory now checks WoW Forever’s Camelot TOC before the generic TOC.
+
 ## [1.3.1] - 2026-12-16
 
 ### Added
@@ -180,7 +203,8 @@ Addon versions use three numeric components. The provider API has its own versio
   temporary window positions and cancel pending clicks on refreshed rows.
   Search disables outdated results while typing.
 
-[unreleased]: https://github.com/simonjacknine/addongazette/compare/v1.3.1...HEAD
+[unreleased]: https://github.com/simonjacknine/addongazette/compare/v1.4.0...HEAD
+[1.4.0]: https://github.com/simonjacknine/addongazette/compare/v1.3.1...v1.4.0
 [1.3.1]: https://github.com/simonjacknine/addongazette/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/simonjacknine/addongazette/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/simonjacknine/addongazette/compare/v1.1.1...v1.2.0

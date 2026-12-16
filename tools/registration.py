@@ -34,6 +34,13 @@ def outputs(env):
             fields["release"] = f"https://github.com/{repo}/releases/tag/{quote(tag, safe='')}"
         result["directory-url"] = FORM + "&" + urlencode(fields)
     slug = env.get("GAZETTE_SLUG", "")
+    dependency = env.get("GAZETTE_DEPENDENCY", "true")
+    if dependency not in ("true", "false"):
+        raise ValueError("optional-dependency must be true or false")
+    if dependency == "false" or env.get("GAZETTE_NAME", "").lower() == "addongazette":
+        return result
+    if env.get("GAZETTE_MODE") in ("generate", "validate", "verify-zip"):
+        slug = slug or "addon-gazette"
     if slug:
         if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", slug) or len(slug) > 128:
             raise ValueError("Use the published Addon Gazette CurseForge slug")

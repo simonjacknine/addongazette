@@ -8,12 +8,16 @@ import sys
 from pathlib import Path
 from urllib.parse import quote
 
-from history import git, key
+if __package__:
+    from .history import git, key
+else:
+    from history import git, key
 
 
 def arguments(parser):
     parser.add_argument(
-        "--source", default="changelog", choices=["changelog", "notes", "github", "tag", "commits"]
+        "--source", default="changelog",
+        choices=["changelog", "notes", "github", "tag", "commits", "bigwigs"],
     )
     parser.add_argument("--release-file", type=Path, help="GitHub release or release event JSON")
     parser.add_argument(
@@ -108,6 +112,21 @@ def annotation(tag):
     )[0]
 
 
+def conventional_change(title, body=""):
+    kinds = {
+        "feat": "Added",
+        "fix": "Fixed",
+        "perf": "Changed",
+        "refactor": "Changed",
+        "revert": "Important",
+    }
+    match = re.fullmatch(r"([a-z]+)(?:\([^()]+\))?(!)?:\s+(.+)", title)
+    if not match or match[1] not in kinds:
+        return None
+    breaking = match[2] or re.search(r"^BREAKING[ -]CHANGE:", body, re.MULTILINE)
+    return ("Important" if breaking else kinds[match[1]]), match[3]
+
+
 def conventional(start, tag):
     if not start:
         raise ValueError("Choose --from-tag explicitly for a Conventional Commits range")
@@ -132,25 +151,54 @@ def conventional(start, tag):
         first + ".." + last,
         "--",
     ).decode()
-    kinds = {
-        "feat": "Added",
-        "fix": "Fixed",
-        "perf": "Changed",
-        "refactor": "Changed",
-        "revert": "Important",
-    }
     notes = []
     for message in raw.split("\0"):
         title, _, body = message.partition("\n")
-        match = re.fullmatch(r"([a-z]+)(?:\([^()]+\))?(!)?:\s+(.+)", title)
-        if not match or match[1] not in kinds:
-            continue
-        breaking = match[2] or re.search(r"^BREAKING[ -]CHANGE:", body, re.MULTILINE)
-        kind = "Important" if breaking else kinds[match[1]]
-        notes.extend(["### " + kind, "- " + match[3]])
+        change = conventional_change(title, body)
+        if change:
+            kind, text = change
+            notes.extend(["### " + kind, "- " + text])
     if not notes:
         raise ValueError("No supported Conventional Commits in this tag range")
     return "\n".join(notes)
+
+
+def bigwigs(source, path, target, suffix):
+    """Convert one Packager-generated release to the shared Markdown format."""
+    lines = ((n, line.rstrip()) for n, line in enumerate(source.split("\n"), 1) if line.strip())
+    _, project = next(lines, (1, ""))
+    number, header = next(lines, (1, ""))
+    match = re.fullmatch(
+        r"## (?:\[([^\s\[\]]+)\]\(https?://\S+\)|([^\s\[\]]+)) \((\d{4}-\d{2}-\d{2})\)",
+        header,
+    )
+    if not project.startswith("# ") or not match:
+        raise ValueError(f"{path}:{number} · Expected BigWigs project and version headings")
+    if target_version(match[1] or match[2], suffix) != target:
+        raise ValueError(f"{path}:{number} · BigWigs version differs from the target")
+    notes = []
+    links = False
+    for number, line in lines:
+        if not notes and not links and re.fullmatch(
+            r"\[Full Changelog\]\(https?://\S+\)(?: \[Previous Releases\]\(https?://\S+\))?", line
+        ):
+            links = True
+            continue
+        # Check indentation before stripping whitespace. Nested lists in commit
+        # bodies must never be treated as additional commit subjects.
+        if notes and line.startswith("  "):
+            continue
+        if not line.startswith("- "):
+            raise ValueError(f"{path}:{number} · Expected a BigWigs commit bullet")
+        if len(notes) >= 192:
+            raise ValueError(f"{path}:{number} · More than 192 changes. Use curated notes.")
+        title = line[2:].strip().replace(r"\_", "_")
+        kind, text = conventional_change(title) or ("Changed", title)
+        notes.append(f"### {kind}\n- {text}")
+    if not notes:
+        raise ValueError(f"{path} · BigWigs changelog is empty")
+    # Keep the date and let the shared parser validate it, the version and the changes.
+    return f"## [{target}] - {match[3]}\n" + "\n".join(notes)
 
 
 def requests(args, files, release_tag, target, read_source):
@@ -162,8 +210,12 @@ def requests(args, files, release_tag, target, read_source):
         raise ValueError("--from-tag requires --source commits")
     for lang, path in files.items():
         name = str(path)
+        body_version = "" if args.source == "changelog" else target
         if lang != args.content_locale or args.source in ("changelog", "notes"):
             text = read_source(path)
+        elif args.source == "bigwigs":
+            text = bigwigs(read_source(path), path, target, args.tag_suffix)
+            body_version = ""
         elif args.source == "github":
             text = github(args, release_tag, read_source)
             name = str(args.release_file or "GitHub release")
@@ -182,5 +234,5 @@ def requests(args, files, release_tag, target, read_source):
             "numeric": args.id_strategy == "numeric",
             "target": target,
             "tagSuffix": args.tag_suffix if args.source == "changelog" else None,
-            "bodyVersion": "" if args.source == "changelog" else target,
+            "bodyVersion": body_version,
         }

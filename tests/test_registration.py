@@ -62,3 +62,15 @@ class RegistrationTests(unittest.TestCase):
             json.loads(result["curseforge-relation"]),
             {"slug": "example-slug", "type": "optionalDependency"},
         )
+
+    def test_default_relation_and_opt_out_are_independent_of_directory(self):
+        for mode in ("generate", "validate", "verify-zip"):
+            data = outputs({"GAZETTE_MODE": mode})
+            self.assertEqual(set(data), {"curseforge-relation"})
+            self.assertEqual(json.loads(data["curseforge-relation"]),
+                             {"slug": "addon-gazette", "type": "optionalDependency"})
+        self.assertEqual(outputs({"GAZETTE_MODE": "preview"}), {})
+        self.assertEqual(outputs({"GAZETTE_MODE": "validate", "GAZETTE_NAME": "AddonGazette"}), {})
+        self.assertEqual(set(outputs(dict(self.env, GAZETTE_DEPENDENCY="false"))), {"directory-url"})
+        with self.assertRaisesRegex(ValueError, "optional-dependency"):
+            outputs(dict(self.env, GAZETTE_DEPENDENCY="0"))

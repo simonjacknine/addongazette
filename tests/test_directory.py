@@ -39,12 +39,16 @@ def package(
     interface="16001",
     entry="GazetteProvider.lua",
     code="error('do not run')\nAddonGazette.Register()\nlocal q = AddonGazettePendingV1",
+    toc_name="Sample.toc",
+    extra_tocs=(),
 ):
     data = io.BytesIO()
     with zipfile.ZipFile(data, "w") as archive:
         archive.writestr(
-            "Sample/Sample.toc", f"## Interface: {interface}\n## Version: {version}\n{entry}\n"
+            f"Sample/{toc_name}", f"## Interface: {interface}\n## Version: {version}\n{entry}\n"
         )
+        for name, manifest in extra_tocs:
+            archive.writestr(f"Sample/{name}", manifest)
         archive.writestr("Sample/GazetteProvider.lua", code)
     return data.getvalue()
 
@@ -238,6 +242,37 @@ class DirectoryAudit(unittest.TestCase):
         ):
             with self.assertRaises(audit.Review):
                 audit.inspect_zip(payload, "Sample")
+
+    def test_bigwigs_forever_manifests_with_and_without_a_fallback(self):
+        retail = "## Interface: 120107\n## Version: 1.0.0\nMain.lua\n"
+        for name in ("Sample_Camelot.toc", "Sample-Camelot.toc"):
+            for others in ((), (("Sample.toc", retail), ("Sample_Mists.toc", "## Interface: 50504"))):
+                with self.subTest(name=name, others=others):
+                    payload = package("v1.2.3", toc_name=name, extra_tocs=others)
+                    self.assertEqual(audit.inspect_zip(payload, "Sample"), "v1.2.3")
+                    self.assertEqual(audit.curseforge_zip_signal(payload), "provider found")
+
+    def test_forever_manifest_shadows_fallback_even_if_missing_a_provider(self):
+        for text in (
+            "## Interface: 16001\n## Version: 1.1.0\nMain.lua\n",
+            "## Interface: 120107\n## Version: 1.1.0\nGazetteProvider.lua\n",
+        ):
+            payload = package(extra_tocs=[("Sample_Camelot.toc", text)])
+            with self.assertRaises(audit.Review):
+                audit.inspect_zip(payload, "Sample")
+            self.assertIsNone(audit.curseforge_zip_signal(payload))
+        payload = package(toc_name="Sample_Mists.toc")
+        with self.assertRaises(audit.Review):
+            audit.inspect_zip(payload, "Sample")
+        self.assertIsNone(audit.curseforge_zip_signal(payload))
+
+    def test_ambiguous_forever_manifests_require_review(self):
+        for name in ("Sample-Camelot.toc", "Sample_camelot.toc"):
+            payload = package(toc_name="Sample_Camelot.toc", extra_tocs=[(name, "")])
+            with self.assertRaises(audit.Review):
+                audit.inspect_zip(payload, "Sample")
+            with self.assertRaises(audit.Review):
+                audit.curseforge_zip_signal(payload)
 
     def test_curseforge_discovery_needs_no_repository_or_relation_and_deduplicates(self):
         release = dict(self.cf, downloadUrl="https://mediafilez.forgecdn.net/files/0/21/Sample.zip")

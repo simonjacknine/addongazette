@@ -1,0 +1,62 @@
+name: Build MyAddon with Addon Gazette
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+', '[0-9]+.[0-9]+.[0-9]+']
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+      - name: Generate and validate patch notes
+        uses: simonjacknine/addongazette@v1.4.0
+        with:
+          mode: generate
+          source: changelog
+          changelog: 'CHANGELOG.md'
+          packager: bigwigs
+          addon-name: 'MyAddon'
+          optional-dependency: 'true'
+          content-locale: enUS
+      - name: Build with BigWigs without publishing
+        uses: BigWigsMods/packager@01e8631a69c69d7654c788d152630d5fed9e3812 # v2.7.0
+        with:
+          args: -d
+      - name: Verify the provider and TOC in the ZIP
+        uses: simonjacknine/addongazette@v1.4.0
+        with:
+          mode: verify-zip
+          packager: bigwigs
+          addon-name: 'MyAddon'
+          optional-dependency: 'true'
+          locale: enUS
+          archive: '.release/*.zip'
+      - name: Prepare release notes for GitHub
+        id: notes
+        uses: simonjacknine/addongazette@v1.4.0
+        with:
+          mode: release-notes
+          changelog: 'CHANGELOG.md'
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: 'MyAddon-release-notes'
+          path: ${{ steps.notes.outputs.release-notes-path }}
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: 'MyAddon-package'
+          path: '.release/*.zip'
+          include-hidden-files: true
+          if-no-files-found: error
+          compression-level: 0

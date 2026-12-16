@@ -90,32 +90,48 @@ def fetch_curseforge_zip(url):
     return payload
 
 
+def zip_index(archive):
+    """Detect path aliases before selecting a flavor or reading source files."""
+    entries = archive.infolist()
+    index = {entry.filename.replace("\\", "/").casefold(): entry for entry in entries}
+    check(len(index) == len(entries), "ZIP has duplicate entry paths")
+    return index
+
+
+def forever_toc(index, folder):
+    """BigWigs' Camelot manifest takes precedence over the generic fallback."""
+    stem = f"{folder}/{folder}"
+    variants = [stem + suffix for suffix in ("_Camelot.toc", "-Camelot.toc")]
+    matches = [path for path in variants if path.casefold() in index]
+    check(len(matches) <= 1, "Ambiguous WoW Forever manifests")
+    return matches[0] if matches else stem + ".toc"
+
+
 def curseforge_zip_signal(payload):
     """Review only Lua directly listed in a Forever TOC. Never execute it."""
     marker = False
     budget = MAX_TEXT
     with zipfile.ZipFile(io.BytesIO(payload)) as archive:
-        entries = archive.infolist()
-        if len(entries) > 4000 or len({i.filename for i in entries}) != len(entries):
-            raise Review("ZIP has too many or duplicate entries")
-        index = {i.filename: i for i in entries}
+        check(len(archive.infolist()) <= 4000, "ZIP has too many entries")
+        index = zip_index(archive)
 
         def read(name):
             nonlocal budget
-            info = index.get(name)
-            if info is None or info.file_size > min(budget, 1024 * 1024):
+            info = index.get(name.casefold())
+            if info is None or info.filename != name or info.file_size > min(budget, 1024 * 1024):
                 return ""
             budget -= info.file_size
             return archive.read(info).decode("utf-8-sig", errors="replace")
 
-        for name in index:
-            if name.count("/") != 1 or not name.lower().endswith(".toc"):
-                continue
-            toc = read(name)
+        folders = dict.fromkeys(
+            item.filename.partition("/")[0] for item in index.values()
+            if item.filename.count("/") == 1 and item.filename.lower().endswith(".toc")
+        )
+        for folder in folders:
+            toc = read(forever_toc(index, folder))
             if not re.search(r"^##\s*Interface\s*:[^\r\n]*\b16001\b", toc, re.I | re.M):
                 continue
             marker = marker or bool(re.search(r"^##\s*X-AddonGazette\s*:", toc, re.I | re.M))
-            folder = name.split("/")[0]
             paths = [line.strip().replace("\\", "/") for line in toc.splitlines()]
             # Check the usual filename first, but include other TOC-listed Lua.
             paths.sort(key=lambda path: "gazette" not in path.lower())
@@ -176,25 +192,18 @@ def discover_curseforge(projects, key, seen):
 
 def inspect_zip(payload, folder):
     with zipfile.ZipFile(io.BytesIO(payload)) as archive:
+        index = zip_index(archive)
 
-        def read(name):
-            path = folder + "/" + name
-            matches = [
-                i
-                for i in archive.infolist()
-                if i.filename.replace("\\", "/").casefold() == path.casefold()
-            ]
-            check(
-                len(matches) == 1 and matches[0].filename == path, f"Check the packaged {name} path"
-            )
-            info = matches[0]
+        def read(path):
+            info = index.get(path.casefold())
+            check(info and info.filename == path, f"Check the packaged {path} path")
             check(
                 info.file_size <= MAX_TEXT and info.compress_type in (0, 8),
                 "Check ZIP size or compression",
             )
             return archive.read(info).decode("utf-8-sig")
 
-        toc = [line.strip() for line in read(folder + ".toc").splitlines()]
+        toc = [line.strip() for line in read(forever_toc(index, folder)).splitlines()]
         versions = [
             line.partition(":")[2].strip() for line in toc if line.lower().startswith("## version:")
         ]
@@ -210,7 +219,7 @@ def inspect_zip(payload, folder):
             toc.count("GazetteProvider.lua") == 1,
             "Review the TOC provider entry or custom integration",
         )
-        lua = read("GazetteProvider.lua")
+        lua = read(folder + "/GazetteProvider.lua")
         check(
             "AddonGazette" in lua
             and re.search(r"\.Register\s*\(|pcall\s*\(\s*[\w.]+\.Register\s*,", lua)

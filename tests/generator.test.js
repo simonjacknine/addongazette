@@ -153,6 +153,10 @@ test("workflow downloads are pinned, read-only and use checked paths", () => {
     const yaml=workflow.build(options);
     const example = require("node:fs").readFileSync("docs/provider-generate.yml","utf8");
     assert.equal(yaml, example.replace(/\r\n/g, "\n"));
+    const bigwigs = require("node:fs").readFileSync("docs/provider-bigwigs.yml","utf8");
+    assert.equal(workflow.build({...options, packager:"bigwigs"}), bigwigs.replace(/\r\n/g, "\n"));
+    const checkedIn = require("node:fs").readFileSync("docs/provider-bigwigs-checked-in.yml","utf8");
+    assert.equal(workflow.build({...options, packager:"bigwigs", source:"provider"}), checkedIn.replace(/\r\n/g, "\n"));
     assert.match(yaml,/contents: read/);
     assert.equal(yaml.match(/simonjacknine\/addongazette@[a-f0-9]{40}/g).length,3);
     assert.ok(yaml.indexOf("mode: generate")<yaml.indexOf("mode: verify-zip"));
@@ -170,6 +174,81 @@ test("workflow downloads are pinned, read-only and use checked paths", () => {
     for (const edit of [{addon:"../test"},{addon:"abc\nrun: x"},{changelog:"../bad.md"},
         {changelog:"x$"+"{{ content }}.md"},{source:"other"},{locale:"bad"}])
         assert.throws(()=>workflow.build({...options,...edit}));
+});
+
+test("BigWigs stages a provider, builds without publishing and verifies all archived variants", () => {
+    const workflow = require("../site/workflow.js");
+    const options={addon:"Atlas",source:"changelog",changelog:"docs/Changes.md",locale:"deDE",packager:"bigwigs"};
+    const yaml=workflow.build({...options,projectId:"42",formatCheck:"strict",translations:{esES:"es.md"},aliases:{esMX:"esES"}});
+    const build=yaml.indexOf("uses: BigWigsMods/packager@");
+    assert.ok(yaml.indexOf("mode: generate")<build && build<yaml.indexOf("mode: verify-zip"));
+    assert.ok(yaml.indexOf("mode: verify-zip")<yaml.indexOf("uses: actions/upload-artifact@"));
+    assert.equal(yaml.match(/packager: bigwigs\n +addon-name: 'Atlas'\n +optional-dependency: 'true'/g).length,2);
+    assert.match(yaml,/BigWigsMods\/packager@[a-f0-9]{40}[^\n]*\n +with:\n +args: -d\n/);
+    assert.match(yaml,/archive: '\.release\/\*\.zip'/);
+    assert.match(yaml,/mode: verify-zip[\s\S]*locale: deDE\n +archive:/);
+    assert.match(yaml,/path: '\.release\/\*\.zip'\n +include-hidden-files: true/);
+    assert.match(yaml,/contents: read[\s\S]*persist-credentials: false\n +fetch-depth: 0/);
+    assert.match(yaml,/format-check: strict[\s\S]*esES=es.md[\s\S]*esMX=esES/);
+    assert.match(yaml,/mode: verify-zip\n +directory-registration: 'true'\n +curseforge-project-id: '42'/);
+    assert.doesNotMatch(yaml,/zip -qr|gazette-build|CF_API|secrets\.|state-branch/);
+    const noRelation=workflow.build({...options,optionalDependency:false});
+    assert.equal(noRelation.match(/optional-dependency: 'false'/g).length,2);
+    assert.doesNotMatch(noRelation,/optional-dependency: 'true'|directory-registration/);
+});
+
+test("BigWigs validates a checked-in provider on short tags with read access and the selected locale", () => {
+    const workflow=require("../site/workflow.js");
+    const options={addon:"Atlas",source:"provider",locale:"frFR",packager:"bigwigs",optionalDependency:false};
+    const yaml=workflow.build(options);
+    assert.match(yaml,/tags: \['\*'\][\s\S]*contents: read[\s\S]*persist-credentials: false/);
+    assert.match(yaml,/mode: validate[\s\S]*BigWigsMods\/packager@[\da-f]{40}[\s\S]*args: -d\n[\s\S]*mode: verify-zip/);
+    assert.equal(yaml.match(/optional-dependency: 'false'\n +locale: frFR/g).length,2);
+    assert.doesNotMatch(yaml,/content-locale|source:|mode: generate|changelog|release-notes|setup-node|state-|id-strategy|write/);
+    for (const edit of [{idStrategy:"sequence"},{initState:true},{translations:{deDE:"de.md"}},
+        {aliases:{frCA:"frFR"}},{packager:"standalone"}]) assert.throws(()=>workflow.build({...options,...edit}));
+});
+
+test("the published BigWigs preset accepts only full commit IDs to override its release pin", () => {
+    const js=require("node:fs").readFileSync("site/workflow.js","utf8");
+    const render=ref=>require("node:vm").runInNewContext(js+"\nGazetteWorkflow.build(settings)",{
+        GAZETTE_BIGWIGS_REF:ref,settings:{addon:"Atlas",source:"tag",locale:"enUS",packager:"bigwigs"}
+    });
+    const sha="06b3".repeat(10);
+    assert.equal(render(sha).split("addongazette@"+sha).length-1,2);
+    for (const ref of [undefined,"main","abc","v1.4.0\nrun: bad",sha+"\n",null])
+        assert.equal(render(ref).split("addongazette@v1.4.0").length-1,2);
+});
+
+test("BigWigs commit source prebuilds its input or reads the specified Markdown", () => {
+    const workflow = require("../site/workflow.js");
+    const opts={addon:"MyAddon",source:"bigwigs",locale:"enUS",packager:"bigwigs"};
+    const auto=workflow.build(opts);
+    assert.match(auto,/args: -d -z[\s\S]*mode: generate\n +source: bigwigs\n +changelog: '\.release\/MyAddon\/CHANGELOG.md'[\s\S]*args: -d\n/);
+    assert.doesNotMatch(auto,/mode: release-notes/);
+    const supplied=workflow.build({...opts,changelog:"notes/commits.md"});
+    assert.match(supplied,/changelog: 'notes\/commits.md'/);
+    assert.doesNotMatch(supplied,/args: -d -z/);
+    for (const edit of [{changelog:"../wrong.md"},{changelog:"bad\nrun: bad.md"},{formatCheck:"strict"},
+        {optionalDependency:"false"},{packager:"standalone"},{packager:"bad"},{migrated:true},{tagSuffix:"-hotfix"}])
+        assert.throws(()=>workflow.build({...opts,...edit}));
+});
+
+test("BigWigs sequence writes and initialization require separate opt-ins", () => {
+    const workflow = require("../site/workflow.js");
+    const opts={addon:"Atlas",source:"tag",locale:"enUS",packager:"bigwigs",idStrategy:"sequence"};
+    const yaml=workflow.build(opts);
+    assert.match(yaml,/contents: write\nconcurrency:\n +group: gazette-Atlas/);
+    assert.match(yaml,/persist-credentials: true[\s\S]*id-strategy: sequence\n +state-branch: 'gazette-state\/Atlas'/);
+    assert.match(yaml,/tags: \['\*'\]/);
+    assert.doesNotMatch(yaml,/init-state/);
+    assert.match(workflow.build({...opts,initState:true}),/init-state: 'true'/);
+    const release=workflow.build({...opts,source:"github"});
+    assert.match(release,/types: \[published\][\s\S]*release-file: .*github.event_path/);
+    assert.doesNotMatch(release,/push:|tags:/);
+    assert.match(workflow.build({...opts,addon:"!Atlas"}), /state-branch: 'gazette-state\/!Atlas'/);
+    for (const edit of [{idStrategy:"numeric",initState:true},{idStrategy:"other"},
+        {packager:"standalone"},{initState:"false"}]) assert.throws(()=>workflow.build({...opts,...edit}));
 });
 
 test("directory links are optional and only added to the final ZIP check", () => {

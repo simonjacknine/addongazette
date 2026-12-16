@@ -59,6 +59,19 @@
       }
     },
     {
+      "projectId": 1799487,
+      "slug": "gearlink-forever",
+      "name": "Gearlink: Guild Craft & Inspect",
+      "folder": "GearLinkForever",
+      "category": "Professions",
+      "description": "Inspect gear, browse recipes and send crafting orders to friends and guildmates. Both players need Gearlink Forever.",
+      "flavor": "WoW Forever",
+      "status": "verified",
+      "checkedOn": "2026-12-16",
+      "version": "0.13.0",
+      "fileId": 10313629
+    },
+    {
       "projectId": 1849454,
       "slug": "inputmonitor",
       "name": "Input Monitor",
@@ -103,6 +116,84 @@
         "source": "https://media.forgecdn.net/avatars/thumbnails/2247/477/256/256/639314012834045608.png",
         "sha256": "04938218b9f71d9f38acd4cc5e28100d072ffb695343b17a57fd5728cd2e6452"
       }
+    },
+    {
+      "projectId": 1847136,
+      "slug": "vaedrins-cure-grid-daylightui-plugin",
+      "name": "Vaedrin's Cure Grid (DaylightUI Plugin)",
+      "folder": "Vaedrins_CureGrid",
+      "category": "Unit Frames",
+      "description": "Click a highlighted party member to remove a debuff with your chosen spell. Requires DaylightUI.",
+      "flavor": "WoW Forever",
+      "status": "verified",
+      "checkedOn": "2026-12-16",
+      "version": "1.4.0",
+      "fileId": 10313160
+    },
+    {
+      "projectId": 1875106,
+      "slug": "vaedrins-dungeon-map-daylightui-plugin",
+      "name": "Vaedrin's Dungeon Map (DaylightUI Plugin)",
+      "folder": "Vaedrins_DungeonMap",
+      "category": "Maps",
+      "description": "See where you are and which way you face on dungeon and raid maps. Requires DaylightUI.",
+      "flavor": "WoW Forever",
+      "status": "verified",
+      "checkedOn": "2026-12-16",
+      "version": "1.3.0",
+      "fileId": 10327609
+    },
+    {
+      "projectId": 1842300,
+      "slug": "vaedrins-forage-daylightui-plugin",
+      "name": "Vaedrin's Forage (DaylightUI Plugin)",
+      "folder": "Vaedrins_Forage",
+      "category": "Maps",
+      "description": "Automatically pin ore, herbs and chests to your map and minimap as you find them. Requires DaylightUI.",
+      "flavor": "WoW Forever",
+      "status": "verified",
+      "checkedOn": "2026-12-16",
+      "version": "1.9.0",
+      "fileId": 10313162
+    },
+    {
+      "projectId": 1864572,
+      "slug": "vaedrins-milestones-daylightui-plugin",
+      "name": "Vaedrin's Milestones (DaylightUI Plugin)",
+      "folder": "Vaedrins_Milestones",
+      "category": "Achievements",
+      "description": "Pin goals and celebrate milestones such as quests completed or gold earned. Requires DaylightUI.",
+      "flavor": "WoW Forever",
+      "status": "verified",
+      "checkedOn": "2026-12-16",
+      "version": "0.3.0",
+      "fileId": 10313165
+    },
+    {
+      "projectId": 1857661,
+      "slug": "vaedrins-pocket-notes-daylightui-plugin",
+      "name": "Vaedrin's Pocket Notes (DaylightUI Plugin)",
+      "folder": "Vaedrins_PocketNotes",
+      "category": "Utility",
+      "description": "Keep character or account notes and track progress on items, quests and recipes. Requires DaylightUI.",
+      "flavor": "WoW Forever",
+      "status": "verified",
+      "checkedOn": "2026-12-16",
+      "version": "0.11.0",
+      "fileId": 10313163
+    },
+    {
+      "projectId": 1866055,
+      "slug": "vaedrins-prices-daylightui-plugin",
+      "name": "Vaedrin's Prices (DaylightUI Plugin)",
+      "folder": "Vaedrins_Prices",
+      "category": "Economy",
+      "description": "See auction prices from your pricing addons alongside vendor items. Requires DaylightUI.",
+      "flavor": "WoW Forever",
+      "status": "verified",
+      "checkedOn": "2026-12-16",
+      "version": "0.4.0",
+      "fileId": 10319631
     }
   ]
 }

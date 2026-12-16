@@ -1,5 +1,6 @@
 """Build both distribution archives without touching the working tree."""
 from pathlib import Path
+from html.parser import HTMLParser
 import shutil
 import subprocess
 import sys
@@ -12,6 +13,43 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class PackageTests(unittest.TestCase):
+    def test_studio_starts_with_choices_and_embeds_every_route(self):
+        from tools import build
+        from unittest.mock import patch
+
+        class Studio(HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.ids = {}
+                self.paths = set()
+                self.scripts = []
+
+            def handle_starttag(self, tag, attrs):
+                fields = dict(attrs)
+                if "id" in fields:
+                    self.ids.setdefault(fields["id"], []).append(fields)
+                if tag == "a":
+                    self.paths.add(fields["href"])
+                if tag == "script" and "src" in fields:
+                    self.scripts.append(fields["src"])
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            shutil.copytree(ROOT / "site", root / "site")
+            with patch.object(build, "ROOT", root):
+                build.build_site()
+            page = Studio()
+            page.feed((root / "dist/pages/index.html").read_text(encoding="utf-8"))
+        self.assertFalse(page.scripts, "The standalone page must work offline")
+        self.assertEqual([key for key, items in page.ids.items() if len(items) != 1], [])
+        self.assertNotIn("hidden", page.ids["start"][0])
+        for route in ("write", "import", "workflow"):
+            self.assertIn("#" + route, page.paths)
+            self.assertIn("hidden", page.ids[route][0])
+        self.assertEqual(page.ids["upload"][0]["type"], "file")
+        self.assertIn("disabled", page.ids["download"][0])
+        self.assertIn("disabled", page.ids["workflowSave"][0])
+
     def test_build_rejects_stale_or_duplicate_interfaces_before_packing(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

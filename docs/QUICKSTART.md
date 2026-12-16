@@ -10,22 +10,25 @@ load the provider once in each applicable file.
 
 ## Choose a starting point
 
-**Already writing release notes?** Choose **Import changelog** in
-[Provider studio](https://simonjacknine.github.io/addongazette/) to start
-from a Markdown file. Choose **Use template** for a
-[Keep a Changelog example](../examples/CHANGELOG.md). **Check format**
-shows warnings before you import. To automate every release, choose
-**GitHub workflow** and follow the [one-time setup](GENERATION.md#set-up-once).
-If your addon has published Gazette releases, [migrate your IDs](GENERATION.md#migrate-a-provider)
+Choose one path in [Provider Studio](https://simonjacknine.github.io/addongazette/).
+
+| Start here | What to do |
+| --- | --- |
+| [Start fresh](https://simonjacknine.github.io/addongazette/#write) | Enter a version and one note. Studio assigns release ID 1 and starts with plain text. To group changes, choose a note type and use **Add category** for each additional type. |
+| [Import changelog](https://simonjacknine.github.io/addongazette/#import) | Paste Markdown or open a file with at least one published `X.Y.Z` release. Try **Use template** for a [Keep a Changelog example](../examples/CHANGELOG.md). **Check format** shows warnings before you import. |
+| [GitHub workflow](https://simonjacknine.github.io/addongazette/#workflow) | Skip the editor. Choose your release source and download the workflow YAML. After the [one-time setup](GENERATION.md#set-up-once), GitHub Actions generates the Lua file for each release. |
+
+**Already shipped a provider?** [Preserve your release IDs](GENERATION.md#migrate-a-provider)
 before switching to automation.
 
-For a visual editor, use [Provider studio](https://simonjacknine.github.io/addongazette/).
-Choose **Start fresh**, fill in your release and optional addon profile, and
-download the Lua file. Follow steps 2 and 4 below. Save the project JSON
-beside your sources. Open it again and choose **Add release** next time.
-All editing happens in your browser. The preview illustrates the selected
-release. The download includes every release and uses the highest ID.
-Choose plain notes or structured changes with automatic text fallbacks.
+**Writing or importing notes?** Editing happens in your browser. **Release settings**
+and **Addon profile** are optional. The preview shows the selected release.
+Choose **Download Lua** to include all releases in the project, with automatic
+text fallbacks for categorized changes. The highest ID marks the installed
+version. Follow steps 2 and 4 below to install and test the file.
+
+Use **Save project** to keep `GazetteProject.json` beside your sources.
+Next time, choose **Open project**, select the JSON and choose **Add release**.
 
 ## Edit a plain-text provider
 

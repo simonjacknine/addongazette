@@ -1,6 +1,6 @@
 # Generate patch notes at release time
 
-**Addon Gazette 1.3.1 · API v1.1** · [Provider studio](https://simonjacknine.github.io/addongazette/) · [Ready-to-use workflow](provider-generate.yml) · [Action inputs](../action.yml)
+**Addon Gazette 1.3.1 · API v1.1** · [GitHub workflow in Provider Studio](https://simonjacknine.github.io/addongazette/#workflow) · [Ready-to-use workflow](provider-generate.yml) · [Action inputs](../action.yml)
 
 The changelog importer follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/).
 It maps all six standard headings to [API v1.1 change types](API.md#structured-changes).
@@ -19,13 +19,19 @@ Changing the ID of an old release can duplicate it or hide a later update.
 
 ## Set up once
 
+The [GitHub workflow](https://simonjacknine.github.io/addongazette/#workflow)
+uses your repository as its source. You can skip the Studio editor and
+addon profile. These steps use `CHANGELOG.md`. You can also use
+[annotated tags or published GitHub releases](#other-release-sources).
+
 1. Put your game files in `MyAddon/` and your `CHANGELOG.md` at the repository root.
    Substitute your technical addon name throughout. Only files ready to ship
    belong in this folder.
 2. List `GazetteProvider.lua` once in `MyAddon/MyAddon.toc`. Use a final version
    or the token shown below. Leave the Lua file for the build to create.
-3. In [Provider studio](https://simonjacknine.github.io/addongazette/) select
-   **GitHub workflow**, set the folder and language, then download the file.
+3. In **GitHub workflow**, enter your addon folder and check the language.
+   If your file lives elsewhere, change its path under **Changelog settings**.
+   Choose **Download workflow** to get the YAML file.
    Save it as `.github/workflows/provider-generate.yml`. The [default file](provider-generate.yml)
    uses `MyAddon` and `enUS`.
 4. Push a release tag such as `v1.10.0` with a matching changelog section.
@@ -169,9 +175,9 @@ versions. Dates describe releases and never decide which build is installed.
 Use one style per release. Empty published sections, missing targets,
 duplicate versions, invalid dates, unknown categories and mixed lists
 stop generation with a source location. Keep entries within [API limits](API.md#batch-limits).
-Use **Import changelog** in Studio for an offline numeric project. The editor
-derives IDs from versions and lets you save the project as JSON. Its workflow
-download reads repository inputs independently of editor changes.
+For a one-time import, choose [Import changelog](https://simonjacknine.github.io/addongazette/#import)
+in Studio. The editor derives IDs from `X.Y.Z` versions. Use **Save project**
+to keep your IDs and profile in a JSON file. Resume with **Open project**.
 
 ### Withdraw a release
 
@@ -185,7 +191,7 @@ existing archives. Keep the affected releases in the source or ledger.
 
 ## Check the format
 
-In Studio choose **Import changelog** → **Use template** → **Check format**.
+In Studio choose [Import changelog](https://simonjacknine.github.io/addongazette/#import) → **Use template** → **Check format**.
 You can also [copy the file](../examples/CHANGELOG.md). Replace its example
 links with your repository's comparison URLs.
 

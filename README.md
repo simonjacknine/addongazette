@@ -38,7 +38,7 @@ Security, just as you group them in Markdown.
 
 [Copy the template](examples/CHANGELOG.md), edit the entries and keep upcoming
 work in `[Unreleased]`. Move it under a dated version when you ship.
-[Import it in Studio](https://simonjacknine.github.io/addongazette/) or
+[Import it in Studio](https://simonjacknine.github.io/addongazette/#import) or
 [automate each tag](docs/GENERATION.md). Published a provider before?
 [Keep the original IDs](docs/GENERATION.md#migrate-a-provider).
 
@@ -46,9 +46,10 @@ work in `[Unreleased]`. Move it under a dated version when you ship.
 
 ## Publish your first update
 
-1. **Create your notes.** In Provider Studio, choose **Start fresh** to clear the sample.
-   Enter your version and one change. Download `GazetteProvider.lua`.
-   Use **Save project** to keep the JSON for next time.
+1. **Create your notes.** Choose [Start fresh](https://simonjacknine.github.io/addongazette/#write)
+   in Provider Studio. Enter a version and one plain note. Studio assigns release ID 1.
+   Choose **Download Lua** to get `GazetteProvider.lua` and **Save project**
+   to keep the JSON for next time.
 
 2. **Add the file.** Place the Lua file next to your addon's `.toc` file. Include both
    in your ZIP. Add this line once to the TOC.
@@ -71,13 +72,6 @@ work in `[Unreleased]`. Move it under a dated version when you ship.
 Seeing `unknown`? Check the folder name, TOC entry and Lua file in your ZIP.
 [Diagnose other results](docs/TROUBLESHOOTING.md)
 
-<details>
-<summary>Preview sample patch notes in Provider Studio</summary>
-
-<img src="docs/images/provider-studio.png" width="460" alt="Provider Studio showing a fictional Quest Atlas release with New, Improved and Fixed changes.">
-
-</details>
-
 ## Publish your next update
 
 In Provider Studio, choose **Open project**, load your JSON and select **Add release**.
@@ -89,8 +83,8 @@ Replace the Lua file and save your project again. The TOC stays the same.
 | I want to… | Start here |
 | --- | --- |
 | Write notes directly in Lua | Save the [starter file](https://raw.githubusercontent.com/simonjacknine/addongazette/main/examples/Basic/GazetteProvider.lua) and [edit the sample](docs/QUICKSTART.md#edit-a-plain-text-provider). |
-| Reuse `CHANGELOG.md` | Choose **Import changelog** in Studio for a one-time import or [generate on each release](docs/GENERATION.md#set-up-once). |
-| Use GitHub releases or annotated tags | [Choose a release source](docs/GENERATION.md#other-release-sources) for your build. |
+| Reuse `CHANGELOG.md` | [Import changelog](https://simonjacknine.github.io/addongazette/#import) once or [generate on each release](docs/GENERATION.md#set-up-once). |
+| Use GitHub releases or annotated tags | Open [GitHub workflow](https://simonjacknine.github.io/addongazette/#workflow) and [choose a release source](docs/GENERATION.md#other-release-sources). |
 | Migrate an existing provider | [Export changelogs, IDs and a workflow](docs/GENERATION.md#migrate-a-provider) from your existing Lua file. |
 | Connect a release or CurseForge pipeline | [Use the packaging and ZIP checks](docs/GENERATION.md#release-and-curseforge-workflows) in your existing jobs. |
 | Check a provider I already have | [Run the CLI locally](docs/VALIDATION.md#local-check) or [validate in GitHub Actions](docs/VALIDATION.md#github-action). |

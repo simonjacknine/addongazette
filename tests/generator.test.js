@@ -11,6 +11,37 @@ function example() {
     };
 }
 
+test("a blank Studio draft needs only a version and one plain note to export Lua", () => {
+    const draft={profile:{},releases:[{id:"1"}]};
+    const project=g.openProject(JSON.stringify(draft));
+    assert.deepEqual(project,draft);
+    const [row]=project.releases;
+    assert.deepEqual(g.items(row),[]);
+    assert.equal(g.build(project,"ADAPTER").lua,"");
+    row.version="1.0.0";
+    assert.equal(g.build(project,"ADAPTER").lua,"");
+    row.lines="Track nearby quests.";
+    const {errors,lua}=g.build(project,"ADAPTER");
+    assert.deepEqual(errors,[]);
+    assert.match(lua,/local profile = \{\s*\}/);
+    assert.match(lua,/id = 1,\s*version = "1\.0\.0",\s*lines = \{\s*"Track nearby quests\."/);
+    assert.ok(lua.endsWith("ADAPTER"));
+});
+
+test("switching a plain note to Fixed keeps one change across JSON, Lua and Markdown", () => {
+    const row={id:"1",version:"1.0.0",lines:"Pins stay visible."};
+    assert.deepEqual(g.items(row),[{kind:"lines",text:"Pins stay visible."}]);
+    row.fixed=row.lines;
+    delete row.lines;
+    const saved=g.openProject(JSON.stringify({profile:{},releases:[row]}));
+    assert.deepEqual(g.items(saved.releases[0]),[{kind:"fixed",text:"Pins stay visible."}]);
+    const {errors,lua}=g.build(saved,"");
+    assert.deepEqual(errors,[]);
+    assert.doesNotMatch(lua,/lines =/);
+    assert.match(lua,/changes = \{\s*\{ type = "fixed", text = "Pins stay visible\." \}/);
+    assert.match(g.toChangelog(saved),/### Fixed\s+- Pins stay visible\./);
+});
+
 test("escape Lua strings, preserve Unicode, convert numeric logos and emit every release", () => {
     const data=example();
     const result=g.build(data,"ADAPTER");
@@ -85,6 +116,24 @@ test("import plain and grouped releases with numeric IDs and original category o
     assert.ok(g.build(data,"").errors.length);
     assert.throws(()=>g.fromChangelog(source,"1.2.3","enUS"),/not found/);
     assert.throws(()=>g.fromChangelog(source,"","unknown"),/language/);
+});
+
+test("editing imported notes preserves interleaved categories and Unicode after reopening", () => {
+    const source="## 1.0.0\n### Behoben\n- Menü\n### Added\n- 地図\n### Behoben\n- Größe";
+    const {project}=g.fromChangelog(source,"","deDE");
+    project.releases[0].fixed="Menü öffnen\nGröße";
+    const saved=g.openProject(JSON.stringify(project));
+    const expected=[
+        {kind:"fixed",text:"Menü öffnen"},
+        {kind:"added",text:"地図"},
+        {kind:"fixed",text:"Größe"}
+    ];
+    assert.deepEqual(g.items(saved.releases[0]),expected);
+    const {errors,lua}=g.build(saved,"");
+    assert.deepEqual(errors,[]);
+    assert.match(lua,/locale = "deDE"[\s\S]*Menü öffnen[\s\S]*地図[\s\S]*Größe/);
+    const imported=g.fromChangelog(g.toChangelog(saved),"","deDE");
+    assert.deepEqual(g.items(imported.project.releases[0]),expected);
 });
 
 test("numeric IDs have no overlapping fields and studio reports truncated history", () => {

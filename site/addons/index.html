@@ -16,8 +16,14 @@ $icons
     <div class="intro">
         <div>
             <p class="flavor"><svg aria-hidden="true"><use href="#star"/></svg>WoW Forever</p>
-            <h1>Addon directory</h1>
-            <p>“Verified since” marks the version we first checked for Gazette support. CurseForge provides the current download.</p>
+            <div class="heading">
+                <h1>Addon directory</h1>
+                <div class="totals">
+                    <span class="metric supported"><svg aria-hidden="true"><use href="#tiles"/></svg><span><strong>$count</strong> supported addon$plural</span></span>
+                    <span class="metric downloads"><svg aria-hidden="true"><use href="#download-icon"/></svg>$downloads</span>
+                </div>
+            </div>
+            <p>“Verified since” marks the first version we checked for Gazette support. Downloads come from CurseForge.</p>
         </div>
         <a class="submit" href="$form"><svg aria-hidden="true"><use href="#plus"/></svg>List your addon</a>
     </div>
@@ -33,11 +39,14 @@ $icons
             <option value="archived">Archived</option>
             <option value="">All statuses</option>
         </select>
-        <p id="count" role="status">$count verified addon$plural</p>
+        <p id="count" role="status"></p>
     </div>
     <section class="cards" aria-label="Listed addons">
         $cards
     </section>
+    <dialog id="integration" aria-labelledby="detail-title" closedby="any">
+        <form method="dialog"><button aria-label="Close integration details"><svg aria-hidden="true"><use href="#close"/></svg></button></form>
+    </dialog>
     <section id="empty" hidden>
         <h2>No matching addons</h2>
         <p>Try a different name or category.</p>

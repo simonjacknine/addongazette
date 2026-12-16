@@ -10,8 +10,10 @@ from string import Template
 from urllib.parse import quote
 
 if __package__:
+    from . import directory_downloads
     from .registration import FORM
 else:
+    import directory_downloads
     from registration import FORM
 
 SOURCE = Path(__file__).resolve().parents[1] / "site" / "addons"
@@ -185,16 +187,43 @@ def image_path(item):
     return "images/" + str(item["projectId"]) + Path(item["image"]["source"]).suffix
 
 
-def card(template, item):
-    data = {k: escape(str(v)) for k, v in item.items() if k not in ("github", "image")}
-    data.update(statusText=STATUS[item["status"]], project=curseforge(item))
-    checked = date.fromisoformat(item["checkedOn"])
+def display_date(value):
+    checked = date.fromisoformat(value)
     month = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][
         checked.month - 1
     ]
-    data["date"] = f"{checked.day} {month} {checked.year}"
+    return f"{checked.day} {month} {checked.year}"
+
+
+def download_metric(verified, out):
+    snapshot = directory_downloads.read_snapshot(SOURCE / "downloads.json")
+    total = directory_downloads.total(snapshot, [p["projectId"] for p in verified])
+    if total is None:
+        return "Downloads unavailable"
+    (out / "downloads.json").write_text(json.dumps(snapshot, indent=2) + "\n", encoding="utf-8")
+    checked = display_date(snapshot["checkedOn"])
+    return (
+        f'<span title="All-time CurseForge downloads across all versions of these addons. '
+        f'Checked {checked} UTC."><strong>{total:,}</strong> download{"s" if total != 1 else ""}</span>'
+    )
+
+
+def card(template, item):
+    data = {k: escape(str(v)) for k, v in item.items() if k not in ("github", "image")}
+    data.update(statusText=STATUS[item["status"]], project=curseforge(item))
+    data["date"] = display_date(item["checkedOn"])
+    data["symbol"] = {
+        "Utility": "tools", "Professions": "anvil", "Maps": "map", "Unit Frames": "group",
+        "Achievements": "medal", "Economy": "coins",
+    }.get(item["category"], "tiles")
+    # Keep the plugin family visible even when the name or description is clipped.
+    data["title"] = data["name"].removesuffix(" (DaylightUI Plugin)")
+    data["family"] = " · DaylightUI" if data["title"] != data["name"] else ""
+    data["summary"] = data["description"]
+    if data["family"]:
+        data["summary"] = data["summary"].removesuffix(" Requires DaylightUI.")
     data["image"] = (
-        (f'<img class="art" src="{image_path(item)}" alt="" width="68" height="68" loading="lazy">')
+        (f'<img src="{image_path(item)}" alt="" width="60" height="60" loading="lazy">')
         if "image" in item
         else ""
     )
@@ -251,6 +280,7 @@ def render(out):
         "categories": "".join(f"<option>{escape(c)}</option>" for c in categories),
         "form": FORM,
         "count": count,
+        "downloads": download_metric(verified, out),
         "plural": "" if count == 1 else "s",
         "statusHidden": "hidden" if count == len(projects) else "",
     }

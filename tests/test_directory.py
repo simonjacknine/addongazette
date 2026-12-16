@@ -12,6 +12,7 @@ from urllib.error import HTTPError
 
 from tools import audit_directory as audit
 from tools import directory
+from tools import directory_downloads
 
 
 def project(**values):
@@ -49,6 +50,41 @@ def package(
 
 
 class DirectoryBuild(unittest.TestCase):
+    def test_header_totals_cover_the_verified_directory_even_without_js(self):
+        projects = [
+            project(),
+            project(projectId=11, status="review"),
+            project(projectId=12, status="archived"),
+            project(projectId=13),
+        ]
+        snapshot = {"checkedOn": "2026-12-16", "projects": {"10": 999, "11": 11, "12": 12, "13": 2500}}
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch.object(directory, "load", return_value=projects),
+            patch.object(directory_downloads, "read_snapshot", return_value=snapshot),
+        ):
+            out = Path(tmp)
+            html = directory.render(out)
+            header = html.split('<div class="filters"')[0]
+            self.assertIn("<strong>2</strong> supported addons", header)
+            self.assertIn("<strong>3,499</strong> downloads", header)
+            self.assertIn("16 Dec 2026", header)
+            self.assertEqual(json.loads((out / "downloads.json").read_text()), snapshot)
+            del snapshot["projects"]["13"]
+            header = directory.render(out).split('<div class="filters"')[0]
+            self.assertIn("<strong>2</strong> supported addons", header)
+            self.assertNotIn("<strong>999</strong>", header)
+            self.assertIn("Downloads unavailable", header)
+
+    def test_full_card_text_remains_available_in_details(self):
+        item = project(name="A & B " * 12 + "Plugin", description="A < B & C " * 17 + "end")
+        with tempfile.TemporaryDirectory() as tmp, patch.object(directory, "load", return_value=[item]):
+            html = directory.render(Path(tmp))
+            details = html.split("<details>", 1)[1].split("</details>", 1)[0]
+            self.assertIn("A &amp; B " * 12 + "Plugin", details)
+            self.assertIn("A &lt; B &amp; C " * 17 + "end", details)
+            self.assertIn('data-copy="/gazette check Sample"', details)
+
     def test_source_has_unique_stable_ids_and_verified_assets(self):
         projects = directory.load()
         with tempfile.TemporaryDirectory() as tmp:

@@ -1,5 +1,7 @@
 name: Provider checks
 on:
+  schedule:
+    - cron: '17 5 * * *'
   push:
     branches: [main]
     tags: ['v*']
@@ -75,6 +77,14 @@ jobs:
         run: |
           python3 tools/gazette lint --strict
           python3 tools/gazette lint --strict --changelog examples/CHANGELOG.md
+      - name: Refresh verified project download totals for Pages
+        if: (github.event_name == 'push' || github.event_name == 'schedule') && github.ref == 'refs/heads/main' && github.repository == 'simonjacknine/addongazette'
+        run: |
+          previous="$RUNNER_TEMP/previous-downloads.json"
+          curl --silent --show-error --fail --max-time 15 \
+            "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/gh-pages/addons/downloads.json" \
+            --output "$previous" || echo "::notice::No previous snapshot available."
+          python3 tools/directory_downloads.py --previous "$previous"
       - name: Run editor, archive and CLI tests
         id: package
         run: |
@@ -129,7 +139,7 @@ jobs:
           if-no-files-found: error
           compression-level: 0
       - name: Stage the verified Pages files
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'simonjacknine/addongazette'
+        if: (github.event_name == 'push' || github.event_name == 'schedule') && github.ref == 'refs/heads/main' && github.repository == 'simonjacknine/addongazette'
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: website
@@ -172,7 +182,7 @@ jobs:
 
   publish:
     needs: verify
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'simonjacknine/addongazette'
+    if: (github.event_name == 'push' || github.event_name == 'schedule') && github.ref == 'refs/heads/main' && github.repository == 'simonjacknine/addongazette'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     concurrency: addon-gazette-pages

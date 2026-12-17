@@ -1,6 +1,6 @@
 # Generate patch notes at release time
 
-**Reader 1.4.1 · Provider API v1.1** · [GitHub workflow in Provider Studio](https://simonjacknine.github.io/addongazette/#workflow) · [Ready-to-use workflow](provider-generate.yml) · [Action inputs](../action.yml)
+**Reader 1.4.2 · Provider API v1.1** · [GitHub workflow in Provider Studio](https://simonjacknine.github.io/addongazette/#workflow) · [Ready-to-use workflow](provider-generate.yml) · [Action inputs](../action.yml)
 
 The Markdown importer accepts simple lists, categories and a mix of both.
 [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) is an optional
@@ -162,10 +162,12 @@ edits across builds. The numeric formula alone cannot detect changed text.
 
 With `source: changelog`, start each release with a level-two version heading.
 Studio, the CLI and the GitHub Action use the same flexible importer by default.
-If your workflow pins v1.4.1 or earlier, copy the Gazette commit SHA from the
-[example workflow](provider-generate.yml) into **all** Gazette steps to use mixed
-lists or custom sections. Existing providers keep the same API. The published
-Studio workflow builder pins the revision used to build the page.
+
+**Upgrading from v1.4.1 or earlier?** To use mixed lists or custom sections,
+set `uses: simonjacknine/addongazette@v1.4.2` in **all** Gazette steps.
+If you pin actions by commit SHA, use the revision in the
+[example workflow](provider-generate.yml). Provider Studio pins its own build
+commit. Existing Lua providers keep the same API.
 
 ```markdown
 ## 1.2.3

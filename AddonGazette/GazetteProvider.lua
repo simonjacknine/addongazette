@@ -12,6 +12,18 @@ function NS.RegisterGazette()
     -- Add new releases first. Keep published IDs and translations together.
     local releases = {
         {
+            id=1004002, version="1.4.2", date="2026-12-17",
+            headline=german and "Patchnotes mit eigenen Überschriften" or "Patch notes with custom headings",
+            changes={
+                change("changed",
+                    "Addon authors can now mix plain notes and categories. Custom headings stay visible in the original order.",
+                    "Addon-Autoren können jetzt freie Notizen und Kategorien kombinieren. Eigene Überschriften bleiben in der ursprünglichen Reihenfolge sichtbar."),
+                change("changed",
+                    "Keep a Changelog is optional in Provider Studio, the command line and GitHub Actions. Your saved notes and settings stay the same.",
+                    "Keep a Changelog ist im Provider Studio, auf der Kommandozeile und in GitHub Actions optional. Deine gespeicherten Patchnotes und Einstellungen bleiben erhalten."),
+            },
+        },
+        {
             id=1004001, version="1.4.1", date="2026-12-17",
             headline=german and "Gazette im Kampf und mit Gamepad" or "Gazette in combat and with a gamepad",
             changes={

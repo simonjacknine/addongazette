@@ -7,12 +7,18 @@ Addon versions use three numeric components. The provider API has its own versio
 
 ## [Unreleased]
 
+## [1.4.2] - 2026-12-17
+
 ### Changed
 
-- Import mixed lists and custom Markdown sections in Provider Studio, the CLI
-  and GitHub Actions. Opening notes in mixed releases and custom sections use
-  Changed. Each custom entry keeps its heading. Strict Keep a Changelog checks
-  are optional.
+- Addon authors can mix plain notes, standard categories and custom headings
+  in the same release. Provider Studio, the CLI and the GitHub Action preserve
+  entry order and show each custom heading alongside its notes.
+- Keep a Changelog formatting is optional. In GitHub Actions, use
+  `simonjacknine/addongazette@v1.4.2` in every Gazette step. Set
+  `format-check: strict` on the generation step to reject style warnings.
+- The Lua provider API stays at v1.1. Players keep their saved notes and
+  settings. Existing providers need no migration.
 
 ## [1.4.1] - 2026-12-17
 
@@ -224,7 +230,8 @@ Addon versions use three numeric components. The provider API has its own versio
   temporary window positions and cancel pending clicks on refreshed rows.
   Search disables outdated results while typing.
 
-[unreleased]: https://github.com/simonjacknine/addongazette/compare/v1.4.1...HEAD
+[unreleased]: https://github.com/simonjacknine/addongazette/compare/v1.4.2...HEAD
+[1.4.2]: https://github.com/simonjacknine/addongazette/compare/v1.4.1...v1.4.2
 [1.4.1]: https://github.com/simonjacknine/addongazette/compare/v1.4.0...v1.4.1
 [1.4.0]: https://github.com/simonjacknine/addongazette/compare/v1.3.1...v1.4.0
 [1.3.1]: https://github.com/simonjacknine/addongazette/compare/v1.3.0...v1.3.1

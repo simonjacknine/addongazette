@@ -8,7 +8,8 @@ Players can use your addon with or without Gazette.
 
 The examples pin the [Gazette importer](https://github.com/simonjacknine/addongazette/commit/6815144e241fde07be829bc0d62f126590acf9f9)
 and BigWigs Packager **2.7.0**. Use the same Gazette commit in every step.
-Provider Studio pins the commit used to build the published page.
+If you use release tags, set `uses: simonjacknine/addongazette@v1.4.2` in
+all Gazette steps. Provider Studio pins the commit used to build the published page.
 
 ## Add Gazette to a release job
 

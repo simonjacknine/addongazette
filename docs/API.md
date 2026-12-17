@@ -1,9 +1,9 @@
-# Addon Gazette 1.4.0 · Provider API v1.1
+# Addon Gazette 1.4.1 · Provider API v1.1
 
 Publish patch notes with the addon you already ship. Gazette reads them locally
 and gives players a searchable archive and an opt-in news feed.
 
-The [1.4.0 reader](../README.md#install) targets Retail, Classic Era (including
+The [1.4.1 reader](../README.md#install) targets Retail, Classic Era (including
 Hardcore), Burning Crusade Classic Anniversary, Mists of Pandaria Classic and
 WoW Forever. The same API accepts schemas `1` and `1.1` on all five clients.
 Keep your addon's own Interface values. List `GazetteProvider.lua` exactly once

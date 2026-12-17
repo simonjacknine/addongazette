@@ -60,6 +60,16 @@ plain buttons in this mode. Native menu generation still supplies the
 closed field's text. The local list reuses up to eight buttons and starts
 on the page containing the selected item.
 
+For native reader menus on Forever, each button can supply an empty child
+frame as the menu owner. Switching input hides that child and invalidates
+pending actions. [Blizzard's menu manager](https://github.com/Gethe/wow-ui-source/blob/28a0b3411eda620d36866662e04400b8d27cdd2f/Interface/AddOns/Blizzard_Menu/Menu.lua#L2543-L2554)
+dismisses the menu on its next update. This avoids an explicit close from
+Gazette during the switch. Keep the owner check when reusing rows.
+
+The window's X uses the same local hide path as the slash command. Only
+the minimap settings shortcut checks combat lockdown. Use `UI.hideTooltip`
+with the control that set the tooltip owner, including child controls.
+
 Automatic chooses a layout once per opening, based on unread releases
 across subscribed addons. A saved 1.0 collapse preference becomes
 **Collapse all**. The former latest-only filter becomes **Automatic**.
@@ -153,7 +163,7 @@ when changing either site's shared navigation.
 and publisher. Check Blizzard's live feeds before shipping. The links below
 use the US endpoint, which includes rows for other regions.
 
-| Target | Product | Build checked 2026-12-15 | Interface | CurseForge type |
+| Target | Product | Build checked 2026-12-17 | Interface | CurseForge type |
 | --- | --- | --- | --- | --- |
 | Retail | [wow](https://us.version.battle.net/v2/products/wow/versions) | 12.1.7.71423 | 120107 | 517 |
 | Classic Era and Hardcore | [wow_classic_era](https://us.version.battle.net/v2/products/wow_classic_era/versions) | 1.15.9.71313 | 11509 | 67408 |
@@ -260,6 +270,26 @@ beta clients are out of scope.
   check the old action cannot run. Try both languages and all three text sizes.
   When testing with Gazette and Next!, check that both latest releases and
   the two earlier-update links fit in the default window.
+- On WoW Forever, start with only Gazette enabled and `/reload`. Open
+  `/gazette` before opening Talents or the Spellbook. Close Gazette and
+  use the Talents key binding. Check for blocked `PlayerSpellsFrame` size
+  changes, then switch to the Spellbook and back. Repeat after a reload
+  with Talents opened first. Verify the catalog icons, selection glow and
+  filters in both orders. If a warning appears, capture
+  `/gazette check AddonGazette` before reloading. See [issue #9](https://github.com/simonjacknine/addongazette/issues/9).
+- Open a reader menu and close the window with the X. Repeat in combat.
+  Check that the menu disappears and the window reopens. Also try Esc
+  and `/gazette` with no menu or edit box focused. Right-click the minimap
+  icon during combat and check for a localized hint. Settings should stay
+  closed until another right-click after combat. Test the other buttons
+  and drag while in combat.
+- Move between a catalog card and its star. Check that the latest tooltip
+  stays up and disappears on leaving its owner. Repeat while dragging the
+  minimap icon and moving between tabs.
+- On WoW Forever, open **…** in Daily News with the mouse, switch to
+  gamepad with the menu open and immediately scroll or close the window.
+  Repeat in reverse and in combat. Check the unread count, reopen the
+  menu and verify that the controller still has focus without a warning.
 - On WoW Forever, enable the gamepad UI and start with `/reload`. In demo
   Daily News, use the gamepad cursor to select all three **View** actions.
   Try **…** and **Subscribed** in version history. Open each Search dropdown.

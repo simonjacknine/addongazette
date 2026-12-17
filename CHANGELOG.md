@@ -7,6 +7,20 @@ Addon versions use three numeric components. The provider API has its own versio
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-17
+
+### Fixed
+
+- Opening Gazette in WoW Forever no longer changes the tab spacing shared
+  by Blizzard's Talents and Spellbook panels.
+- The window's **X** now closes Gazette directly, including during combat.
+- Right-clicking the minimap icon during combat now tells you to try again
+  after combat. You can still open Gazette and the catalog.
+- Leaving a tab, clicking a catalog entry or dragging the minimap icon
+  keeps tooltips from other controls visible.
+- In WoW Forever, switching between mouse and gamepad dismisses the old
+  reader menu and prevents a stale selection from marking updates as read.
+
 ## [1.4.0] - 2026-12-16
 
 ### Added
@@ -203,7 +217,8 @@ Addon versions use three numeric components. The provider API has its own versio
   temporary window positions and cancel pending clicks on refreshed rows.
   Search disables outdated results while typing.
 
-[unreleased]: https://github.com/simonjacknine/addongazette/compare/v1.4.0...HEAD
+[unreleased]: https://github.com/simonjacknine/addongazette/compare/v1.4.1...HEAD
+[1.4.1]: https://github.com/simonjacknine/addongazette/compare/v1.4.0...v1.4.1
 [1.4.0]: https://github.com/simonjacknine/addongazette/compare/v1.3.1...v1.4.0
 [1.3.1]: https://github.com/simonjacknine/addongazette/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/simonjacknine/addongazette/compare/v1.2.0...v1.3.0

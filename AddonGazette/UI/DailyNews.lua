@@ -151,27 +151,43 @@ end
 
 -- A context menu can outlive its owner when scrolling reuses that button.
 -- Only this specific menu may act, and only on its original list.
+local function ownsMenu(token)
+    if token.popup then return UI.useGamepadMenu() end
+    if token.anchor and (not token.anchor:IsShown() or UI.useGamepadMenu()) then return false end
+    return token.menu and token.menu:GetOwnerRegion() == (token.anchor or token.owner)
+end
+
+local function retire(token)
+    if token ~= activeMenu then return end
+    activeMenu = nil
+    if token.anchor then token.anchor:Hide() end
+end
+
 function UI.closeNewsMenu()
     local token = activeMenu
-    activeMenu = nil
+    if token then
+        -- After an input switch, let Blizzard dismiss the hidden anchor on
+        -- its next update. An explicit Close would enter gamepad callbacks.
+        local close = token.menu and ownsMenu(token)
+        retire(token)
+        if close then token.menu:Close() end
+    end
     UI.hideGamepadMenu(UI.window)
-    local menu = token and token.menu
-    if menu and menu:GetOwnerRegion() == token.owner then menu:Close() end
 end
 
 function UI.readerMenu(owner, build)
     local w = UI.window
-    local dismiss = activeMenu and activeMenu.popup and activeMenu.owner == owner
+    local dismiss = activeMenu and activeMenu.popup and activeMenu.owner == owner and ownsMenu(activeMenu)
     UI.closeNewsMenu()
     if dismiss or not w:IsShown() or not w.newsHeader:IsShown() then return end
-    if GameTooltip:IsOwned(owner) then GameTooltip:Hide() end
+    UI.hideTooltip(owner)
     local token = {owner=owner, list=w.newsList, addon=state.addon}
     activeMenu = token
     local function guard(action)
         return function()
-            if token ~= activeMenu or token.list ~= w.newsList or token.addon ~= state.addon
-                or not w:IsShown() then return end
-            activeMenu = nil
+            if token ~= activeMenu or not ownsMenu(token) or token.list ~= w.newsList
+                or token.addon ~= state.addon or not w:IsShown() then return end
+            retire(token)
             if token.popup then token.popup:Hide() end
             action()
         end
@@ -180,13 +196,14 @@ function UI.readerMenu(owner, build)
         build(root, guard, token.list)
     end
     local function closed()
-        if activeMenu == token then activeMenu = nil end
+        retire(token)
     end
     if UI.useGamepadMenu() then
         token.popup = UI.openGamepadMenu(w, owner, generate, closed)
     else
-        token.menu = MenuUtil.CreateContextMenu(owner, generate)
-        if token.menu then token.menu:SetClosedCallback(closed) end
+        token.anchor = UI.readerMenuAnchor(owner)
+        token.menu = MenuUtil.CreateContextMenu(token.anchor or owner, generate)
+        if token.menu then token.menu:SetClosedCallback(closed) else closed() end
     end
 end
 

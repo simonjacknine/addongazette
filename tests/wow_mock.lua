@@ -1,6 +1,7 @@
 -- Minimal WoW frame surface for the Gazette Lua integration tests.
 UISpecialFrames = {}
 SlashCmdList = {}
+function InCombatLockdown() return combat end
 -- Most tests use the full set of templates. Client tests restrict this to
 -- the templates loaded by the relevant Blizzard manifests.
 C_XMLUtil = {GetTemplateInfo=function() return {} end}
@@ -131,7 +132,24 @@ function CreateFrame(kind,name,parent,template)
         parent.children=parent.children or {}
         parent.children[#parent.children+1]=f
     end
-    if template=="TabSystemTopButtonTemplate" then f.IconMask=object() end
+    if template=="PortraitFrameTemplate" then
+        -- The inherited X normally sends even unregistered windows through HideUIPanel.
+        f.CloseButton=object()
+        f.CloseButton:SetScript("OnClick",function() HideUIPanel(f) end)
+    end
+    if template=="TabSystemTopButtonTemplate" then
+        f.IconMask=object()
+        f.RotatedTextures={object(),object(),object()}
+        f.SquareBackground,f.SquareBackgroundActive,f.SquareBackgroundActiveGlow=object(),object(),object()
+        function f:SetTabSelected(selected)
+            if self.squareMode then
+                self.SquareBackground:SetShown(not selected)
+                self.SquareBackgroundActive:SetShown(selected)
+                self.SquareBackgroundActiveGlow:SetShown(selected)
+            end
+            self:SetEnabled(not selected)
+        end
+    end
     if kind=="DropdownButton" then
         f.scripts.OnMouseDown=function(self) self:OpenMenu() end
     end
@@ -228,10 +246,16 @@ function MenuUtil.CreateContextMenu(owner,build)
     local menu=object()
     function menu:GetOwnerRegion() return owner end
     function menu:SetClosedCallback(fn) self.onClose=fn end
-    function menu:Close()
+    local function close(self)
         if MenuUtil.current==entries then MenuUtil.current=nil end
         self:Hide()
         if self.onClose then self.onClose() end
+    end
+    menu.Close=close
+    -- Blizzard's menu manager dismisses a menu on its next update when
+    -- the owner disappears, independent of calls to the public Close method.
+    function menu:update()
+        if self:IsShown() and not self:GetOwnerRegion():IsShown() then close(self) end
     end
     MenuUtil.menu=menu
     return menu

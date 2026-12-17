@@ -74,7 +74,7 @@ Search for `yanked` to find withdrawn versions. **Back** returns to your results
 | --- | --- |
 | `/gazette` | Toggle the window or leave the demo. |
 | `/gazette check AddonGazette` | Check Gazette's registration without changing the archive. |
-| Minimap icon | Left-click to toggle, middle-click for the catalog, right-click for settings. Drag to move. |
+| Minimap icon | Left-click to toggle, middle-click for the catalog, right-click outside combat for settings. Drag to move. |
 
 </details>
 

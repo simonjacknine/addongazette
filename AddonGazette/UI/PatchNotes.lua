@@ -43,7 +43,8 @@ function UI.endPage()
             item.activate = nil
             if key == "fold" then
                 item.key, item.row = nil, nil
-                if GameTooltip:IsOwned(item) or GameTooltip:IsOwned(item.more) then GameTooltip:Hide() end
+                UI.hideTooltip(item)
+                UI.hideTooltip(item.more)
                 item.more:Hide()
             end
             item:Hide()

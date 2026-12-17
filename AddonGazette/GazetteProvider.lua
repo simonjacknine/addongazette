@@ -12,6 +12,24 @@ function NS.RegisterGazette()
     -- Add new releases first. Keep published IDs and translations together.
     local releases = {
         {
+            id=1004001, version="1.4.1", date="2026-12-17",
+            headline=german and "Gazette im Kampf und mit Gamepad" or "Gazette in combat and with a gamepad",
+            changes={
+                change("fixed",
+                    "In WoW Forever, opening Gazette leaves the tab spacing in Talents and the Spellbook unchanged.",
+                    "In WoW Forever bleiben die Abstände der Reiter in den Talenten und im Zauberbuch beim Öffnen von Gazette unverändert."),
+                change("fixed",
+                    "The X closes Gazette directly in combat. To open options, right-click the minimap icon again after combat.",
+                    "Das X schließt Gazette auch im Kampf direkt. Klicke nach dem Kampf erneut mit der rechten Maustaste auf das Minimap-Symbol, um die Optionen zu öffnen."),
+                change("fixed",
+                    "The minimap icon, catalog and tabs now leave other controls' tooltips visible.",
+                    "Minimap-Symbol, Katalog und Reiter lassen die Tooltips anderer Bedienelemente sichtbar."),
+                change("fixed",
+                    "In WoW Forever, switching between mouse and gamepad cancels old menu actions so updates stay unread.",
+                    "In WoW Forever verwirft Gazette beim Wechsel zwischen Maus und Gamepad alte Menüaktionen. So bleiben ungelesene Updates erhalten."),
+            },
+        },
+        {
             id=1004000, version="1.4.0", date="2026-12-16",
             headline=german and "Patchnotes mit BigWigs veröffentlichen" or "Publish notes with BigWigs",
             changes={

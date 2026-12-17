@@ -55,11 +55,11 @@ inputs:
     description: Exclusive start tag for the commits source
     required: false
   format-check:
-    description: Optional Keep a Changelog checks (off, warn, strict). The lint mode always checks.
+    description: Flexible changelog import (off), report style warnings (warn), or fail on warnings (strict). Lint always checks.
     required: false
     default: 'off'
   changelog:
-    description: Markdown input. See examples/CHANGELOG.md for the Keep a Changelog 1.1.0 template.
+    description: Markdown input. Changelog imports accept plain lists, standard categories and custom sections.
     required: false
     default: CHANGELOG.md
   tag:

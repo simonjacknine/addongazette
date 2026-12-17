@@ -1,11 +1,12 @@
 // Only the opt-in sequence ledger needs write access. Validate paths before emitting YAML.
 const GazetteWorkflow = (() => {
+    // Both Pages presets must run the same importer as the published Studio.
+    const published = typeof GAZETTE_PAGES_REF==="string" && /^[0-9a-f]{40}$/.test(GAZETTE_PAGES_REF)
+        ? GAZETTE_PAGES_REF : null;
+    const bigwigsRevision = published || "v1.4.0";
     // A migration run via a pinned Action can reuse the caller's exact revision.
-    const ref = typeof module !== "undefined" && process.env.GAZETTE_ACTION_REF;
+    const ref = published || (typeof module !== "undefined" && process.env.GAZETTE_ACTION_REF);
     const revision = /^[0-9a-f]{40}$/.test(ref) ? ref : "66d47ca7fdfa7018fd8f6d12f82c2a7e8090f971";
-    // Pages can publish the new preset and its compatible action in the same commit.
-    const bigwigsRevision = typeof GAZETTE_BIGWIGS_REF==="string" && /^[0-9a-f]{40}$/.test(GAZETTE_BIGWIGS_REF)
-        ? GAZETTE_BIGWIGS_REF : "v1.4.0";
     const packagerAction="BigWigsMods/packager@01e8631a69c69d7654c788d152630d5fed9e3812 # v2.7.0";
     function build({addon,source,changelog="",locale,projectId="",tagSuffix="",formatCheck="off",migrated=false,translations={},aliases={},
                     packager="standalone",optionalDependency=true,idStrategy="numeric",initState=false}) {

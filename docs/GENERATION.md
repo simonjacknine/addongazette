@@ -2,8 +2,9 @@
 
 **Addon Gazette 1.4.1 · API v1.1** · [GitHub workflow in Provider Studio](https://simonjacknine.github.io/addongazette/#workflow) · [Ready-to-use workflow](provider-generate.yml) · [Action inputs](../action.yml)
 
-The changelog importer follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/).
-It maps all six standard headings to [API v1.1 change types](API.md#structured-changes).
+The Markdown importer accepts simple lists, categories and a mix of both.
+[Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) is an optional
+template. Its six headings map to [API v1.1 change types](API.md#structured-changes).
 
 Start with [the editable template](../examples/CHANGELOG.md). Write for players,
 put the latest version first, date each release, group related changes and
@@ -159,6 +160,39 @@ edits across builds. The numeric formula alone cannot detect changed text.
 
 ## Changelog format
 
+With `source: changelog`, start each release with a level-two version heading.
+Studio, the CLI and the GitHub Action use the same flexible importer by default.
+If your workflow pins 1.4.1 or an earlier revision, update **all** Gazette steps
+to a revision containing [#14](https://github.com/simonjacknine/addongazette/issues/14)
+to use mixed lists or custom sections. The published Studio workflow builder
+pins the revision used to build the page.
+
+```markdown
+## 1.2.3
+- Updated the map.
+### Added
+- Track nearby quests.
+### Map tools
+- Zoom with the mouse wheel.
+```
+
+In game this produces three entries in source order.
+
+| Type | Text |
+| --- | --- |
+| Changed | Updated the map. |
+| Added | Track nearby quests. |
+| Changed | Map tools · Zoom with the mouse wheel. |
+
+Plain releases keep their `lines`. When the first category has content,
+each opening note becomes a `changed` entry. Each item under a custom heading
+also uses `changed` and includes the heading as a prefix. **These notes are
+visible to players**, including sections named `For addon authors`. Leave
+internal notes outside the imported file. The prefix counts toward the
+2,048-byte limit. The limit of 192 items applies to the whole release.
+
+### Recognized Markdown
+
 | Input | Result |
 | --- | --- |
 | `## [1.10.0] - 2026-12-12` or `## 1.10.0` | One release with an optional calendar date |
@@ -176,9 +210,9 @@ code markers. It skips fenced code, standalone HTML comment blocks, reference
 definitions, `Unreleased` and `Draft` sections. A target excludes later
 versions. Dates describe releases and never decide which build is installed.
 
-Use one style per release. Empty published sections, missing targets,
-duplicate versions, invalid dates, unknown categories and mixed lists
-stop generation with a source location. Keep entries within [API limits](API.md#batch-limits).
+All modes reject empty releases, missing targets, duplicate versions,
+invalid dates and violations of [API limits](API.md#batch-limits).
+The importer reads the full history before applying `history-limit`.
 For a one-time import, choose [Import changelog](https://simonjacknine.github.io/addongazette/#import)
 in Studio. The editor derives IDs from `X.Y.Z` versions. Use **Save project**
 to keep your IDs and profile in a JSON file. Resume with **Open project**.
@@ -195,7 +229,9 @@ existing archives. Keep the affected releases in the source or ledger.
 
 ## Check the format
 
-In Studio choose [Import changelog](https://simonjacknine.github.io/addongazette/#import) → **Use template** → **Check format**.
+In [Import changelog](https://simonjacknine.github.io/addongazette/#import), paste your file
+or choose **Use template**. **Check format** shows warnings without changing your project.
+Select **Strict Keep a Changelog checks** to block imports with warnings.
 You can also [copy the file](../examples/CHANGELOG.md). Replace its example
 links with your repository's comparison URLs.
 
@@ -212,8 +248,14 @@ importer. It does not validate SemVer rules or visit comparison links.
 For non-numeric versions use `--id-strategy sequence` with the CLI.
 
 For `source: changelog`, set the Action input `format-check` or the CLI flag
-`--format-check` on `preview` and `generate`. Choose `off` (default), `warn` or
-`strict`. Strict mode fails on style warnings. Invalid data always fails.
+`--format-check` on `preview` and `generate`.
+
+| Setting | Behavior |
+| --- | --- |
+| `off` (default) | Import flexibly without style warnings. |
+| `warn` | Produce the same provider and report style issues with file and line numbers. |
+| `strict` | Stop on style warnings, including mixed lists, custom categories and missing dates. |
+
 Use Action `mode: lint` to check a file on its own. It reports warnings by
 default and accepts `format-check: strict`.
 
@@ -550,8 +592,8 @@ The GitHub importer recognizes headings such as “What's new” and “Release
 notes”, including emoji prefixes. Standard categories keep their types.
 Custom headings are retained as prefixes on `important` entries. Common web
 sections such as installation, contributors and downloads are skipped.
-Preview the result, especially with a custom release template. The normal
-`changelog` importer rejects unknown change categories.
+Preview the result, especially with a custom release template. The
+[`changelog` importer](#changelog-format) uses `changed` for custom sections.
 
 **Git tags.** Fetch the history with `fetch-depth: 0` in checkout. Create
 annotated tags with `git tag -a v1.10.0 --cleanup=whitespace -F notes.md`

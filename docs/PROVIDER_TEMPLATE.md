@@ -3,6 +3,7 @@
 The [structured provider](../examples/Structured/GazetteProvider.lua) follows
 [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/). Each standard
 heading becomes a [lowercase Lua change type](API.md#structured-changes).
+These categories are optional. A plain provider can supply a list of strings in `lines`.
 If you already maintain a `CHANGELOG.md`, [generate the provider at build time](GENERATION.md)
 or import the file in [Provider Studio](https://simonjacknine.github.io/addongazette/).
 

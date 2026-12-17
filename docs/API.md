@@ -36,7 +36,10 @@ does not change loading order, the API schema or the player's installation requi
 
 **Starting from a CHANGELOG.md?** Import the [full file](../examples/CHANGELOG.md)
 with [Studio or the generator](GENERATION.md#changelog-format) before packaging.
-Both omit `[Unreleased]` from Lua and preserve `[YANKED]` as
+Keep a Changelog formatting is optional. The importer can combine plain notes
+and custom sections into existing API v1.1 change types. Handwritten providers
+can supply [plain text or other content formats](#content-formats) directly.
+Studio and the generator omit `[Unreleased]` from Lua and preserve `[YANKED]` as
 [`yanked = true`](#withdrawn-releases) on historical releases. The Lua
 `markdown` field renders one release and would expose drafts if given the whole file.
 

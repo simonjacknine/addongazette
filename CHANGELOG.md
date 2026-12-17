@@ -7,6 +7,13 @@ Addon versions use three numeric components. The provider API has its own versio
 
 ## [Unreleased]
 
+### Changed
+
+- Import mixed lists and custom Markdown sections in Provider Studio, the CLI
+  and GitHub Actions. Opening notes in mixed releases and custom sections use
+  Changed. Each custom entry keeps its heading. Strict Keep a Changelog checks
+  are optional.
+
 ## [1.4.1] - 2026-12-17
 
 ### Fixed

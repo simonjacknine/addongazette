@@ -131,6 +131,21 @@ class BigWigsIntegration(unittest.TestCase):
                 self.assertIn("## Version: " + TAG, toc)
                 self.assertEqual(toc.count(PROVIDER), 1)
 
+    def test_mixed_changelog_reaches_the_verified_bigwigs_zip(self):
+        provider = self.checkout()
+        (self.root / "CHANGELOG.md").write_text(
+            "## 1.2.3\n- Library update\n### Added\n- Search\n### Tooling\n- New callback\n"
+        )
+        self.gazette("generate", "--format-check", "strict", error="CHANGELOG.md:")
+        self.assertFalse(provider.exists())
+        self.gazette("generate", "--no-optional-dependency")
+        self.pack()
+        self.gazette("verify-zip", ".release/*.zip", "--no-optional-dependency")
+        with ZipFile(self.zip) as package:
+            lua = package.read("Atlas/" + PROVIDER).decode()
+            self.assertIn("Library update", lua)
+            self.assertIn("Tooling · New callback", lua)
+
     def test_checked_in_provider_can_opt_out(self):
         original = (ROOT / "examples/Basic" / PROVIDER).read_text().replace(
             'version = "1.0.0"', f'version = "{TAG}"'

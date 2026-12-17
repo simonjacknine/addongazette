@@ -262,6 +262,7 @@
         feedback("importError","");
     }
     el("importTag").oninput=el("importLocale").oninput=el("markdown").oninput=clearFormat;
+    el("importStrict").onchange=clearFormat;
     el("checkFormat").onclick=()=>{
         clearFormat();
         try {
@@ -312,7 +313,8 @@
     el("importApply").onclick=()=>{
         clearFormat();
         try {
-            const result=g.fromChangelog(el("markdown").value,el("importTag").value,el("importLocale").value.trim());
+            const result=g.fromChangelog(el("markdown").value,el("importTag").value,el("importLocale").value.trim(),
+                {strict:el("importStrict").checked});
             if (result.trimmed && !confirm("Skip the "+result.trimmed+" oldest releases to fit the API limits?")) return;
             replace(result.project,"import");
         } catch (error) {

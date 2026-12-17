@@ -40,6 +40,8 @@ Use one Gazette revision for the tools, examples and documentation.
 ## 2. Choose one integration path
 
 When starting a new changelog, use the [Keep a Changelog template](../examples/CHANGELOG.md).
+For existing histories, [preview the flexible import](GENERATION.md#changelog-format)
+before rewriting any notes. Check which custom sections players will see.
 Keep drafts in `[Unreleased]` and use the six standard English headings
 with localized text. Use [format checks](GENERATION.md#check-the-format)
 to surface issues before packaging. Preserve withdrawals in every language.

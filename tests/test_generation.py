@@ -170,7 +170,7 @@ class Generation(unittest.TestCase):
     def test_bad_sources_and_edited_providers_are_protected(self):
         for text, reason in [
             ("## 1.0.0\n- One\n## [v1.0.0]\n- Two", "duplicate"),
-            ("## 1.0.0\n### Typos\n- Whoops", "CHANGELOG.md:2"),
+            ("## 1.0.0\n### Tools\n- " + "x" * 2048, "CHANGELOG.md:3"),
             ("## 1.0.0\n### Added", "empty"),
             ("## 1.0.0\n- A", "not found"),
             ("## 1.0.0-beta.1\n- Beta", "numeric"),
@@ -632,6 +632,40 @@ class Generation(unittest.TestCase):
         self.log.write_text("## [Unreleased]\n")
         self.cli("lint", "--strict")
         self.cli("preview", "--format-check", "warn", error="no published releases")
+
+    def test_flexible_history_preserves_custom_notes_and_translations_in_lua(self):
+        body = ("## [Unreleased]\n## [1.10.0] - 2026-12-10\n- Sync\n### Added\n- Filter\n"
+                "### For addon authors\n- API\n## 1.9.9\n- Earlier\n### Tooling\n- Older")
+        self.log.write_text(body)
+        local = self.root / "de.md"
+        local.write_text(body.replace("For addon authors", "Für Entwickler").replace("Sync", "Abgleich"))
+        args = ["--toc", self.toc, "--translation", "deDE=de.md", "--history-limit", "1"]
+        result = self.cli("preview", *args, "--format-check", "warn")
+        self.assertIn("CHANGELOG.md:4", result.stderr)
+        self.assertIn("de.md:6", result.stderr)
+        self.assertIn("Für Entwickler", result.stderr)
+        self.assertNotIn("WARNING", self.cli("generate", *args).stderr)
+        self.assertEqual(self.output.read_text(), result.stdout)
+        for locale, first, label in [("deDE", "Abgleich", "Für Entwickler"), ("enUS", "Sync", "For addon authors")]:
+            releases = self.provider(locale).getReleases(None)
+            self.assertEqual(len(releases), 1)
+            self.assertEqual([releases[1].changes[i].type for i in range(1, 4)], ["changed", "added", "changed"])
+            self.assertEqual([releases[1].lines[i] for i in range(1, 4)], [first, "Filter", label + " · API"])
+        self.cli("validate", self.output, "--toc", self.toc, "--locale", "deDE")
+        self.log.write_text(body.replace("## 1.9.9", "## 1.9.9 - 2026-02-31"))
+        self.cli("preview", *args, error="invalid YYYY-MM-DD")
+
+    def test_strict_checks_reject_mixed_or_unknown_sections_before_writing(self):
+        header = "## [Unreleased]\n## [1.10.0] - 2026-12-10\n"
+        for body, line in [("- Sync\n### Changed\n- UI", 4), ("### Tools\n- UI", 3)]:
+            with self.subTest(body=body):
+                self.log.write_text(header + body)
+                problem = f"CHANGELOG.md:{line} ·"
+                self.cli("lint", "--strict", error=problem)
+                self.cli("generate", "--format-check", "strict", error=problem)
+                self.assertFalse(self.output.exists())
+                self.assertIn(problem, self.cli("lint").stderr)
+                self.assertEqual(self.cli("release-notes", "--tag", "1.10.0").stdout, body + "\n")
 
     def test_release_notes_cli_and_action_write_only_selected_markdown(self):
         actual = self.cli("release-notes", "--tag", "v1.10.0").stdout

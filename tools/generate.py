@@ -66,7 +66,8 @@ def arguments(commands):
         sources.arguments(parser)
         packaging_arguments(parser)
         parser.add_argument("--format-check", choices=("off", "warn", "strict"), default="off",
-                            help="optional Keep a Changelog checks for changelog inputs")
+                            help="import flexibly (off), report Keep a Changelog warnings (warn), "
+                                 "or fail on them (strict)")
         parser.add_argument("--changelog", type=Path, default=Path("CHANGELOG.md"))
         parser.add_argument("--tag", help="target tag, defaults to TOC version or newest entry")
         parser.add_argument("--toc", type=Path, help="packaged TOC with its final version")

@@ -189,6 +189,8 @@
                 <h2>Choose a file or paste text</h2>
                 <label>Markdown file<input type="file" id="markdownFile" accept=".md,text/markdown,text/plain"></label>
                 <label>Changelog<textarea id="markdown" rows="8" spellcheck="false" placeholder="Paste Markdown here or load the example template."></textarea></label>
+                <label class="check"><input type="checkbox" id="importStrict"> Strict Keep a Changelog checks</label>
+                <p class="hint">Check format shows warnings. Strict checks stop the import until you fix them.</p>
                 <details>
                     <summary>Import settings <small>Optional</small></summary>
                     <div class="pair">
@@ -205,13 +207,14 @@
             </section>
             <section class="panel guide">
                 <h2>Changelog example</h2>
-                <p>Use a simple list or group changes by <a href="https://keepachangelog.com/en/1.1.0/" target="_blank" rel="noopener">Keep a Changelog</a> category. Each published X.Y.Z version gets an automatic ID.</p>
-                <pre>## [1.1.0] - 2026-12-12
+                <p>Start each release with <code>## X.Y.Z</code>. Studio assigns the release ID. Dates and <a href="https://keepachangelog.com/en/1.1.0/" target="_blank" rel="noopener">Keep a Changelog</a> categories are optional.</p>
+                <pre>## 1.1.0
+- Updated the map.
 ### Added
-- Track nearby quests on your map.
-
-## 1.0.0
-- First release.</pre>
+- Track nearby quests.
+### Map tools
+- Zoom with the mouse wheel.</pre>
+                <p>In mixed releases, opening notes appear under <strong>Changed</strong>. Custom sections also use <strong>Changed</strong> and keep their heading on each entry, like <em>Map tools · Zoom with the mouse wheel.</em></p>
                 <p>Try the full template with all six categories and an unpublished draft.</p>
                 <div class="buttons">
                     <button id="template">Use template</button>
@@ -253,8 +256,8 @@
                     <summary>Changelog settings <small>Optional</small></summary>
                     <label>Changelog path<input id="workflowLog" value="CHANGELOG.md" spellcheck="false"></label>
                     <label>Keep a Changelog format check<select id="workflowCheck">
-                        <option value="off">Off</option><option value="warn">Report warnings</option>
-                        <option value="strict">Stop on warnings</option></select></label>
+                        <option value="off">Flexible (default)</option><option value="warn">Flexible with warnings</option>
+                        <option value="strict">Strict (stop on warnings)</option></select></label>
                 </details>
                 <div id="bigwigsSettings" hidden>
                     <label id="commitSetting" hidden>Existing BigWigs Markdown file <span>Optional</span>

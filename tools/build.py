@@ -95,7 +95,7 @@ def build_site():
     sha = os.environ.get("GITHUB_SHA", "")
     if (os.environ.get("GITHUB_REPOSITORY") == "simonjacknine/addongazette"
             and os.environ.get("GITHUB_REF") == "refs/heads/main" and re.fullmatch("[0-9a-f]{40}", sha)):
-        scripts["workflow"] = f'const GAZETTE_BIGWIGS_REF = "{sha}";\n' + scripts["workflow"]
+        scripts["workflow"] = f'const GAZETTE_PAGES_REF = "{sha}";\n' + scripts["workflow"]
     write("", (site / "index.html").read_text(),
           '<a class="cross-link" href="addons/index.html" target="_blank" rel="noopener">Directory</a>', scripts)
     write("addons", directory.render(pages / "addons"),

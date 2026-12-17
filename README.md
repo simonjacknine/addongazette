@@ -129,7 +129,7 @@ Players can use your addon with or without Gazette.
 | Your goal | Start in [Provider Studio](https://simonjacknine.github.io/addongazette/) |
 | --- | --- |
 | Write notes by hand | [Start fresh](https://simonjacknine.github.io/addongazette/#write) with a version and one change. |
-| Reuse `CHANGELOG.md` | [Import Markdown](https://simonjacknine.github.io/addongazette/#import) and review your release history. |
+| Reuse `CHANGELOG.md` | [Import Markdown](https://simonjacknine.github.io/addongazette/#import) with simple lists, categories or both. |
 | Use BigWigs Packager | [Build a workflow](https://simonjacknine.github.io/addongazette/#bigwigs) or [add Gazette to your existing job](docs/BIGWIGS.md). |
 | Automate releases | [Set up GitHub Actions](https://simonjacknine.github.io/addongazette/#workflow) for a changelog, annotated tag or GitHub release. |
 
@@ -175,6 +175,11 @@ Replace the Lua file and save your project again. The TOC stays the same.
 <summary>Lua examples, API and build tools</summary>
 
 ### Start with a changelog
+
+Keep a Changelog is optional. Start each release with `## 1.2.3` and add a note.
+The [flexible importer](docs/GENERATION.md#changelog-format) keeps custom headings
+visible and groups opening notes under Changed when a release also uses categories.
+Choose [strict checks](docs/GENERATION.md#check-the-format) to stop on formatting warnings.
 
 The [Keep a Changelog template](examples/CHANGELOG.md) uses Added, Changed,
 Deprecated, Removed, Fixed and Security. Players can filter by these categories

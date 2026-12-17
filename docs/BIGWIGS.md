@@ -54,7 +54,11 @@ the same version and an unconditional provider line in their final TOCs.
     changelog: CHANGELOG.md
 ```
 
-Use the [Keep a Changelog 1.1.0 template](../examples/CHANGELOG.md).
+The [Keep a Changelog 1.1.0 template](../examples/CHANGELOG.md) is optional.
+For [mixed lists or custom sections](GENERATION.md#changelog-format), use
+a Gazette revision containing [#14](https://github.com/simonjacknine/addongazette/issues/14)
+in every Gazette step. The example above uses the older 1.4.0 importer.
+Use `format-check: strict` on the generation step to stop on style warnings.
 A single file can supply the history in WoW and the current release notes
 for GitHub. See [generation](GENERATION.md) for translations, locale aliases,
 annotated tags, release events and other sources. A GitHub release must

@@ -209,15 +209,18 @@ test("BigWigs validates a checked-in provider on short tags with read access and
         {aliases:{frCA:"frFR"}},{packager:"standalone"}]) assert.throws(()=>workflow.build({...options,...edit}));
 });
 
-test("the published BigWigs preset accepts only full commit IDs to override its release pin", () => {
+test("published workflows pin generation and release notes to the same verified parser as Studio", () => {
     const js=require("node:fs").readFileSync("site/workflow.js","utf8");
-    const render=ref=>require("node:vm").runInNewContext(js+"\nGazetteWorkflow.build(settings)",{
-        GAZETTE_BIGWIGS_REF:ref,settings:{addon:"Atlas",source:"tag",locale:"enUS",packager:"bigwigs"}
+    const render=(ref,packager)=>require("node:vm").runInNewContext(js+"\nGazetteWorkflow.build(settings)",{
+        GAZETTE_PAGES_REF:ref,settings:{addon:"Atlas",source:"changelog",changelog:"CHANGELOG.md",locale:"enUS",packager}
     });
     const sha="06b3".repeat(10);
-    assert.equal(render(sha).split("addongazette@"+sha).length-1,2);
-    for (const ref of [undefined,"main","abc","v1.4.0\nrun: bad",sha+"\n",null])
-        assert.equal(render(ref).split("addongazette@v1.4.0").length-1,2);
+    for (const packager of ["standalone","bigwigs"]) {
+        assert.equal(render(sha,packager).split("addongazette@"+sha).length-1,3);
+        const fallback=render(undefined,packager);
+        for (const ref of ["main","abc","v1.4.0\nrun: bad",sha+"\n",null])
+            assert.equal(render(ref,packager),fallback);
+    }
 });
 
 test("BigWigs commit source prebuilds its input or reads the specified Markdown", () => {
@@ -293,10 +296,65 @@ test("format diagnostics are optional, line-specific and separate from schema er
     assert.equal(changelog.parse(sample,{warnings}).length,2);
     for(const pattern of [/:1 · Missing release date/,/:2 · Remove empty/,/:5 · List the newest/,/Unreleased/])
         assert.ok(warnings.some(text=>pattern.test(text)));
-    assert.throws(()=>changelog.parse("## 1.0.0\n### Fixxed\n- Typo"),/:2 · unknown change category/);
+    assert.throws(()=>changelog.parse("## [1.0.0] - 2026-02-31\n- A"),/:1 · invalid/);
     const german="## [1.0.0]\n"+["Hinzugefügt","Geändert","Veraltet","Entfernt","Behoben","Sicherheit"]
         .map(h=>"### "+h+"\n- A").join("\n");
     assert.deepEqual(changelog.parse(german)[0].changes.map(c=>c.type),g.kinds.slice(0,6));
+});
+
+test("Studio keeps mixed notes in order and preserves custom headings on each item", () => {
+    const source=["## [Unreleased]", "### Tooling", "- Draft", "## 1.2.3",
+        "Library updated.", "", "- Map refresh", "### Added", "- Filter", "### For **addon** authors",
+        "- New callback", "- Neuer Menüpunkt", "### Fixed", "- Search", "## 1.2.2", "- Earlier"
+    ].join("\n");
+    const {project}=g.fromChangelog(source,"","enUS");
+    const saved=g.openProject(JSON.stringify(project));
+    const expected=[
+        {kind:"changed",text:"Library updated."}, {kind:"changed",text:"Map refresh"},
+        {kind:"added",text:"Filter"}, {kind:"changed",text:"For addon authors · New callback"},
+        {kind:"changed",text:"For addon authors · Neuer Menüpunkt"}, {kind:"fixed",text:"Search"}
+    ];
+    assert.equal(saved.releases[0].lines,"Earlier");
+    assert.deepEqual(g.items(saved.releases[1]),expected);
+    assert.equal(g.toChangelog(saved),source);
+    assert.doesNotMatch(g.build(saved,"").lua,/Draft/);
+    assert.match(changelog.releaseNotes(source,{target:"1.2.3"}),/### For \*\*addon\*\* authors/);
+    saved.releases[1].added="Two filters";
+    const edited=g.fromChangelog(g.toChangelog(saved),"","enUS");
+    assert.deepEqual(g.items(edited.project.releases[1]),expected.with(2,{kind:"added",text:"Two filters"}));
+});
+
+test("strict Studio imports reject custom and mixed sections with source lines", () => {
+    const header="## [Unreleased]\n## [1.0.0] - 2026-12-01\n";
+    for (const [body,line] of [["### Fixxed\n- Typo",3],["- First\n### Added\n- Second",4]]) {
+        const warnings=[];
+        const [row]=changelog.parse(header+body,{warnings});
+        assert.equal(row.changes[0].type,"changed");
+        assert.equal(warnings.length,1);
+        assert.match(warnings[0],new RegExp("CHANGELOG.md:"+line+" · "));
+        assert.throws(()=>g.fromChangelog(header+body,"","enUS",{strict:true}),new RegExp(":"+line+" · "));
+    }
+    assert.throws(()=>g.fromChangelog("## 1.0.0\n- Plain","","enUS",{strict:true}),/:1 · /);
+    assert.deepEqual(g.fromChangelog(starter,"","enUS",{strict:true}),g.fromChangelog(starter,"","enUS"));
+});
+
+test("mixed notes respect the combined count and the UTF-8 size including labels", () => {
+    const prefix="## 1.2.3\n";
+    const mixed=prefix+"- A\n".repeat(191)+"### Added\n- B";
+    assert.equal(changelog.parse(mixed)[0].changes.length,192);
+    assert.throws(()=>changelog.parse(mixed+"\n- C"),/more than 192/);
+    const section=prefix+"### Tools\n- "+"ä".repeat(1019)+"!";
+    assert.equal(Buffer.byteLength(changelog.parse(section)[0].changes[0].text),2048);
+    assert.throws(()=>changelog.parse(section+"!"),/:3 · .*2048/);
+    assert.throws(()=>changelog.parse(prefix+"### Tools"),/empty release/);
+    assert.deepEqual(changelog.parse(prefix+"- Plain\n### Fixed")[0].lines,["Plain"]);
+});
+
+test("standalone release bodies keep their source-specific heading rules", () => {
+    const source="### Tools\n- Update";
+    assert.throws(()=>changelog.parse(source,{bodyVersion:"1.2.3"}),/unknown change category/);
+    assert.deepEqual(changelog.parse(source,{bodyVersion:"1.2.3",github:true})[0].changes,
+        [{type:"important",text:"Tools · Update"}]);
 });
 
 test("release extraction preserves author Markdown, selected links and real headings", () => {

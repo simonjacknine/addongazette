@@ -95,6 +95,19 @@
       }
     },
     {
+      "projectId": 1860282,
+      "slug": "justlevel",
+      "name": "JustLevel",
+      "folder": "JustLevel",
+      "category": "Quests",
+      "description": "Plan your leveling route, track XP per hour and find dungeon, class and profession guides. Requires QuestieDB.",
+      "flavor": "WoW Forever",
+      "status": "verified",
+      "checkedOn": "2026-12-17",
+      "version": "1.1.52",
+      "fileId": 10366362
+    },
+    {
       "projectId": 1709717,
       "slug": "next",
       "name": "Next!",
@@ -115,6 +128,23 @@
       "image": {
         "source": "https://media.forgecdn.net/avatars/thumbnails/2247/477/256/256/639314012834045608.png",
         "sha256": "04938218b9f71d9f38acd4cc5e28100d072ffb695343b17a57fd5728cd2e6452"
+      }
+    },
+    {
+      "projectId": 1799929,
+      "slug": "tygear",
+      "name": "TyGear",
+      "folder": "TyGear",
+      "category": "Equipment",
+      "description": "Automatically roll for loot and equip upgrades as you level.",
+      "flavor": "WoW Forever",
+      "status": "verified",
+      "checkedOn": "2026-12-17",
+      "version": "3-0-11-release",
+      "fileId": 10366372,
+      "image": {
+        "source": "https://media.forgecdn.net/avatars/thumbnails/2198/262/256/256/639300644636511013.png",
+        "sha256": "4e96001fc305145ee46102a11bc3793bcd4152f3d28d2d2530637d403328b66d"
       }
     },
     {

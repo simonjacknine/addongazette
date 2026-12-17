@@ -239,7 +239,7 @@ footer{text-align:center;padding:32px 0}
 .guide li{padding-left:6px}
 .guide li::marker{font-weight:600;color:var(--teal)}
 .panel pre{max-height:320px;font-size:13px;padding:16px}
-#formatReport{white-space:pre-line}
+#formatReport,#importError{white-space:pre-line;overflow-wrap:anywhere}
 #markdown{font:13px/1.5 monospace}
 input::file-selector-button{background:var(--soft);border:0;color:var(--soft-ink);padding:7px 10px;border-radius:5px;margin-right:10px;cursor:pointer;font-weight:600}
 @media(max-width:1000px){
@@ -491,6 +491,8 @@ input::file-selector-button{background:var(--soft);border:0;color:var(--soft-ink
                 <h2>Choose a file or paste text</h2>
                 <label>Markdown file<input type="file" id="markdownFile" accept=".md,text/markdown,text/plain"></label>
                 <label>Changelog<textarea id="markdown" rows="8" spellcheck="false" placeholder="Paste Markdown here or load the example template."></textarea></label>
+                <label class="check"><input type="checkbox" id="importStrict"> Strict Keep a Changelog checks</label>
+                <p class="hint">Check format shows warnings. Strict checks stop the import until you fix them.</p>
                 <details>
                     <summary>Import settings <small>Optional</small></summary>
                     <div class="pair">
@@ -507,13 +509,14 @@ input::file-selector-button{background:var(--soft);border:0;color:var(--soft-ink
             </section>
             <section class="panel guide">
                 <h2>Changelog example</h2>
-                <p>Use a simple list or group changes by <a href="https://keepachangelog.com/en/1.1.0/" target="_blank" rel="noopener">Keep a Changelog</a> category. Each published X.Y.Z version gets an automatic ID.</p>
-                <pre>## [1.1.0] - 2026-12-12
+                <p>Start each release with <code>## X.Y.Z</code>. Studio assigns the release ID. Dates and <a href="https://keepachangelog.com/en/1.1.0/" target="_blank" rel="noopener">Keep a Changelog</a> categories are optional.</p>
+                <pre>## 1.1.0
+- Updated the map.
 ### Added
-- Track nearby quests on your map.
-
-## 1.0.0
-- First release.</pre>
+- Track nearby quests.
+### Map tools
+- Zoom with the mouse wheel.</pre>
+                <p>In mixed releases, opening notes appear under <strong>Changed</strong>. Custom sections also use <strong>Changed</strong> and keep their heading on each entry, like <em>Map tools · Zoom with the mouse wheel.</em></p>
                 <p>Try the full template with all six categories and an unpublished draft.</p>
                 <div class="buttons">
                     <button id="template">Use template</button>
@@ -555,8 +558,8 @@ input::file-selector-button{background:var(--soft);border:0;color:var(--soft-ink
                     <summary>Changelog settings <small>Optional</small></summary>
                     <label>Changelog path<input id="workflowLog" value="CHANGELOG.md" spellcheck="false"></label>
                     <label>Keep a Changelog format check<select id="workflowCheck">
-                        <option value="off">Off</option><option value="warn">Report warnings</option>
-                        <option value="strict">Stop on warnings</option></select></label>
+                        <option value="off">Flexible (default)</option><option value="warn">Flexible with warnings</option>
+                        <option value="strict">Strict (stop on warnings)</option></select></label>
                 </details>
                 <div id="bigwigsSettings" hidden>
                     <label id="commitSetting" hidden>Existing BigWigs Markdown file <span>Optional</span>
@@ -601,7 +604,7 @@ input::file-selector-button{background:var(--soft);border:0;color:var(--soft-ink
                     <li>Download the verified ZIP from the run’s artifacts. You control when and where to publish it.</li>
                 </ol>
                 <div id="bigwigsGuide" hidden>
-                    <p><span id="workflowVersion"></span>Gazette updates <code>.pkgmeta</code> in the runner’s checkout. BigWigs builds with <code>-d</code> and Gazette checks every ZIP.</p>
+                    <p>Gazette updates <code>.pkgmeta</code> in the runner’s checkout. BigWigs builds with <code>-d</code> and Gazette checks every ZIP.</p>
                     <details>
                         <summary>Preview TOC and .pkgmeta lines</summary>
                         <p>Keep existing TOC fields. Add the provider once. The discovery marker is optional.</p>
@@ -666,13 +669,15 @@ const GazetteChangelog = (() => {
     const wrapper=/^(?:what['’]?s (?:new|changed)|release notes|changes|changelog|highlights|neuigkeiten|was ist neu|änderungen)$/i;
 
     // A standalone release body (GitHub or annotated tag) already has a version.
-    function parse(source, {file="CHANGELOG.md", bodyVersion="", github=false, numeric=true, tagSuffix="", warnings=null, document=null}={}) {
+    function parse(source, {file="CHANGELOG.md", bodyVersion="", github=false, numeric=true,
+        tagSuffix="", warnings=null, strict=false, document=null}={}) {
         const releases = [], seen = new Set();
+        const diagnostics=warnings || (strict ? [] : null);
         let row, section, pending, fence, comment=false, skipLevel=0;
         function fail(line, reason) { throw Error(file+":"+line+" · "+reason); }
         let unreleased=false, lastDate, lastId, intro=false;
         function warn(line, reason) {
-            if (warnings && !bodyVersion) warnings.push(file+":"+line+" · "+reason);
+            if (diagnostics && !bodyVersion) diagnostics.push(file+":"+line+" · "+reason);
         }
         function endSection() {
             flush();
@@ -690,6 +695,13 @@ const GazetteChangelog = (() => {
             if (size(change)>2048) fail(at, "change exceeds 2048 UTF-8 bytes");
             if (/[\x00-\x1f\x7f]/.test(change)) fail(at, "control character in change");
             if (github && row.changes && !section) section={kind:"important"};
+            // Wait for the first actual section item. An empty heading must
+            // not change a previously valid plain release or its stored hash.
+            if (!bodyVersion && row.lines && section) {
+                warn(section.line,"Mixed lists. Put the opening notes under ### Changed.");
+                row.changes=row.lines.map(text=>({type:"changed",text}));
+                delete row.lines;
+            }
             const key=section ? "changes" : "lines";
             if ((row.lines && section) || (row.changes && !section))
                 fail(at, "use either a plain list or change categories in this release");
@@ -788,8 +800,13 @@ const GazetteChangelog = (() => {
                     continue;
                 }
                 const kind=categories.get(label.toLowerCase());
-                if (!kind && !github) fail(line,"unknown change category "+title+
-                    ". Try Added, Changed, Deprecated, Removed, Fixed or Security.");
+                if (!kind && !github) {
+                    if (bodyVersion) fail(line,"unknown change category "+title+
+                        ". Try Added, Changed, Deprecated, Removed, Fixed or Security.");
+                    warn(line,"Custom section “"+title+"” maps to Changed. Use a standard heading for strict checks.");
+                    section={kind:"changed",prefix:inline(title),line};
+                    continue;
+                }
                 if (bodyVersion && intro && row.lines?.length===1 && !row.headline && size(row.lines[0])<=240) {
                     row.headline=row.lines[0];
                     delete row.lines;
@@ -823,6 +840,7 @@ const GazetteChangelog = (() => {
         finish();
         if (!unreleased) warn(1,"Add ## [Unreleased] above the latest release.");
         if (!releases.length && !(warnings && unreleased)) fail(1,"no published releases found");
+        if (strict && diagnostics.length) throw Error(diagnostics.slice(0,30).join("\n"));
         return releases;
     }
 
@@ -963,12 +981,8 @@ if (typeof module!=="undefined") {
                 if (opts.exportRows) return GazetteChangelog.toMarkdown(opts.exportRows,"",opts.migration);
                 if (opts.notes) return GazetteChangelog.releaseNotes(source,opts);
                 const warnings=opts.check && opts.check!=="off" ? [] : null;
-                const rows=GazetteChangelog.parse(source,{...opts,warnings});
-                if (warnings?.length) {
-                    const report=warnings.slice(0,30).join("\n");
-                    if (opts.check==="strict") throw Error(report);
-                    process.stderr.write(report+"\n");
-                }
+                const rows=GazetteChangelog.parse(source,{...opts,warnings,strict:opts.check==="strict"});
+                if (warnings?.length) process.stderr.write(warnings.slice(0,30).join("\n")+"\n");
                 if (opts.lint) return [];
                 if (!rows.length) throw Error(opts.file+":1 · no published releases found");
                 if (opts.target && !rows.some(row=>row.version===opts.target))
@@ -1019,10 +1033,10 @@ const GazetteGenerator = (() => {
         return project;
     }
 
-    function fromChangelog(text,target,locale) {
+    function fromChangelog(text,target,locale,{strict=false}={}) {
         if (bytes(text)>8*1024*1024) throw Error("Choose a changelog up to 8 MiB.");
         if (!/^[a-z]{2}[A-Z]{2}$/.test(locale)) throw Error("Choose a language such as enUS.");
-        const all=markdown.parse(text);
+        const all=markdown.parse(text,{strict});
         const rows=markdown.select(all,target.trim());
         const releases=[];
         let total=0;
@@ -1167,15 +1181,15 @@ if (typeof module !== "undefined") module.exports = GazetteGenerator;
 
 </script>
 <script>
-const GAZETTE_BIGWIGS_REF = "99f4c6d2fff8d401f26451861b38f3d7a125c053";
+const GAZETTE_PAGES_REF = "8988910ad4ba29318a0107c84dbceb73e8ebef7e";
 // Only the opt-in sequence ledger needs write access. Validate paths before emitting YAML.
 const GazetteWorkflow = (() => {
+    // Both Pages presets must run the same importer as the published Studio.
+    const published = typeof GAZETTE_PAGES_REF==="string" && /^[0-9a-f]{40}$/.test(GAZETTE_PAGES_REF)
+        ? GAZETTE_PAGES_REF : null;
     // A migration run via a pinned Action can reuse the caller's exact revision.
-    const ref = typeof module !== "undefined" && process.env.GAZETTE_ACTION_REF;
-    const revision = /^[0-9a-f]{40}$/.test(ref) ? ref : "66d47ca7fdfa7018fd8f6d12f82c2a7e8090f971";
-    // Pages can publish the new preset and its compatible action in the same commit.
-    const bigwigsRevision = typeof GAZETTE_BIGWIGS_REF==="string" && /^[0-9a-f]{40}$/.test(GAZETTE_BIGWIGS_REF)
-        ? GAZETTE_BIGWIGS_REF : "v1.4.0";
+    const ref = published || (typeof module !== "undefined" && process.env.GAZETTE_ACTION_REF);
+    const revision = /^[0-9a-f]{40}$/.test(ref) ? ref : "6815144e241fde07be829bc0d62f126590acf9f9";
     const packagerAction="BigWigsMods/packager@01e8631a69c69d7654c788d152630d5fed9e3812 # v2.7.0";
     function build({addon,source,changelog="",locale,projectId="",tagSuffix="",formatCheck="off",migrated=false,translations={},aliases={},
                     packager="standalone",optionalDependency=true,idStrategy="numeric",initState=false}) {
@@ -1188,7 +1202,7 @@ const GazetteWorkflow = (() => {
             throw Error("Invalid workflow options.");
         if (bigwigs && (tagSuffix || migrated))
             throw Error("Keep the full BigWigs version. Use the migration guide for existing IDs.");
-        const action="simonjacknine/addongazette@" + (bigwigs ? bigwigsRevision : revision);
+        const action="simonjacknine/addongazette@" + revision;
         if (!/^!*[A-Za-z0-9_][A-Za-z0-9_-]*$/.test(addon) || addon.length>128)
             throw Error("Enter a folder name such as QuestAtlas.");
         if (!/^[a-z]{2}[A-Z]{2}$/.test(locale))
@@ -1331,7 +1345,7 @@ jobs:
           compression-level: 0
 `;
     }
-    return {build,bigwigsRevision};
+    return {build};
 })();
 if (typeof module!=="undefined") {
     module.exports=GazetteWorkflow;
@@ -1612,6 +1626,7 @@ if (typeof module!=="undefined") {
         feedback("importError","");
     }
     el("importTag").oninput=el("importLocale").oninput=el("markdown").oninput=clearFormat;
+    el("importStrict").onchange=clearFormat;
     el("checkFormat").onclick=()=>{
         clearFormat();
         try {
@@ -1662,7 +1677,8 @@ if (typeof module!=="undefined") {
     el("importApply").onclick=()=>{
         clearFormat();
         try {
-            const result=g.fromChangelog(el("markdown").value,el("importTag").value,el("importLocale").value.trim());
+            const result=g.fromChangelog(el("markdown").value,el("importTag").value,el("importLocale").value.trim(),
+                {strict:el("importStrict").checked});
             if (result.trimmed && !confirm("Skip the "+result.trimmed+" oldest releases to fit the API limits?")) return;
             replace(result.project,"import");
         } catch (error) {
@@ -1752,8 +1768,6 @@ if (typeof module!=="undefined") {
         history.replaceState(null,"",event.target.value==="bigwigs" ? "#bigwigs" : "#workflow");
     };
     el("workflow").oninput = workflow;
-    el("workflowVersion").textContent=GazetteWorkflow.bigwigsRevision.startsWith("v")
-        ? "This workflow requires the "+GazetteWorkflow.bigwigsRevision+" Gazette tag. " : "";
     el("workflowSave").onclick = () => download(workflowFile(),el("yaml").textContent);
     el("workflowCopy").onclick = () => copy(el("yaml"),msg => feedback("workflowStatus",msg));
     edit(0);

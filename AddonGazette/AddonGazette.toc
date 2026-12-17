@@ -1,0 +1,31 @@
+## Interface: 11509, 20506, 50504, 16001, 120107
+## Title: Addon Gazette
+## Author: SimonJackNine
+## Category: Misc
+## Notes: Local patch notes from participating addons.
+## Notes-deDE: Lokale Patchnotes teilnehmender Addons.
+## Version: 1.4.2
+## IconTexture: Interface/AddOns/AddonGazette/Media/AddonGazette.tga
+## X-AddonGazette: 1
+## SavedVariables: AddonGazetteDB
+
+Core/Localization.lua
+Core/SettingsText.lua
+Core/Database.lua
+Core/Provider.lua
+Core/Archive.lua
+Core/Search.lua
+Dev/Demo.lua
+UI/Navigation.lua
+UI/Compat.lua
+UI/PatchNotes.lua
+UI/Catalog.lua
+UI/NewsList.lua
+UI/DailyNews.lua
+UI/Search.lua
+UI/Window.lua
+UI/Settings.lua
+UI/Launcher.lua
+Core/Diagnostics.lua
+GazetteProvider.lua
+Core/Startup.lua

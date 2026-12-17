@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Find WoW Forever addons that share patch notes with Addon Gazette. See which version we first verified and download the current release from CurseForge.">
+<link rel="icon" href="data:,">
+<title>Addon directory · Addon Gazette</title>
+<script src="theme.js"></script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<!-- shared header -->
+$icons
+<main class="wrap">
+    <div class="intro">
+        <div>
+            <p class="flavor"><svg aria-hidden="true"><use href="#star"/></svg>WoW Forever</p>
+            <div class="heading">
+                <h1>Addon directory</h1>
+                <div class="totals">
+                    <span class="metric supported"><svg aria-hidden="true"><use href="#tiles"/></svg><span><strong>$count</strong> supported addon$plural</span></span>
+                    <span class="metric downloads"><svg aria-hidden="true"><use href="#download-icon"/></svg>$downloads</span>
+                </div>
+            </div>
+            <p>“Verified since” marks the first version we checked for Gazette support. Downloads come from CurseForge.</p>
+        </div>
+        <a class="submit" href="$form"><svg aria-hidden="true"><use href="#plus"/></svg>List your addon</a>
+    </div>
+    <div class="filters" role="search" hidden>
+        <div class="search">
+            <svg aria-hidden="true"><use href="#search-icon"/></svg>
+            <input id="query" type="search" aria-label="Search addons" placeholder="Search by name, feature or folder">
+        </div>
+        <select id="category" aria-label="Category"><option value="">All categories</option>$categories</select>
+        <select id="state" aria-label="Listing status" $statusHidden>
+            <option value="verified">Verified only</option>
+            <option value="review">Needs review</option>
+            <option value="archived">Archived</option>
+            <option value="">All statuses</option>
+        </select>
+        <p id="count" role="status"></p>
+    </div>
+    <section class="cards" aria-label="Listed addons">
+        $cards
+    </section>
+    <dialog id="integration" aria-labelledby="detail-title" closedby="any">
+        <form method="dialog"><button aria-label="Close integration details"><svg aria-hidden="true"><use href="#close"/></svg></button></form>
+    </dialog>
+    <section id="empty" hidden>
+        <h2>No matching addons</h2>
+        <p>Try a different name or category.</p>
+        <button id="reset" type="button">Reset filters</button>
+    </section>
+    <section class="guide">
+        <svg aria-hidden="true"><use href="#book"/></svg>
+        <div><h2>Follow an addon in game</h2>
+        <p>Enable both addons, open <code>/gazette</code> and select the star next to the addon in the catalog.
+        New patch notes appear in <strong>Daily News</strong>.</p></div>
+        <a href="https://github.com/simonjacknine/addongazette#install">Install Gazette <svg aria-hidden="true"><use href="#external"/></svg></a>
+    </section>
+    <footer>
+        <a href="https://github.com/simonjacknine/addongazette/blob/main/docs/DIRECTORY.md#verification">How we verify integrations</a>
+        <span>Addon Gazette 1.4.2 · API v1.1</span>
+        <a href="addons.json" download>Directory data</a>
+    </footer>
+</main>
+<script src="directory.js"></script>
+</body></html>

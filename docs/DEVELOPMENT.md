@@ -1,0 +1,322 @@
+# Addon Gazette development
+
+## Repository layout
+
+The folder to ship is [AddonGazette](../AddonGazette/). Its
+[TOC](../AddonGazette/AddonGazette.toc) declares the [live client interfaces](#live-clients),
+the account-wide `AddonGazetteDB` variable and the Lua load order.
+
+| Module | Responsibility |
+| --- | --- |
+| `Core/Localization.lua` | English keys and German translations for the main UI |
+| `Core/SettingsText.lua` | Settings labels, tooltips and archive prompts for the current client locale, with an English fallback |
+| `Core/Database.lua` | Repair of saved fields, database version and shared option defaults |
+| `Core/Provider.lua` | Provider validation, parsing, text escaping and normalization |
+| `Core/Archive.lua` | Registration, diagnostics, archive cache, subscriptions, unread state, cleanup and news |
+| `Core/Search.lua` | Text matching, type and status filters, UTF-8 snippet boundaries and highlighting |
+| `Dev/Demo.lua` | Twenty sample providers with English and German release histories built on demand in an in-memory archive |
+| `UI/Navigation.lua` | Page state, view history and shared dimensions |
+| `UI/Compat.lua` | Template and atlas checks, navigation controls, dropdowns and WoW Forever gamepad menus |
+| `UI/PatchNotes.lua` | Pooled labels, rows, actions, logos and formatted release bodies |
+| `UI/NewsList.lua` | Shared reader controls and version rows, Daily News row heights and reading position |
+| `UI/Catalog.lua`, `UI/DailyNews.lua`, `UI/Search.lua` | View-specific controls and drawing |
+| `UI/Window.lua` | Window creation, screen bounds, dragging, shared controls and refresh |
+| `UI/Settings.lua`, `UI/Launcher.lua` | Native settings and minimap book |
+| `Core/Diagnostics.lua` | Read-only in-game provider checks in English and German |
+| `GazetteProvider.lua` | Gazette's own localized releases and API v1.1 registration |
+| `Core/Startup.lua` | Events, registration refresh, deferred alerts and slash commands |
+
+## Runtime boundaries
+
+The TOC passes the technical addon name and a private namespace to each
+module. On `ADDON_LOADED`, Gazette repairs saved data, binds the public
+receiver and consumes the pending queue. Before setting up the launcher,
+Gazette registers its own notes through `AddonGazette.Register`. This keeps
+all 256 queue slots available to other addons. The normal subscription and
+language refresh rules apply to Gazette too.
+Registration validates a full batch before advancing the archive anchor.
+Sorted lists are read-only to callers. Import and cleanup invalidate them.
+A missing installed ID below the anchor triggers a validated full fetch.
+Only that ID is restored, as read, without moving the anchor. An opt-in
+language change validates a full batch against retained versions, transfers
+Undo references to translated records and preserves their import dates.
+Cleanup compares the exact archived records at preview and confirmation.
+The session's Undo set protects records from both cleanup paths. History
+stores IDs so navigation skips deleted details.
+
+Daily News keeps the native scroll frame. The list stores lightweight
+headers and expanded releases, estimates the height of unmeasured notes
+and draws only the viewport plus a small buffer. A binary search locates
+the first row. Both readers use the same headline and inline change layout.
+Heights are cached by release and invalidated on a scale or font change.
+Stable row keys restore the reading position after a refresh or Back.
+
+Use `UI.dropdown` for option lists and `UI.readerMenu` for reader actions.
+Both check the active input style whenever a menu opens. On WoW Forever,
+the native gamepad UI takes control of bindings as soon as a Blizzard menu
+opens. A dropdown can do this on mouse-down, before an ordinary click
+handler runs. Gazette routes `OpenMenu` on its own dropdown instances to
+plain buttons in this mode. Native menu generation still supplies the
+closed field's text. The local list reuses up to eight buttons and starts
+on the page containing the selected item.
+
+For native reader menus on Forever, each button can supply an empty child
+frame as the menu owner. Switching input hides that child and invalidates
+pending actions. [Blizzard's menu manager](https://github.com/Gethe/wow-ui-source/blob/28a0b3411eda620d36866662e04400b8d27cdd2f/Interface/AddOns/Blizzard_Menu/Menu.lua#L2543-L2554)
+dismisses the menu on its next update. This avoids an explicit close from
+Gazette during the switch. Keep the owner check when reusing rows.
+
+The window's X uses the same local hide path as the slash command. Only
+the minimap settings shortcut checks combat lockdown. Use `UI.hideTooltip`
+with the control that set the tooltip owner, including child controls.
+
+Automatic chooses a layout once per opening, based on unread releases
+across subscribed addons. A saved 1.0 collapse preference becomes
+**Collapse all**. The former latest-only filter becomes **Automatic**.
+Catalog history renders one page at a time with all versions initially open.
+Back restores the page, folded release IDs and scroll position. The history
+footer uses the selected addon's unread archive across all pages, including
+versions above the installed version after a downgrade.
+Bulk actions check the exact records again on click. They apply immediately
+and keep the last change available for Undo.
+The public provider contract is unchanged.
+
+The demo has its own subscriptions, read state, profiles and participants.
+The public receiver, diagnostic snapshots and minimap always refer to the
+live archive. Entering or leaving the demo clears view history and undo state.
+Settings apply to the live account. Cleanup and its settings pause during
+the demo. The first successful registration queues eligible live IDs.
+The first `PLAYER_ENTERING_WORLD` distinguishes a character login from a
+UI reload. Only a character login allows automatic opening, including for
+a late provider. Reloads still import notes, update the badge and honor
+chat and sound preferences. Delivery after combat rechecks the subscription,
+mute and read state of queued items.
+
+For each release, prepend a player-facing entry in
+[GazetteProvider.lua](../AddonGazette/GazetteProvider.lua) with English and
+German text, the TOC version and its [numeric ID](GENERATION.md#choose-a-release-id-strategy).
+Keep earlier entries intact. This module runs during Gazette startup.
+The [starter](../examples/Basic/GazetteProvider.lua) supports independent addons
+that may load before or after Gazette.
+
+For provider API changes update the [API reference](API.md), the
+[template](PROVIDER_TEMPLATE.md) and tests for both load orders. Do not
+reuse release IDs. When adding runtime files, update the TOC.
+
+## Verification
+
+From the repository root, run the Lua 5.1 and build tests with Python 3.10+,
+Lupa, Git and Node.js 20+. The Git tests use temporary local repositories.
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r tests/requirements.txt
+.venv/bin/python -m unittest discover -s tests -v
+node --test tests/generator.test.js
+```
+
+Set `GAZETTE_NEXT_ADDON_DIR` to the Next! addon directory to include its
+real localized patch notes. See the [API test instructions](API.md#testing).
+
+### Test BigWigs packaging locally
+
+Set `BIGWIGS_RELEASE_SH` to the absolute path of the original
+[v2.7.0 release.sh](https://github.com/BigWigsMods/packager/blob/01e8631a69c69d7654c788d152630d5fed9e3812/release.sh).
+On Linux with Bash, Git and zip installed, run
+`.venv/bin/python -m unittest discover -s tests -p 'test_bigwigs*.py' -v`.
+The integration tests check the script's SHA-256, use disposable local
+repositories and disable uploads. Two tests apply the experimental
+[pre-upload patch](bigwigs-pre-upload.patch) to a temporary copy.
+CI fetches the pinned script and checks its digest before running the suite.
+Update the revision and checksum together in the workflow, Studio, tests
+and [BigWigs guide](BIGWIGS.md) when upgrading the packager.
+
+### Build the examples and provider editor
+
+[Generation](GENERATION.md) uses `tools/gazette`, `tools/generate.py`,
+`tools/sources.py` and `tools/history.py`. Both CLI and Studio use
+`site/changelog.js`. When updating Action pins, use the same reviewed commit SHA
+in `site/workflow.js`, all `docs/provider-*.yml` templates and the Markdown
+examples. The editor tests compare the three workflow downloads with their
+templates. The published Studio uses the commit that built the page.
+
+Run `python3 tools/build.py` from the root to build the runtime ZIP, the
+example archive and `dist/pages/index.html`. Open the resulting HTML file
+offline. It embeds the common adapter, scripts and CSS. The HTML under
+`site/` is a template. Run `node --test tests/generator.test.js` to test the
+converter. After editing the adapter in the Basic provider or the MIT
+notice, run `python3 tools/build.py --sync` and commit the regenerated
+examples. GitHub Pages serves the contents of `dist/pages/` from the root
+of the `gh-pages` branch. The publish job updates the site after successful
+checks on `main`. It never deploys pull requests or tags.
+
+The same build produces `dist/pages/addons/index.html`, the project artwork,
+badges, public JSON and CurseForge Markdown. See [directory maintenance](DIRECTORY.md#maintain-the-list)
+for the one-time integration check, artwork and discovery. Keep the original
+verification version and date when an addon updates. Check search, the
+empty result, a badge link, missing images, both themes and narrow screens
+when changing either site's shared navigation.
+
+### Live clients
+
+[Client pins](../tools/clients.py) are shared by the reader build, test providers
+and publisher. Check Blizzard's live feeds before shipping. The links below
+use the US endpoint, which includes rows for other regions.
+
+| Target | Product | Build checked 2026-12-17 | Interface | CurseForge type |
+| --- | --- | --- | --- | --- |
+| Retail | [wow](https://us.version.battle.net/v2/products/wow/versions) | 12.1.7.71423 | 120107 | 517 |
+| Classic Era and Hardcore | [wow_classic_era](https://us.version.battle.net/v2/products/wow_classic_era/versions) | 1.15.9.71313 | 11509 | 67408 |
+| Burning Crusade Classic Anniversary | [wow_anniversary](https://us.version.battle.net/v2/products/wow_anniversary/versions) | 2.5.6.71321 | 20506 | 73246 |
+| Mists of Pandaria Classic | [wow_classic](https://us.version.battle.net/v2/products/wow_classic/versions) | 5.5.4.71317 | 50504 | 79434 |
+| WoW Forever | [wowf](https://us.version.battle.net/v2/products/wowf/versions) | 1.60.1.71427 | 16001 | 88568 |
+
+Confirm the build and fourth return value of `/dump GetBuildInfo()` on each live
+client. A build-only change may keep the same Interface. When changing targets,
+update the pins, reader and example TOCs, tests, installation table and this page.
+Keep historical Forever pins available for read-only validation. Run
+`python3 tools/build.py --test-providers` and commit the regenerated example ZIP.
+The build checks all six TOCs before writing archives.
+
+The [client model](../tests/client_mock.lua) follows the load lists in Blizzard's
+[Retail minimap](https://github.com/Gethe/wow-ui-source/blob/ff5f9e75ada8a1114ee161bf83b6ae7dcf80dd32/Interface/AddOns/Blizzard_Minimap/Blizzard_Minimap.toc#L7-L8),
+[Era](https://github.com/Gethe/wow-ui-source/blob/7ad9be457306c17e91c6a4dac64a4c118342c41d/Interface/AddOns/Blizzard_SharedXML/Blizzard_SharedXML_Vanilla.toc),
+[Anniversary](https://github.com/Gethe/wow-ui-source/blob/2e34082919ba93651ecc0ff0e485c4b51b924307/Interface/AddOns/Blizzard_SharedXML/Blizzard_SharedXML_TBC.toc),
+[Mists](https://github.com/Gethe/wow-ui-source/blob/ed79d945e8ae1d939ff3823170436f665a317092/Interface/AddOns/Blizzard_SharedXML/Shared/TabSystem/TabSystemTemplates.xml)
+and [Forever](https://github.com/Gethe/wow-ui-source/blob/733304ddcbc8d5253be566457fd2e95f59985d76/Interface/AddOns/Blizzard_SharedXML/Blizzard_SharedXML.toc)
+exports. The tests cover the native Classic action button frames and the
+fallback controls used when atlas artwork is missing. Verify actual artwork,
+input and layout in game.
+
+### Publish Addon Gazette to CurseForge
+
+1. Update `CHANGELOG.md`, the numeric TOC version and Gazette's localized
+   provider. Check `python3 tools/gazette lint --strict`. Push a matching
+   `vX.Y.Z` tag or `vX.Y.Z-hotfix` after merging the release commit.
+   [Provider checks](../.github/workflows/providers.yml) prepares a draft with
+   the verified ZIP, matching changelog section and installation instructions. Existing drafts and
+   releases stay untouched. To prepare them manually, run `python3 tools/build.py`
+   and `python3 tools/gazette release-notes --tag vX.Y.Z`. For a hotfix add
+   `--tag-suffix=-hotfix` and name the attachment `AddonGazette-X.Y.Z-hotfix.zip`.
+2. Review the attachment and player-facing Markdown. Publish the stable release.
+   [Publish GitHub release to CurseForge](../.github/workflows/curseforge-publish.yml)
+   checks GitHub's SHA-256, every packaged file against the tagged commit,
+   the complete TOC list and every live version. It resolves one version ID
+   per game version and CurseForge type, then uploads the original ZIP once
+   with all five IDs and the release notes.
+3. Check the Actions summary for the CurseForge file ID. Public approval
+   may take longer. Check [the files page](https://www.curseforge.com/wow/addons/addon-gazette/files/all)
+   for each client before announcing availability. Verify the GitHub download
+   and a clean addon-manager install in every [client folder](../README.md#install).
+
+The workflow uses the Actions secret `CF_API_TOKEN` (CurseForge Upload API)
+and variables `CURSEFORGE_PROJECT_ID=1870178` and `CURSEFORGE_ENABLED=true`.
+Directory discovery uses separate credentials. A missing, ambiguous or reused
+game version ID stops the job before the reservation.
+
+Under **Run workflow**, leave the tag empty to check all live IDs before
+publication. Enter a stable release tag to also check its ZIP. Neither manual
+mode reserves or uploads anything. Versions 1.0.0, 1.1.0 and 1.1.1 remain
+read-only Forever releases. Tag pushes, drafts and prereleases skip uploads.
+
+Each upload reserves the Git tag `curseforge/vX.Y.Z/All` first. An existing
+reservation for the release, including a legacy `/Forever`, blocks upload. If the
+job fails after reservation, check the CurseForge dashboard, including files
+awaiting approval. Only remove that specific reservation and rerun the
+failed release job after confirming CurseForge received no file.
+
+### In-client checklist
+
+Repeat the [installation](../README.md#install) on **every live client**, including
+Forever, with an empty profile and a backed-up existing profile. Leave out-of-date
+addons disabled. Record build, profile, ZIP checksum, Lua errors and results
+separately from the automated tests. Also check an Era Hardcore realm. PTR and
+beta clients are out of scope.
+
+- Start with only the reader enabled. Check for no version warning and no Lua errors.
+  Run `/gazette` and `/gazette check AddonGazette`.
+- On a disposable profile only, extract `dist/GazetteTestProviders.zip` next
+  to the reader. Both `/gazette check GazetteTestV1` and
+  `/gazette check GazetteTestV11` should report `ready`. Search for `Orchid`
+  and expect two results. The **Fixed** filter keeps only the schema 1.1
+  entry. Subscribe to both and verify read state after `/reload`.
+  The local suite also runs the two fixtures in opposite load orders.
+  Remove both test folders and restore the profile after testing. Ordinary
+  addon removal leaves retained notes in the archive.
+
+- Open `/gazette demo` in German and English. Check the parchment, icon
+  frames, hover states, long titles, structured labels and dark text panels.
+- Run `/gazette check AddonGazette` and confirm `ready`. Look for one
+  **Addon Gazette** card in **Utilities**, subscribe, read its notes and
+  reload. Confirm the subscription and read state persist.
+- In demo search, select **Quest Atlas** and **Fixed**. Exit the demo and
+  reopen Search. Verify the default dropdown labels and live addon list.
+  Repeat in the other direction and with the **Reset** button.
+- Try small and large UI scales. Drag to both edges, reload and reset the
+  window. Check scrollbars, dropdowns, wrapped titles and footer spacing.
+- Subscribe with the star or text button, search by type, open a result and go back. Switch
+  pages and verify the previous position. Check collapse, read and undo.
+- Open a catalog card. Check **Subscribed** for mute and pause. Fold a
+  release, open **Version overview**, pick a version and return. Verify the
+  folded release stays closed. Confirm the footer action leaves other addons
+  unread, then undo it.
+- In demo Daily News, verify 30 unread updates across 15 groups. Expand
+  **Quest Atlas** and its four earlier updates. A sixth, already read
+  release is available through version history. Use Back, scroll by
+  wheel and drag to the end. Mark all as read in one click, then use Undo.
+  Check all four layouts and verify history page size has no effect here.
+- In **View**, select **Show latest**. Use **…** beside a single older version
+  and verify it opens the correct menu. Scroll until the row is reused and
+  check the old action cannot run. Try both languages and all three text sizes.
+  When testing with Gazette and Next!, check that both latest releases and
+  the two earlier-update links fit in the default window.
+- On WoW Forever, start with only Gazette enabled and `/reload`. Open
+  `/gazette` before opening Talents or the Spellbook. Close Gazette and
+  use the Talents key binding. Check for blocked `PlayerSpellsFrame` size
+  changes, then switch to the Spellbook and back. Repeat after a reload
+  with Talents opened first. Verify the catalog icons, selection glow and
+  filters in both orders. If a warning appears, capture
+  `/gazette check AddonGazette` before reloading. See [issue #9](https://github.com/simonjacknine/addongazette/issues/9).
+- Open a reader menu and close the window with the X. Repeat in combat.
+  Check that the menu disappears and the window reopens. Also try Esc
+  and `/gazette` with no menu or edit box focused. Right-click the minimap
+  icon during combat and check for a localized hint. Settings should stay
+  closed until another right-click after combat. Test the other buttons
+  and drag while in combat.
+- Move between a catalog card and its star. Check that the latest tooltip
+  stays up and disappears on leaving its owner. Repeat while dragging the
+  minimap icon and moving between tabs.
+- On WoW Forever, open **…** in Daily News with the mouse, switch to
+  gamepad with the menu open and immediately scroll or close the window.
+  Repeat in reverse and in combat. Check the unread count, reopen the
+  menu and verify that the controller still has focus without a warning.
+- On WoW Forever, enable the gamepad UI and start with `/reload`. In demo
+  Daily News, use the gamepad cursor to select all three **View** actions.
+  Try **…** and **Subscribed** in version history. Open each Search dropdown.
+  Page through **All addons**, select an addon on the last page, reopen
+  and verify the same selection. Reset filters and switch out of demo.
+  Try all four Daily News layouts in Settings, including their tooltips.
+  Check that clicking outside or leaving the view dismisses the list.
+  Open and close the game menu
+  and verify that the controller still works without a blocked-action
+  warning. Switch back to mouse and keyboard and check the native menus.
+  See [WoWUIBugs #896](https://github.com/Stanzilla/WoWUIBugs/issues/896).
+- Return with `/gazette` and check that demo actions left live data alone.
+  Verify minimap clicks, drag, settings, combat deferral and a late import.
+- Hover over checkboxes and labels, the four Daily News layouts and the
+  archive controls. Check that the cleanup tooltip changes on preview
+  without moving the cursor and explains disabled controls during the demo.
+- Toggle **Open at login** in the bottom left of Daily News and check
+  that the options panel stays in sync in both directions. The demo shows
+  **Exit demo** in its place.
+- Enable **Open at login** with an unread subscription. Log in, close
+  Gazette and run `/reload`. Verify it stays closed. Update the provider
+  to a higher release ID, reload and check the new badge and notes. Repeat
+  the reload with the same ID and verify the count stays unchanged.
+- Use disposable data for cleanup. Check cancellation, changes between
+  preview and confirmation, Undo, and Back from a removed search hit.
+- While hovering or pressing a subscription control, load an addon that sorts before it.
+  Check the tooltip, the cancelled click and a fresh click. Repeat with
+  Daily News actions. Verify old search results are disabled while typing.
+- Move the window with position saving disabled. Trigger an import and
+  check that it stays put until close. Verify that demo mode blocks cleanup.

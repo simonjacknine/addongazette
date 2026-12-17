@@ -1,0 +1,186 @@
+-- Provider API v1.1 follows Keep a Changelog 1.1.0 for structured changes.
+-- https://keepachangelog.com/en/1.1.0/
+-- Gazette owns the receiver. Register directly once it has drained the public queue.
+local addonName, NS = ...
+
+function NS.RegisterGazette()
+    local german = GetLocale() == "deDE"
+    local function change(kind, english, deutsch)
+        return {type=kind, text=german and deutsch or english}
+    end
+
+    -- Add new releases first. Keep published IDs and translations together.
+    local releases = {
+        {
+            id=1004002, version="1.4.2", date="2026-12-17",
+            headline=german and "Patchnotes mit eigenen Überschriften" or "Patch notes with custom headings",
+            changes={
+                change("changed",
+                    "Addon authors can now mix plain notes and categories. Custom headings stay visible in the original order.",
+                    "Addon-Autoren können jetzt freie Notizen und Kategorien kombinieren. Eigene Überschriften bleiben in der ursprünglichen Reihenfolge sichtbar."),
+                change("changed",
+                    "Keep a Changelog is optional in Provider Studio, the command line and GitHub Actions. Your saved notes and settings stay the same.",
+                    "Keep a Changelog ist im Provider Studio, auf der Kommandozeile und in GitHub Actions optional. Deine gespeicherten Patchnotes und Einstellungen bleiben erhalten."),
+            },
+        },
+        {
+            id=1004001, version="1.4.1", date="2026-12-17",
+            headline=german and "Gazette im Kampf und mit Gamepad" or "Gazette in combat and with a gamepad",
+            changes={
+                change("fixed",
+                    "In WoW Forever, opening Gazette leaves the tab spacing in Talents and the Spellbook unchanged.",
+                    "In WoW Forever bleiben die Abstände der Reiter in den Talenten und im Zauberbuch beim Öffnen von Gazette unverändert."),
+                change("fixed",
+                    "The X closes Gazette directly in combat. To open options, right-click the minimap icon again after combat.",
+                    "Das X schließt Gazette auch im Kampf direkt. Klicke nach dem Kampf erneut mit der rechten Maustaste auf das Minimap-Symbol, um die Optionen zu öffnen."),
+                change("fixed",
+                    "The minimap icon, catalog and tabs now leave other controls' tooltips visible.",
+                    "Minimap-Symbol, Katalog und Reiter lassen die Tooltips anderer Bedienelemente sichtbar."),
+                change("fixed",
+                    "In WoW Forever, switching between mouse and gamepad cancels old menu actions so updates stay unread.",
+                    "In WoW Forever verwirft Gazette beim Wechsel zwischen Maus und Gamepad alte Menüaktionen. So bleiben ungelesene Updates erhalten."),
+            },
+        },
+        {
+            id=1004000, version="1.4.0", date="2026-12-16",
+            headline=german and "Patchnotes mit BigWigs veröffentlichen" or "Publish notes with BigWigs",
+            changes={
+                change("added",
+                    "Addon authors can use BigWigs Packager in Provider Studio to share patch notes across game clients.",
+                    "Addon-Autoren können im Provider Studio mit dem BigWigs Packager Patchnotes für mehrere Spielclients bereitstellen."),
+                change("changed",
+                    "BigWigs builds can now list Gazette as an optional download on CurseForge by default.",
+                    "BigWigs-Builds können Gazette auf CurseForge jetzt standardmäßig als optionalen Download aufführen."),
+                change("fixed",
+                    "The addon directory now recognizes WoW Forever support in a separate Camelot manifest.",
+                    "Das Addon-Verzeichnis erkennt die Unterstützung für WoW Forever jetzt auch in einer separaten Camelot-TOC."),
+            },
+        },
+        {
+            id=1003001, version="1.3.1", date="2026-12-16",
+            headline=german and "Gamepad-Menüs in WoW Forever" or "Gamepad menus in WoW Forever",
+            changes={
+                change("fixed",
+                    "Opening search filters, Daily News menus or subscription settings with a gamepad could trigger a Blizzard warning.",
+                    "Beim Öffnen der Suchfilter, der Menüs in den Tagesmeldungen oder der Abo-Einstellungen mit dem Gamepad konnte eine Blizzard-Warnung erscheinen."),
+                change("added",
+                    "If you see a warning, run /gazette check AddonGazette before reloading the UI to see which action Blizzard blocked.",
+                    "Falls eine Warnung erscheint, zeigt dir /gazette check AddonGazette vor dem Neuladen der Oberfläche die zuletzt blockierte Aktion an."),
+            },
+        },
+        {
+            id=1003000, version="1.3.0", date="2026-12-15",
+            headline=german and "Mehr Platz für Patchnotes" or "More room for patch notes",
+            changes={
+                change("added",
+                    "Click a version in the Addon Catalog to fold or expand its notes. Use the … menu to mark it read or unread.",
+                    "Klicke im Addon-Katalog auf eine Version, um ihre Patchnotes ein- oder auszuklappen. Über „…“ markierst du sie als gelesen oder ungelesen."),
+                change("changed",
+                    "Open at login is now at the bottom left of Daily News. Mark all as read works in one click. Use Undo to bring those updates back.",
+                    "„Beim Login öffnen“ findest du jetzt unten links in den Tagesmeldungen. „Alle als gelesen markieren“ wirkt sofort. Mit „Rückgängig“ holst du die Updates zurück."),
+            },
+        },
+        {
+            id=1002000, version="1.2.0", date="2026-12-15",
+            headline=german and "Jetzt auch für Retail und Classic" or "Now available on Retail and Classic",
+            changes={
+                change("added",
+                    "Addon Gazette now supports Retail, Classic Era (including Hardcore), Burning Crusade Classic Anniversary and Mists of Pandaria Classic alongside WoW Forever.",
+                    "Neben WoW Forever unterstützt Addon Gazette jetzt auch Retail, Classic Era (inklusive Hardcore), Burning Crusade Classic Anniversary und Mists of Pandaria Classic."),
+                change("changed",
+                    "Daily News, the Addon Catalog and the minimap icon adapt to your version of WoW.",
+                    "Die Tagesmeldungen, der Addon-Katalog und das Minimap-Symbol passen sich deiner WoW-Version an."),
+            },
+        },
+        {
+            id=1001001, version="1.1.1", date="2026-12-14",
+            headline=german and "Änderungen gezielter finden" or "Find the changes you need",
+            changes={
+                change("added",
+                    "Filter updates by Added, Changed, Deprecated, Removed, Fixed or Security.",
+                    "Filtere Updates nach Hinzugefügt, Geändert, Veraltet, Entfernt, Behoben oder Sicherheit."),
+                change("added",
+                    "Withdrawn releases stay visible in history with a warning.",
+                    "Zurückgezogene Versionen bleiben mit einem Warnhinweis im Archiv sichtbar."),
+                change("changed",
+                    "Provider Studio now imports and exports Keep a Changelog files.",
+                    "Das Provider Studio liest und schreibt jetzt Dateien im Format Keep a Changelog."),
+            },
+        },
+        {
+            id=1001000, version="1.1.0", date="2026-12-14",
+            headline=german and "Alle Updates eines Addons an einem Ort" or "All your updates grouped by addon",
+            changes={
+                change("added",
+                    "Daily News now groups unread updates by addon in one scrolling list. Open an addon to read its latest update and expand earlier versions right there.",
+                    "Die Tagesmeldungen gruppieren alle ungelesenen Updates nach Addon. Öffne ein Addon, um das neueste Update zu lesen und frühere Versionen direkt darunter aufzuklappen."),
+                change("changed",
+                    "Automatic opens fewer groups when you have more to catch up on. You can also choose which updates start expanded in Settings.",
+                    "Automatisch öffnet bei vielen ungelesenen Updates weniger Gruppen. In den Einstellungen kannst du auch eine feste Startansicht wählen."),
+                change("changed",
+                    "Mark one update, one addon or the entire list as read. Gazette asks before marking the entire list. Undo restores the last selection.",
+                    "Markiere einzelne Updates, ein Addon oder die gesamte Liste als gelesen. Gazette fragt bei der gesamten Liste nach. Mit Rückgängig stellst du die letzte Auswahl wieder her."),
+                change("changed",
+                    "Long lists load as you scroll. Return from version history to pick up where you left off.",
+                    "Lange Listen laden beim Scrollen nach. Aus dem Versionsverlauf kehrst du an deine Lesestelle zurück."),
+            },
+        },
+        {
+            id=1000000, version="1.0.0", date="2026-12-13",
+            headline=german and "Deine Addon-Updates im Spiel" or "Your addon updates in game",
+            changes={
+                change("added",
+                    "Use the star in the Addon Catalog to follow an addon, including Addon Gazette itself.",
+                    "Mit dem Stern im Addon-Katalog abonnierst du ein Addon, auch Addon Gazette selbst."),
+                change("added",
+                    "Daily News collects unread updates from your subscriptions. Mark them as read individually or together and undo the last confirmation.",
+                    "Die Tagesmeldungen zeigen ungelesene Updates deiner Abos. Markiere sie einzeln oder gemeinsam als gelesen und mache die letzte Bestätigung bei Bedarf rückgängig."),
+                change("changed",
+                    "Search highlights matches in your account-wide archive. Filter by addon, category, change type or unread status.",
+                    "Die Suche hebt Treffer im accountweiten Archiv hervor. Filtere nach Addon, Kategorie, Art der Änderung oder Lesestatus."),
+                change("added",
+                    "Adjust text size, window scale and notifications in Settings. You can mute alerts for individual addons.",
+                    "Passe Schriftgröße, Fenstergröße und Benachrichtigungen in den Einstellungen an. Du kannst Hinweise für einzelne Addons stummschalten."),
+                change("fixed",
+                    "Leaving the demo now resets the search filters and their labels.",
+                    "Beim Verlassen der Demo werden die Suchfilter und ihre Beschriftungen zurückgesetzt."),
+                change("important",
+                    "Archive cleanup keeps unread updates, the installed release and the latest 20 versions per addon.",
+                    "Die Archivbereinigung behält ungelesene Updates, die installierte Version und die neuesten 20 Versionen pro Addon."),
+            },
+        },
+    }
+
+    -- Both local drafts used the final ID. Update their date and text,
+    -- preserving read state, import date and all other archived versions.
+    local locale = german and "deDE" or "enUS"
+    local draft = NS.GetRelease(addonName, 1002000)
+    if draft and draft.version == "1.2.0" and draft.locale == locale and draft.date == "2026-12-14" then
+        local batch = NS.Provider.copyBatch(addonName, releases, nil, releases[1].id, releases[1].version, locale)
+        local note = batch and batch[1002000]
+        if note then
+            draft.date, draft.headline = note.date, note.headline
+            draft.lines, draft.kinds = note.lines, note.kinds
+        end
+    end
+
+    return AddonGazette.Register(addonName, {
+        schemaVersion=1.1,
+        profile={
+            title="Addon Gazette", author="SimonJackNine", category="utility", logo="Media/AddonGazette.tga",
+            locale=locale, refreshLocale=true,
+            description=german and "Lies und durchsuche die Patchnotes deiner Addons direkt im Spiel."
+                or "Read and search your addons' patch notes in game.",
+        },
+        currentReleaseId=releases[1].id,
+        currentVersion=releases[1].version,
+        getReleases=function(after)
+            if not after then return releases end
+            local updates = {}
+            for _, release in ipairs(releases) do
+                if release.id > after then updates[#updates+1] = release end
+            end
+            return updates
+        end,
+    })
+end

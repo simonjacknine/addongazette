@@ -1,0 +1,144 @@
+name: Prepare the Gazette release ZIP
+on:
+  workflow_call:
+    inputs:
+      addon:
+        type: string
+        default: MyAddon
+      tag:
+        type: string
+        required: true
+      tag-suffix:
+        type: string
+        default: ''
+      source:
+        description: Use changelog or github
+        type: string
+        default: changelog
+      format-check:
+        description: Optional changelog style check (off, warn, strict)
+        type: string
+        default: 'off'
+      allow-drafts:
+        type: boolean
+        default: false
+      content-locale:
+        type: string
+        default: enUS
+      translations:
+        type: string
+        default: ''
+      locale-aliases:
+        type: string
+        default: ''
+      state:
+        description: Optional checked-in sequence ledger
+        type: string
+        default: ''
+    outputs:
+      sha256:
+        description: SHA-256 of the verified game ZIP
+        value: ${{ jobs.package.outputs.sha256 }}
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      sha256: ${{ steps.digest.outputs.sha256 }}
+    env:
+      ADDON: ${{ inputs.addon }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+      - name: Stage the addon from the caller's checkout
+        env:
+          TAG: ${{ inputs.tag }}
+          SUFFIX: ${{ inputs.tag-suffix }}
+          SOURCE: ${{ inputs.source }}
+        run: |
+          python3 - <<'PY'
+          import os, pathlib, re, shutil
+          name = os.environ["ADDON"]
+          if not re.fullmatch(r"!*[A-Za-z0-9_][A-Za-z0-9_-]*", name):
+              raise SystemExit("Invalid addon folder")
+          if os.environ["SOURCE"] not in ("github", "changelog"):
+              raise SystemExit("Use github or changelog")
+          version = os.environ["TAG"].removesuffix(os.environ["SUFFIX"]).removeprefix("v")
+          if not re.fullmatch(r"[0-9]+[.][0-9]+[.][0-9]+", version):
+              raise SystemExit("Expected an X.Y.Z release")
+          folder = pathlib.Path(os.environ["RUNNER_TEMP"]) / "gazette-stage" / name
+          shutil.copytree(name, folder)
+          toc = folder / (name + ".toc")
+          toc.write_bytes(toc.read_bytes().replace(b"@project-version@", version.encode()))
+          PY
+      - name: Generate the provider and check every translation
+        uses: simonjacknine/addongazette@6815144e241fde07be829bc0d62f126590acf9f9
+        env:
+          GH_TOKEN: ${{ github.token }}
+        with:
+          mode: generate
+          source: ${{ inputs.source }}
+          tag: ${{ inputs.tag }}
+          tag-suffix: ${{ inputs.tag-suffix }}
+          allow-drafts: ${{ inputs.allow-drafts }}
+          format-check: ${{ inputs.format-check }}
+          toc: ${{ runner.temp }}/gazette-stage/${{ inputs.addon }}/${{ inputs.addon }}.toc
+          content-locale: ${{ inputs.content-locale }}
+          translations: ${{ inputs.translations }}
+          locale-aliases: ${{ inputs.locale-aliases }}
+          state: ${{ inputs.state }}
+          id-strategy: ${{ inputs.state != '' && 'sequence' || 'numeric' }}
+      - name: Check that the release ledger was committed before tagging
+        if: inputs.state != ''
+        env:
+          LEDGER: ${{ inputs.state }}
+        run: |
+          git ls-files --error-unmatch -- "$LEDGER"
+          git diff --exit-code -- "$LEDGER"
+      - name: Build the game ZIP
+        working-directory: ${{ runner.temp }}/gazette-stage
+        run: zip -qr "$ADDON.zip" "$ADDON"
+      - uses: simonjacknine/addongazette@6815144e241fde07be829bc0d62f126590acf9f9
+        with:
+          mode: verify-zip
+          toc: ${{ runner.temp }}/gazette-stage/${{ inputs.addon }}/${{ inputs.addon }}.toc
+          archive: ${{ runner.temp }}/gazette-stage/${{ inputs.addon }}.zip
+      - name: Prepare release notes from the tagged section
+        if: inputs.source == 'changelog'
+        id: notes
+        uses: simonjacknine/addongazette@6815144e241fde07be829bc0d62f126590acf9f9
+        with:
+          mode: release-notes
+          tag: ${{ inputs.tag }}
+          tag-suffix: ${{ inputs.tag-suffix }}
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: inputs.source == 'changelog'
+        with:
+          name: ${{ inputs.addon }}-release-notes
+          path: ${{ steps.notes.outputs.release-notes-path }}
+          if-no-files-found: error
+      - id: digest
+        working-directory: ${{ runner.temp }}/gazette-stage
+        run: echo "sha256=$(sha256sum "$ADDON.zip" | cut -d ' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: ${{ inputs.addon }}-package
+          path: ${{ runner.temp }}/gazette-stage/${{ inputs.addon }}.zip
+          if-no-files-found: error
+          compression-level: 0
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: ${{ inputs.addon }}-gazette-reference
+          path: |
+            ${{ runner.temp }}/gazette-stage/${{ inputs.addon }}/${{ inputs.addon }}.toc
+            ${{ runner.temp }}/gazette-stage/${{ inputs.addon }}/GazetteProvider.lua
+          if-no-files-found: error

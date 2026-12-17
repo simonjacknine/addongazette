@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Write and preview WoW patch notes for Retail, Classic and Forever. Build a local Addon Gazette API v1.1 provider.">
+<link rel="icon" href="data:,">
+<title>Provider Studio · Addon Gazette</title>
+<script src="theme.js"></script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" class="icons">
+  <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
+  <symbol id="copyIcon" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V3H4v13h1"/></symbol>
+  <symbol id="folder" viewBox="0 0 24 24"><path d="M3 19V5h7l2 3h9v3H6l-3 8h16l3-8"/></symbol>
+  <symbol id="disk" viewBox="0 0 24 24"><path d="M3 3h14l4 4v14H3zM8 3v6h8V3M7 21v-7h10v7"/></symbol>
+  <symbol id="document" viewBox="0 0 24 24"><path d="M5 8V2h10l5 5v15H5v-6m10-14v6h5M2 12h11m-4-4 4 4-4 4"/></symbol>
+  <symbol id="branch" viewBox="0 0 24 24"><circle cx="6" cy="5" r="3"/><circle cx="6" cy="19" r="3"/><circle cx="18" cy="7" r="3"/><path d="M6 8v8m12-6c0 5-12 1-12 6"/></symbol>
+  <symbol id="pen" viewBox="0 0 24 24"><path d="M3 21l5-1 13-13a2 2 0 0 0 0-3l-1-1a2 2 0 0 0-3 0L4 16zM14 6l4 4M4 16l4 4m5 1h8"/></symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+  <symbol id="external" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></symbol>
+  <symbol id="spark" viewBox="0 0 24 24"><path d="M10 3c1 6 2 9 8 10-6 1-7 3-8 9-1-6-2-8-8-9 6-1 7-4 8-10Zm9-1v6m-3-3h6"/></symbol>
+  <symbol id="source" viewBox="0 0 24 24"><path d="m6 6-5 6 5 6m12-12 5 6-5 6M15 2 9 22"/></symbol>
+  <symbol id="star" viewBox="0 0 24 24"><path d="m12 2 2.8 7.2L22 12l-7.2 2.8L12 22l-2.8-7.2L2 12l7.2-2.8Z"/></symbol>
+</svg>
+<!-- shared header -->
+<main class="wrap">
+    <noscript>Enable JavaScript to generate files locally, or use the <a href="https://github.com/simonjacknine/addongazette/blob/main/docs/QUICKSTART.md">Lua quickstart</a>.</noscript>
+    <p id="notice" role="status" hidden></p>
+    <section id="start" class="view">
+        <div class="intro">
+            <div>
+                <p class="eyebrow"><svg aria-hidden="true"><use href="#star"/></svg>For addon developers</p>
+                <h1 tabindex="-1">Provider Studio</h1>
+                <p>Bring your patch notes into WoW. Choose one path based on where you write them.</p>
+            </div>
+            <div class="resume">
+                <button id="open"><svg aria-hidden="true"><use href="#folder"/></svg>Open project</button>
+                <input id="upload" hidden type="file" accept=".json,application/json">
+                <small>Resume a saved JSON file</small>
+            </div>
+        </div>
+        <div class="paths">
+            <a class="path manual" href="#write">
+                <span class="path-icon"><svg aria-hidden="true"><use href="#pen"/></svg></span>
+                <h2>Write notes here</h2>
+                <p id="writeHint">Enter a version and one change. Preview what players will see and download the Lua file.</p>
+                <span class="action"><span id="writeAction">Start fresh</span><svg aria-hidden="true"><use href="#arrow"/></svg></span>
+            </a>
+            <a class="path markdown" href="#import">
+                <span class="path-icon"><svg aria-hidden="true"><use href="#document"/></svg></span>
+                <h2>Use existing Markdown</h2>
+                <p>Import CHANGELOG.md once, review the releases and download the Lua file.</p>
+                <span class="action">Import changelog<svg aria-hidden="true"><use href="#arrow"/></svg></span>
+            </a>
+            <a class="path automation" href="#workflow">
+                <span class="path-icon"><svg aria-hidden="true"><use href="#branch"/></svg></span>
+                <h2>Automate releases</h2>
+                <p>Build verified ZIPs with GitHub Actions. Use BigWigs Packager or package a standalone addon.</p>
+                <span class="action">GitHub workflow<svg aria-hidden="true"><use href="#arrow"/></svg></span>
+            </a>
+        </div>
+        <div class="other">
+            <h2>Working in your repository?</h2>
+            <div class="resources">
+                <a href="https://github.com/simonjacknine/addongazette/blob/main/docs/AI_START.md" target="_blank" rel="noopener">
+                    <svg aria-hidden="true"><use href="#spark"/></svg><span><strong>Use a coding assistant</strong>Get the prompt for your existing addon.</span><svg aria-hidden="true"><use href="#external"/></svg>
+                </a>
+                <a href="https://github.com/simonjacknine/addongazette/blob/main/docs/QUICKSTART.md#edit-a-plain-text-provider" target="_blank" rel="noopener">
+                    <svg aria-hidden="true"><use href="#source"/></svg><span><strong>Edit Lua directly</strong>Start from a working provider file.</span><svg aria-hidden="true"><use href="#external"/></svg>
+                </a>
+                <a href="https://github.com/simonjacknine/addongazette/blob/main/docs/GENERATION.md#add-to-an-existing-build" target="_blank" rel="noopener">
+                    <svg aria-hidden="true"><use href="#branch"/></svg><span><strong>Extend a build</strong>Add Gazette to your packaging workflow.</span><svg aria-hidden="true"><use href="#external"/></svg>
+                </a>
+            </div>
+        </div>
+        <div class="existing">
+            <a href="#bigwigs">Set up BigWigs Packager</a>
+            <span>Already shipping <code>GazetteProvider.lua</code>?</span>
+            <a href="https://github.com/simonjacknine/addongazette/blob/main/docs/VALIDATION.md#local-check" target="_blank" rel="noopener">Validate your provider</a>
+            <a href="https://github.com/simonjacknine/addongazette/blob/main/docs/GENERATION.md#migrate-a-provider" target="_blank" rel="noopener">Keep your release IDs when switching tools</a>
+        </div>
+    </section>
+    <div class="toolbar" hidden>
+        <a href="#start"><svg aria-hidden="true"><use href="#arrow"/></svg>All options</a>
+        <div class="buttons" id="projectActions" hidden>
+            <button id="fresh" class="text">Start fresh</button>
+            <button id="save"><svg aria-hidden="true"><use href="#disk"/></svg>Save project</button>
+        </div>
+        <a id="resumeEditor" href="#write" hidden>Resume editing →</a>
+    </div>
+    <section id="write" class="view" hidden>
+        <div class="intro">
+            <div>
+                <h1 tabindex="-1" id="editorTitle">Write release notes</h1>
+                <p id="editorHint">All you need is a version and one change. Studio assigns the release ID for you.</p>
+            </div>
+            <a id="returnImport" href="#import" hidden>Back to Markdown</a>
+        </div>
+        <div class="layout">
+            <section class="editor panel" aria-label="Provider editor">
+                <div class="bar">
+                    <h2><span class="step">1</span>Release notes</h2>
+                    <button id="add" class="text">＋ Add release</button>
+                </div>
+                <div class="history" hidden>
+                    <select id="history" aria-label="Select a release"></select>
+                    <button id="remove" class="text">Remove</button>
+                </div>
+                <label>Version<input name="version" placeholder="1.0.0" required spellcheck="false"></label>
+                <div class="sub"><label for="note0">Changes</label><small>One change per line</small></div>
+                <div id="groups"></div>
+                <template id="noteGroup">
+                    <div class="group">
+                        <div class="bar">
+                            <select aria-label="Note type"></select>
+                            <button class="text" aria-label="Remove category">Remove</button>
+                        </div>
+                        <textarea rows="4" placeholder="Describe what changed for players."></textarea>
+                    </div>
+                </template>
+                <select id="moreKinds" aria-label="Add category" hidden></select>
+                <p class="hint" id="kindHint">Keep plain text or choose a category such as Added or Fixed.</p>
+                <details id="settings">
+                    <summary>Release settings <small>Optional</small></summary>
+                    <label>Headline<input name="headline" placeholder="What changed?"></label>
+                    <div class="pair">
+                        <label>Date<input name="date" type="date"></label>
+                        <label>Release ID<input name="id" inputmode="numeric" placeholder="1" aria-describedby="idHint"></label>
+                    </div>
+                    <p class="hint" id="idHint"></p>
+                    <label class="check"><input type="checkbox" id="yanked"> Withdrawn release [YANKED]</label>
+                    <p class="hint">Only older releases can be withdrawn.</p>
+                </details>
+                <details id="profile">
+                    <summary>Addon profile <small>Optional</small></summary>
+                    <p class="hint">WoW supplies your addon folder name. Add details here to customize the catalog listing.</p>
+                <label>Display name<input name="title" placeholder="Use the TOC title"></label>
+                <label>Author<input name="author" placeholder="Your name or team"></label>
+                <label>Category<select name="category"><option value="other">Other</option><option value="quests">Quests &amp; leveling</option><option value="combat">Combat</option><option value="interface">Interface</option><option value="utility">Utilities</option></select></label>
+                <label>Content language<input name="locale" list="locales" placeholder="e.g. enUS"></label>
+                <datalist id="locales"><option>enUS</option><option>deDE</option><option>frFR</option><option>esES</option><option>esMX</option><option>itIT</option><option>ptBR</option><option>koKR</option><option>zhCN</option><option>zhTW</option><option>ruRU</option></datalist>
+                <p class="hint">Describes the text you supply. For multiple languages use the <a href="https://github.com/simonjacknine/addongazette/tree/main/examples/Localized">localized example</a>.</p>
+                <label>Logo<input name="logo" placeholder="Media/Logo.tga or file ID"></label>
+                <label>Description<input name="description" placeholder="One line for the catalog"></label>
+                </details>
+                <p class="hint save-hint">Use <strong>Save project</strong> to keep your history in a JSON file for the next update.</p>
+            </section>
+            <aside>
+                <section class="preview">
+                    <div class="bar"><h2>Live preview</h2><div class="toggle"><button id="showNotes" aria-pressed="true">Notes</button><button id="showLua" aria-pressed="false">Lua</button></div></div>
+                    <article id="paper">
+                        <div class="mast">The Gazette</div>
+                        <div class="edition"><span id="previewVersion"></span><span id="previewDate"></span></div>
+                        <h3 id="previewTitle"></h3><div id="byline"></div>
+                        <div class="ornament"><b>◆</b></div>
+                        <h4 id="previewHeadline"></h4><div id="changes"></div>
+                        <p id="emptyPreview">Your changes will appear here as you type.</p>
+                    </article>
+                    <pre id="code" tabindex="0" hidden></pre>
+                    <div id="status" role="status"></div>
+                </section>
+                <div class="buttons export">
+                    <button id="download" class="primary" disabled><svg aria-hidden="true"><use href="#down"/></svg>Download Lua</button>
+                    <button id="copy" disabled><svg aria-hidden="true"><use href="#copyIcon"/></svg>Copy Lua</button>
+                    <button id="exportLog" class="text" disabled>Export Markdown</button>
+                </div>
+                <section class="install panel">
+                    <h2><span class="step">2</span>Install &amp; test</h2>
+                    <p>Save <code>GazetteProvider.lua</code> next to your addon's <code>.toc</code> and include both in the ZIP. Add this line once to each supported TOC.</p>
+                    <div class="line"><code id="tocLine">GazetteProvider.lua</code><button id="toc" aria-label="Copy TOC line"><svg aria-hidden="true"><use href="#copyIcon"/></svg></button></div>
+                    <p>Enable both addons and run <code>/reload</code>. Replace <code>MyAddon</code> with your folder name. Look for <strong>ready</strong> and your version.</p>
+                    <div class="line"><code>/gazette check MyAddon</code></div>
+                    <p>Gazette stays optional for players. Keep your existing Interface values. <a href="https://github.com/simonjacknine/addongazette/issues/new?template=directory.yml" target="_blank" rel="noopener">List your addon</a> once it’s published.</p>
+                </section>
+            </aside>
+        </div>
+    </section>
+    <section id="import" class="view" hidden>
+        <div class="intro">
+            <div>
+                <h1 tabindex="-1">Import changelog</h1>
+                <p>Start from Markdown. Review the releases in the editor, then download your Lua file.</p>
+            </div>
+        </div>
+        <div class="layout">
+            <section class="panel">
+                <h2>Choose a file or paste text</h2>
+                <label>Markdown file<input type="file" id="markdownFile" accept=".md,text/markdown,text/plain"></label>
+                <label>Changelog<textarea id="markdown" rows="8" spellcheck="false" placeholder="Paste Markdown here or load the example template."></textarea></label>
+                <label class="check"><input type="checkbox" id="importStrict"> Strict Keep a Changelog checks</label>
+                <p class="hint">Check format shows warnings. Strict checks stop the import until you fix them.</p>
+                <details>
+                    <summary>Import settings <small>Optional</small></summary>
+                    <div class="pair">
+                        <label>Target version<input id="importTag" placeholder="Latest version"></label>
+                        <label>Content language<input id="importLocale" list="locales" value="enUS"></label>
+                    </div>
+                </details>
+                <p id="formatReport" class="feedback" role="status" hidden></p>
+                <p id="importError" class="feedback" role="alert" hidden></p>
+                <div class="buttons">
+                    <button class="primary" id="importApply">Import into editor<svg aria-hidden="true"><use href="#arrow"/></svg></button>
+                    <button id="checkFormat">Check format</button>
+                </div>
+            </section>
+            <section class="panel guide">
+                <h2>Changelog example</h2>
+                <p>Start each release with <code>## X.Y.Z</code>. Studio assigns the release ID. Dates and <a href="https://keepachangelog.com/en/1.1.0/" target="_blank" rel="noopener">Keep a Changelog</a> categories are optional.</p>
+                <pre>## 1.1.0
+- Updated the map.
+### Added
+- Track nearby quests.
+### Map tools
+- Zoom with the mouse wheel.</pre>
+                <p>In mixed releases, opening notes appear under <strong>Changed</strong>. Custom sections also use <strong>Changed</strong> and keep their heading on each entry, like <em>Map tools · Zoom with the mouse wheel.</em></p>
+                <p>Try the full template with all six categories and an unpublished draft.</p>
+                <div class="buttons">
+                    <button id="template">Use template</button>
+                    <button id="saveTemplate" class="text"><svg aria-hidden="true"><use href="#down"/></svg>Download template</button>
+                </div>
+                <p>To add a title, place <code>headline: Your title</code> just below a version heading. A full import keeps <code>[Unreleased]</code> in JSON and Markdown only.</p>
+                <p>Already shipping a provider? <a href="https://github.com/simonjacknine/addongazette/blob/main/docs/GENERATION.md#migrate-a-provider" target="_blank" rel="noopener">Keep your existing IDs when switching tools</a>.</p>
+            </section>
+        </div>
+    </section>
+    <section id="workflow" class="view" hidden>
+        <div class="intro">
+            <div>
+                <h1 tabindex="-1">GitHub workflow</h1>
+                <p>Set up GitHub Actions once. It reads your release notes and builds the addon ZIP for you. You can skip the editor.</p>
+            </div>
+        </div>
+        <div class="layout">
+            <section class="panel">
+                <h2><span class="step">1</span>Configure your workflow</h2>
+                <label>Packaging tool<select id="workflowPackager">
+                    <option value="standalone">Standalone ZIP</option>
+                    <option value="bigwigs">BigWigs Packager</option>
+                </select></label>
+                <div class="pair">
+                    <label>Addon folder<input id="workflowAddon" placeholder="MyAddon" required spellcheck="false"></label>
+                    <label><span id="workflowLocaleLabel">Content language</span><input id="workflowLocale" list="locales" value="enUS"></label>
+                </div>
+                <p class="hint" id="folderHint"></p>
+                <label>Release source<select id="workflowSource">
+                    <option value="changelog">Changelog on a version tag</option>
+                    <option value="provider" id="bigwigsProvider" hidden disabled>Checked-in GazetteProvider.lua</option>
+                    <option value="bigwigs" id="bigwigsLog" hidden disabled>BigWigs commit changelog</option>
+                    <option value="tag">Annotated Git tag</option>
+                    <option value="github">Published GitHub release</option>
+                </select></label>
+                <p class="hint" id="sourceHint"></p>
+                <details id="changelogSettings">
+                    <summary>Changelog settings <small>Optional</small></summary>
+                    <label>Changelog path<input id="workflowLog" value="CHANGELOG.md" spellcheck="false"></label>
+                    <label>Keep a Changelog format check<select id="workflowCheck">
+                        <option value="off">Flexible (default)</option><option value="warn">Flexible with warnings</option>
+                        <option value="strict">Strict (stop on warnings)</option></select></label>
+                </details>
+                <div id="bigwigsSettings" hidden>
+                    <label id="commitSetting" hidden>Existing BigWigs Markdown file <span>Optional</span>
+                        <input id="workflowCommitFile" placeholder="Leave blank to generate from commits" spellcheck="false">
+                    </label>
+                    <label id="idSetting">Release IDs<select id="workflowIds">
+                        <option value="numeric">Numeric · X.Y.Z tags</option>
+                        <option value="sequence">Sequence · short tags, betas or backports</option>
+                    </select></label>
+                    <div id="sequenceSettings" hidden>
+                        <p class="feedback" id="sequenceWarning" hidden></p>
+                        <label class="check"><input type="checkbox" id="workflowInit">Create a new release history on the first run</label>
+                        <p class="hint">Only for a new integration. Remove <code>init-state</code> after the first write, even if packaging fails.</p>
+                    </div>
+                    <label class="check"><input type="checkbox" id="workflowDependency" checked>Add Gazette as an optional dependency on CurseForge</label>
+                    <p class="hint">Applies when publishing through BigWigs with the prepared metadata. Players can use your addon without Gazette.</p>
+                </div>
+                <details id="workflowLanguages">
+                    <summary>Languages<span id="suffixTitle"> and hotfix tags</span> <small>Optional</small></summary>
+                    <label>Translations <span>One locale and file per line</span><textarea rows="2" id="workflowTranslations" placeholder="esES=CHANGELOG.es.md" spellcheck="false"></textarea></label>
+                    <label>Regional aliases <span>One client and content locale per line</span><textarea rows="2" id="workflowAliases" placeholder="esMX=esES" spellcheck="false"></textarea></label>
+                    <label id="suffixSetting">Tag suffix to remove <span>Optional</span><input id="workflowSuffix" placeholder="-hotfix" spellcheck="false"></label>
+                </details>
+                <details>
+                    <summary>List your addon after publishing <small>Optional</small></summary>
+                    <label>CurseForge project ID <span>Optional</span><input id="workflowProject" inputmode="numeric" placeholder="Your numeric project ID"></label>
+                    <p>Get a prefilled form in your workflow summary. Submit it once after publishing. Already listed? Skip this step.</p>
+                </details>
+                <p id="workflowStatus" class="feedback" role="status" hidden></p>
+                <div class="buttons">
+                    <button class="primary" id="workflowSave" disabled><svg aria-hidden="true"><use href="#down"/></svg>Download workflow</button>
+                    <button id="workflowCopy" disabled><svg aria-hidden="true"><use href="#copyIcon"/></svg>Copy YAML</button>
+                </div>
+                <details id="workflowDetails" hidden><summary>Preview workflow</summary><pre id="yaml" tabindex="0"></pre></details>
+            </section>
+            <section class="panel guide">
+                <h2><span class="step">2</span>Add to GitHub</h2>
+                <ol>
+                    <li>Save the workflow in your repository at <code id="workflowPath">.github/workflows/provider-generate.yml</code>.</li>
+                    <li>List <code>GazetteProvider.lua</code> once in <span id="tocHint">your TOC</span> <code id="workflowToc">MyAddon/MyAddon.toc</code>. Set the TOC version to <code>@project-version@</code> or the final version.</li>
+                    <li id="workflowTip"></li>
+                    <li>Download the verified ZIP from the run’s artifacts. You control when and where to publish it.</li>
+                </ol>
+                <div id="bigwigsGuide" hidden>
+                    <p>Gazette updates <code>.pkgmeta</code> in the runner’s checkout. BigWigs builds with <code>-d</code> and Gazette checks every ZIP.</p>
+                    <details>
+                        <summary>Preview TOC and .pkgmeta lines</summary>
+                        <p>Keep existing TOC fields. Add the provider once. The discovery marker is optional.</p>
+                        <pre tabindex="0">## Version: @project-version@
+## X-AddonGazette: 1
+
+GazetteProvider.lua</pre>
+                        <p>For a root-level provider, the action merges these entries into the existing lists. Keep all other package rules.</p>
+                        <pre tabindex="0" id="workflowMetadata"></pre>
+                    </details>
+                    <p>Keep one publishing step. A separate workflow can still upload before these checks finish. Pass the verified ZIPs to your uploader to publish the same files.</p>
+                    <a class="guide-link" href="https://github.com/simonjacknine/addongazette/blob/main/docs/BIGWIGS.md" target="_blank" rel="noopener">BigWigs setup guide <svg aria-hidden="true"><use href="#external"/></svg></a>
+                </div>
+                <p>Install the addon and Gazette, reload WoW and run <code id="workflowCommand">/gazette check MyAddon</code>.</p>
+                <p>Already shipping a provider? <a href="https://github.com/simonjacknine/addongazette/blob/main/docs/GENERATION.md#migrate-a-provider" target="_blank" rel="noopener">Keep your existing IDs</a>.</p>
+                <a class="guide-link" href="https://github.com/simonjacknine/addongazette/blob/main/docs/GENERATION.md" target="_blank" rel="noopener">Full setup guide <svg aria-hidden="true"><use href="#external"/></svg></a>
+            </section>
+        </div>
+    </section>
+    <footer>Addon Gazette 1.4.2 &nbsp;·&nbsp; API v1.1 &nbsp;·&nbsp; Files are generated locally in your browser.</footer>
+</main>
+<script src="adapter.js"></script>
+<script src="changelog.js"></script>
+<script src="generator.js"></script>
+<script src="workflow.js"></script>
+<script src="app.js"></script>
+</body></html>

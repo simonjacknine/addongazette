@@ -135,10 +135,10 @@ and [BigWigs guide](BIGWIGS.md) when upgrading the packager.
 
 [Generation](GENERATION.md) uses `tools/gazette`, `tools/generate.py`,
 `tools/sources.py` and `tools/history.py`. Both CLI and Studio use
-`site/changelog.js`. When updating Action pins, keep `site/workflow.js`,
-[the example workflow](provider-generate.yml), the [BigWigs preset](provider-bigwigs.yml)
-and [checked-in provider preset](provider-bigwigs-checked-in.yml) in sync.
-The editor tests compare the downloads with their examples.
+`site/changelog.js`. When updating Action pins, use the same reviewed commit SHA
+in `site/workflow.js`, all `docs/provider-*.yml` templates and the Markdown
+examples. The editor tests compare the three workflow downloads with their
+templates. The published Studio uses the commit that built the page.
 
 Run `python3 tools/build.py` from the root to build the runtime ZIP, the
 example archive and `dist/pages/index.html`. Open the resulting HTML file

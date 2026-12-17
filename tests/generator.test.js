@@ -159,6 +159,12 @@ test("workflow downloads are pinned, read-only and use checked paths", () => {
     assert.equal(workflow.build({...options, packager:"bigwigs", source:"provider"}), checkedIn.replace(/\r\n/g, "\n"));
     assert.match(yaml,/contents: read/);
     assert.equal(yaml.match(/simonjacknine\/addongazette@[a-f0-9]{40}/g).length,3);
+    // Every offline preset needs the same parser for generation, verification and release notes.
+    const pins=text=>text.match(/simonjacknine\/addongazette@\S+/g);
+    const [revision]=pins(yaml);
+    assert.deepEqual(pins(yaml),Array(3).fill(revision));
+    assert.deepEqual(pins(bigwigs),Array(3).fill(revision));
+    assert.deepEqual(pins(checkedIn),Array(2).fill(revision));
     assert.ok(yaml.indexOf("mode: generate")<yaml.indexOf("mode: verify-zip"));
     assert.match(workflow.build({...options,source:"github"}),/types: \[published\]/);
     assert.match(workflow.build({...options,source:"tag"}),/fetch-depth: 0/);

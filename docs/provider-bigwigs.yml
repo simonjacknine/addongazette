@@ -20,7 +20,7 @@ jobs:
         with:
           node-version: '24'
       - name: Generate and validate patch notes
-        uses: simonjacknine/addongazette@v1.4.0
+        uses: simonjacknine/addongazette@6815144e241fde07be829bc0d62f126590acf9f9
         with:
           mode: generate
           source: changelog
@@ -34,7 +34,7 @@ jobs:
         with:
           args: -d
       - name: Verify the provider and TOC in the ZIP
-        uses: simonjacknine/addongazette@v1.4.0
+        uses: simonjacknine/addongazette@6815144e241fde07be829bc0d62f126590acf9f9
         with:
           mode: verify-zip
           packager: bigwigs
@@ -44,7 +44,7 @@ jobs:
           archive: '.release/*.zip'
       - name: Prepare release notes for GitHub
         id: notes
-        uses: simonjacknine/addongazette@v1.4.0
+        uses: simonjacknine/addongazette@6815144e241fde07be829bc0d62f126590acf9f9
         with:
           mode: release-notes
           changelog: 'CHANGELOG.md'

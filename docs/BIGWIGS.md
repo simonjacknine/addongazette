@@ -6,9 +6,9 @@ Keep your existing BigWigs project, release tags and upload destinations.
 Gazette prepares the patch notes in the checkout and checks the final ZIPs.
 Players can use your addon with or without Gazette.
 
-The examples target Gazette **1.4.0** and BigWigs Packager **2.7.0**.
-Use the Gazette tag once published or replace it with a reviewed commit SHA
-containing this integration. The official Pages build pins its own revision.
+The examples pin the [Gazette importer](https://github.com/simonjacknine/addongazette/commit/6815144e241fde07be829bc0d62f126590acf9f9)
+and BigWigs Packager **2.7.0**. Use the same Gazette commit in every step.
+Provider Studio pins the commit used to build the published page.
 
 ## Add Gazette to a release job
 
@@ -45,7 +45,7 @@ the same version and an unconditional provider line in their final TOCs.
 ### Generate from a changelog
 
 ```yaml
-- uses: simonjacknine/addongazette@v1.4.0
+- uses: simonjacknine/addongazette@6815144e241fde07be829bc0d62f126590acf9f9
   with:
     mode: generate
     packager: bigwigs
@@ -55,9 +55,7 @@ the same version and an unconditional provider line in their final TOCs.
 ```
 
 The [Keep a Changelog 1.1.0 template](../examples/CHANGELOG.md) is optional.
-For [mixed lists or custom sections](GENERATION.md#changelog-format), use
-a Gazette revision containing [#14](https://github.com/simonjacknine/addongazette/issues/14)
-in every Gazette step. The example above uses the older 1.4.0 importer.
+This example also accepts [mixed lists and custom sections](GENERATION.md#changelog-format).
 Use `format-check: strict` on the generation step to stop on style warnings.
 A single file can supply the history in WoW and the current release notes
 for GitHub. See [generation](GENERATION.md) for translations, locale aliases,
@@ -72,7 +70,7 @@ without a slash, including short versions. No ID ledger or write access
 is needed. To add just the preparation step to your job, use this snippet.
 
 ```yaml
-- uses: simonjacknine/addongazette@v1.4.0
+- uses: simonjacknine/addongazette@6815144e241fde07be829bc0d62f126590acf9f9
   with:
     mode: validate
     packager: bigwigs
@@ -91,7 +89,7 @@ before your first automated release.
 - uses: BigWigsMods/packager@01e8631a69c69d7654c788d152630d5fed9e3812 # v2.7.0
   with:
     args: -d
-- uses: simonjacknine/addongazette@v1.4.0
+- uses: simonjacknine/addongazette@6815144e241fde07be829bc0d62f126590acf9f9
   id: verified
   with:
     mode: verify-zip

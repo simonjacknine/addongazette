@@ -1,6 +1,6 @@
 # Generate patch notes at release time
 
-**Addon Gazette 1.4.1 · API v1.1** · [GitHub workflow in Provider Studio](https://simonjacknine.github.io/addongazette/#workflow) · [Ready-to-use workflow](provider-generate.yml) · [Action inputs](../action.yml)
+**Reader 1.4.1 · Provider API v1.1** · [GitHub workflow in Provider Studio](https://simonjacknine.github.io/addongazette/#workflow) · [Ready-to-use workflow](provider-generate.yml) · [Action inputs](../action.yml)
 
 The Markdown importer accepts simple lists, categories and a mix of both.
 [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) is an optional
@@ -89,7 +89,7 @@ the newest entry. On branch builds you can supply `tag` explicitly.
 ```yaml
 - name: Generate the patch notes
   id: gazette
-  uses: simonjacknine/addongazette@66d47ca7fdfa7018fd8f6d12f82c2a7e8090f971
+  uses: simonjacknine/addongazette@6815144e241fde07be829bc0d62f126590acf9f9
   with:
     mode: generate
     changelog: CHANGELOG.md
@@ -100,7 +100,7 @@ the newest entry. On branch builds you can supply `tag` explicitly.
 After your packaging step, compare the exact TOC and Lua bytes in the ZIP.
 
 ```yaml
-- uses: simonjacknine/addongazette@66d47ca7fdfa7018fd8f6d12f82c2a7e8090f971
+- uses: simonjacknine/addongazette@6815144e241fde07be829bc0d62f126590acf9f9
   with:
     mode: verify-zip
     archive: dist/MyAddon.zip
@@ -162,10 +162,10 @@ edits across builds. The numeric formula alone cannot detect changed text.
 
 With `source: changelog`, start each release with a level-two version heading.
 Studio, the CLI and the GitHub Action use the same flexible importer by default.
-If your workflow pins 1.4.1 or an earlier revision, update **all** Gazette steps
-to a revision containing [#14](https://github.com/simonjacknine/addongazette/issues/14)
-to use mixed lists or custom sections. The published Studio workflow builder
-pins the revision used to build the page.
+If your workflow pins v1.4.1 or earlier, copy the Gazette commit SHA from the
+[example workflow](provider-generate.yml) into **all** Gazette steps to use mixed
+lists or custom sections. Existing providers keep the same API. The published
+Studio workflow builder pins the revision used to build the page.
 
 ```markdown
 ## 1.2.3
@@ -418,7 +418,7 @@ the result. When uploading the folder as an artifact, include hidden files
 from this new folder only. The Action never commits the migration.
 
 ```yaml
-- uses: simonjacknine/addongazette@66d47ca7fdfa7018fd8f6d12f82c2a7e8090f971
+- uses: simonjacknine/addongazette@6815144e241fde07be829bc0d62f126590acf9f9
   id: migrate
   with:
     mode: migrate

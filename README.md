@@ -133,8 +133,10 @@ Players can use your addon with or without Gazette.
 | Use BigWigs Packager | [Build a workflow](https://simonjacknine.github.io/addongazette/#bigwigs) or [add Gazette to your existing job](docs/BIGWIGS.md). |
 | Automate releases | [Set up GitHub Actions](https://simonjacknine.github.io/addongazette/#workflow) for a changelog, annotated tag or GitHub release. |
 
-**Already using BigWigs?** With the [1.4.0 integration](docs/BIGWIGS.md),
-keep `@project-version@` in your TOC. Gazette prepares the Lua file and
+**Already using Gazette Actions?** To import mixed lists and custom sections,
+use the [updated Action revision](docs/GENERATION.md#changelog-format) in every Gazette step.
+
+**Already using BigWigs?** [Keep `@project-version@` in your TOC](docs/BIGWIGS.md). Gazette prepares the Lua file and
 adds an optional CurseForge relation by default. Choose
 `optional-dependency: 'false'` to keep your current relations unchanged.
 

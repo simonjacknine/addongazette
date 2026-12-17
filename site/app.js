@@ -404,8 +404,6 @@
         history.replaceState(null,"",event.target.value==="bigwigs" ? "#bigwigs" : "#workflow");
     };
     el("workflow").oninput = workflow;
-    el("workflowVersion").textContent=GazetteWorkflow.bigwigsRevision.startsWith("v")
-        ? "This workflow requires the "+GazetteWorkflow.bigwigsRevision+" Gazette tag. " : "";
     el("workflowSave").onclick = () => download(workflowFile(),el("yaml").textContent);
     el("workflowCopy").onclick = () => copy(el("yaml"),msg => feedback("workflowStatus",msg));
     edit(0);

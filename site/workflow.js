@@ -3,10 +3,9 @@ const GazetteWorkflow = (() => {
     // Both Pages presets must run the same importer as the published Studio.
     const published = typeof GAZETTE_PAGES_REF==="string" && /^[0-9a-f]{40}$/.test(GAZETTE_PAGES_REF)
         ? GAZETTE_PAGES_REF : null;
-    const bigwigsRevision = published || "v1.4.0";
     // A migration run via a pinned Action can reuse the caller's exact revision.
     const ref = published || (typeof module !== "undefined" && process.env.GAZETTE_ACTION_REF);
-    const revision = /^[0-9a-f]{40}$/.test(ref) ? ref : "66d47ca7fdfa7018fd8f6d12f82c2a7e8090f971";
+    const revision = /^[0-9a-f]{40}$/.test(ref) ? ref : "6815144e241fde07be829bc0d62f126590acf9f9";
     const packagerAction="BigWigsMods/packager@01e8631a69c69d7654c788d152630d5fed9e3812 # v2.7.0";
     function build({addon,source,changelog="",locale,projectId="",tagSuffix="",formatCheck="off",migrated=false,translations={},aliases={},
                     packager="standalone",optionalDependency=true,idStrategy="numeric",initState=false}) {
@@ -19,7 +18,7 @@ const GazetteWorkflow = (() => {
             throw Error("Invalid workflow options.");
         if (bigwigs && (tagSuffix || migrated))
             throw Error("Keep the full BigWigs version. Use the migration guide for existing IDs.");
-        const action="simonjacknine/addongazette@" + (bigwigs ? bigwigsRevision : revision);
+        const action="simonjacknine/addongazette@" + revision;
         if (!/^!*[A-Za-z0-9_][A-Za-z0-9_-]*$/.test(addon) || addon.length>128)
             throw Error("Enter a folder name such as QuestAtlas.");
         if (!/^[a-z]{2}[A-Z]{2}$/.test(locale))
@@ -162,7 +161,7 @@ jobs:
           compression-level: 0
 `;
     }
-    return {build,bigwigsRevision};
+    return {build};
 })();
 if (typeof module!=="undefined") {
     module.exports=GazetteWorkflow;

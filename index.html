@@ -588,6 +588,18 @@ input::file-selector-button{background:var(--soft);border:0;color:var(--soft-ink
                     <label>CurseForge project ID <span>Optional</span><input id="workflowProject" inputmode="numeric" placeholder="Your numeric project ID"></label>
                     <p>Get a prefilled form in your workflow summary. Submit it once after publishing. Already listed? Skip this step.</p>
                 </details>
+                <details id="workflowUpdates">
+                    <summary>Gazette Action updates <small id="workflowChannelLabel">@stable</small></summary>
+                    <label>Update policy<select id="workflowChannel">
+                        <option value="stable">Stable releases (recommended)</option>
+                        <option value="v1">Only 1.x releases</option>
+                        <option value="fixed">Fixed version or commit</option>
+                    </select></label>
+                    <label id="workflowPinSetting" hidden>Release tag or full commit SHA
+                        <input id="workflowPin" placeholder="v1.4.2 or 40 lowercase hex digits" spellcheck="false">
+                    </label>
+                    <p class="hint" id="workflowUpdateHint"></p>
+                </details>
                 <p id="workflowStatus" class="feedback" role="status" hidden></p>
                 <div class="buttons">
                     <button class="primary" id="workflowSave" disabled><svg aria-hidden="true"><use href="#down"/></svg>Download workflow</button>
@@ -1181,18 +1193,20 @@ if (typeof module !== "undefined") module.exports = GazetteGenerator;
 
 </script>
 <script>
-const GAZETTE_PAGES_REF = "c909c9c603ff01f8ff1617fc4765fa5a1bcf7589";
 // Only the opt-in sequence ledger needs write access. Validate paths before emitting YAML.
 const GazetteWorkflow = (() => {
-    // Both Pages presets must run the same importer as the published Studio.
-    const published = typeof GAZETTE_PAGES_REF==="string" && /^[0-9a-f]{40}$/.test(GAZETTE_PAGES_REF)
-        ? GAZETTE_PAGES_REF : null;
-    // A migration run via a pinned Action can reuse the caller's exact revision.
-    const ref = published || (typeof module !== "undefined" && process.env.GAZETTE_ACTION_REF);
-    const revision = /^[0-9a-f]{40}$/.test(ref) ? ref : "6815144e241fde07be829bc0d62f126590acf9f9";
+    const fixedRef=/^(?:v[1-9]\d*\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-hotfix)?|[0-9a-f]{40})$/;
+    function validRef(ref) {
+        return typeof ref==="string" && (ref==="stable" || /^v[1-9]\d*$/.test(ref) || fixedRef.test(ref));
+    }
+    function defaultRef(migrated) {
+        // Preserve the requested tag or full commit for migrations run through the Action.
+        const ref = migrated && typeof module!=="undefined" && process.env.GAZETTE_ACTION_REF;
+        return validRef(ref) ? ref : "stable";
+    }
     const packagerAction="BigWigsMods/packager@01e8631a69c69d7654c788d152630d5fed9e3812 # v2.7.0";
     function build({addon,source,changelog="",locale,projectId="",tagSuffix="",formatCheck="off",migrated=false,translations={},aliases={},
-                    packager="standalone",optionalDependency=true,idStrategy="numeric",initState=false}) {
+                    packager="standalone",actionRef=defaultRef(migrated),optionalDependency=true,idStrategy="numeric",initState=false}) {
         const bigwigs=packager==="bigwigs";
         const sequence=idStrategy==="sequence";
         const checkedIn=source==="provider";
@@ -1202,7 +1216,8 @@ const GazetteWorkflow = (() => {
             throw Error("Invalid workflow options.");
         if (bigwigs && (tagSuffix || migrated))
             throw Error("Keep the full BigWigs version. Use the migration guide for existing IDs.");
-        const action="simonjacknine/addongazette@" + revision;
+        if (!validRef(actionRef)) throw Error("Choose a Gazette Action release tag or a full commit SHA.");
+        const action="simonjacknine/addongazette@" + actionRef;
         if (!/^!*[A-Za-z0-9_][A-Za-z0-9_-]*$/.test(addon) || addon.length>128)
             throw Error("Enter a folder name such as QuestAtlas.");
         if (!/^[a-z]{2}[A-Z]{2}$/.test(locale))
@@ -1345,7 +1360,7 @@ jobs:
           compression-level: 0
 `;
     }
-    return {build};
+    return {build, isFixedRef:ref=>fixedRef.test(ref)};
 })();
 if (typeof module!=="undefined") {
     module.exports=GazetteWorkflow;
@@ -1728,9 +1743,19 @@ if (typeof module!=="undefined") {
                 ? "Review the commit titles that players will see. Use BigWigs automatic changelogs or supply a file below."
                 : "Read one release per build. A changelog can supply earlier versions.";
         const suffix = bigwigs ? "" : el("workflowSuffix").value.trim();
+        const channel=el("workflowChannel").value;
+        const fixed=channel==="fixed";
+        const actionRef=fixed ? el("workflowPin").value.trim() : channel;
+        el("workflowPinSetting").hidden=!fixed;
+        el("workflowChannelLabel").textContent=fixed ? "Fixed" : "@"+channel;
+        el("workflowUpdateHint").textContent=fixed
+            ? "Only a full commit SHA guarantees an immutable version. Check that the release supports your selected options."
+            : channel==="v1" ? "Get compatible 1.x updates on the next build. Switch major versions manually."
+            : "Get tested stable releases on your next build. Your addon version and release tags stay yours.";
         let yaml = "";
         try {
-            yaml = GazetteWorkflow.build({addon,source,locale,changelog,packager,idStrategy,
+            if (fixed && !GazetteWorkflow.isFixedRef(actionRef)) throw Error("Enter a Gazette Action tag like v1.4.2 or a full commit SHA.");
+            yaml = GazetteWorkflow.build({addon,source,locale,changelog,packager,idStrategy,actionRef,
                 optionalDependency,initState:sequence && el("workflowInit").checked,
                 formatCheck:source==="changelog" ? el("workflowCheck").value : "off",projectId:el("workflowProject").value.trim(),
                 tagSuffix:suffix,translations:checkedIn ? {} : mappings("workflowTranslations"),

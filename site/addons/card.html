@@ -1,4 +1,4 @@
-<article id="addon-$projectId" data-status="$status" data-category="$category" data-folder="$folder" data-slug="$slug">
+<article id="addon-$projectId" tabindex="-1" data-status="$status" data-clients="$products" data-category="$category" data-folder="$folder" data-slug="$slug">
     <div class="identity">
         <div class="art" aria-hidden="true">$image<svg><use href="#$symbol"/></svg></div>
         <div class="title">
@@ -6,9 +6,11 @@
             <h2 title="$name">$title</h2>
         </div>
     </div>
+    $reader
     <p class="description" title="$description">$summary</p>
     <p class="meta">
         <span class="status"><svg aria-hidden="true"><use href="#status-$status"/></svg><span>$statusText</span></span>
+        <span class="clients">$clients</span>
     </p>
     <div class="links">
         $download
@@ -19,8 +21,7 @@
                 <p class="category">Integration details</p>
                 <h3>$name</h3>
                 <p>$description</p>
-                <p>First checked on <time datetime="$checkedOn">$date</time> with version $version for $flavor.</p>
-                <p>$evidence</p>
+                $evidence
                 <div class="command"><code>/gazette check $folder</code>
                     <button type="button" aria-label="Copy check command for $name" data-copy="/gazette check $folder" hidden><svg aria-hidden="true"><use href="#copy"/></svg></button>
                 </div>

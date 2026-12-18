@@ -225,11 +225,14 @@ Give me the exact /gazette check command for my addon. Leave publishing to me.
 
 </details>
 
-## WoW Forever directory
+<a id="wow-forever-directory"></a>
 
-[Browse participating addons](https://simonjacknine.github.io/addongazette/addons/) or
-[list your addon](docs/DIRECTORY.md#list-your-addon) after publishing.
-**Verified since** marks the first version we checked. CurseForge supplies the current download.
+## Addon directory
+
+[Browse participating addons](https://simonjacknine.github.io/addongazette/addons/) and select your WoW client.
+**Install Addon Gazette** opens the reader on CurseForge. The download icon on each card downloads that addon.
+Open **Details** for the first version checked on each client.
+Authors can [list an addon](docs/DIRECTORY.md#list-your-addon) after publishing.
 
 ## License
 

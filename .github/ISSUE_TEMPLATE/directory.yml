@@ -1,11 +1,11 @@
 name: List an addon in the directory
-description: Suggest a published WoW Forever addon with Addon Gazette support, or update an existing listing.
+description: List a published addon with Addon Gazette support or add a verified WoW client to an existing listing.
 title: "[Directory] "
 body:
   - type: markdown
     attributes:
       value: |
-        Submit once per addon. We check the integration when we list it and display the version as “Verified since”.
+        Submit once per addon. We check the integration for each requested WoW client and show the first verified version.
         Downloads follow the current CurseForge file automatically. Later releases need no new submission.
         Handwritten providers are welcome.
         Only include public information. Never post tokens, private builds or player data.
@@ -29,4 +29,4 @@ body:
     id: notes
     attributes:
       label: Additional details
-      description: Optional. Mention a custom provider path, a technical folder name, a correction or a request to archive the listing.
+      description: Optional. List the WoW clients to check and link any separate release files. You can also mention a custom provider path, folder name, correction or request to archive the listing.

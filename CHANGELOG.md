@@ -9,6 +9,9 @@ Addon versions use three numeric components. The provider API has its own versio
 
 ### Changed
 
+- The addon directory now filters by verified WoW client. Badge links offer
+  a direct Gazette install. Each card has a separate download icon for the listed addon.
+  Lifetime partner downloads appear below the results.
 - New Gazette workflows follow tested releases through `@stable`. Choose
   `@v1` for 1.x updates or keep a fixed version or commit in Provider Studio.
   Existing workflows can keep their references.

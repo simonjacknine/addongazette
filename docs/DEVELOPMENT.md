@@ -118,6 +118,11 @@ node --test tests/generator.test.js
 Set `GAZETTE_NEXT_ADDON_DIR` to the Next! addon directory to include its
 real localized patch notes. See the [API test instructions](API.md#testing).
 
+The directory browser tests run against the generated HTML entirely offline.
+They use Chrome or Chromium on the system path. If neither is installed, run
+`.venv/bin/python -m playwright install chromium` once. To run just the
+directory checks, use `.venv/bin/python -m unittest discover -s tests -p 'test_directory*.py' -v`.
+
 ### Test BigWigs packaging locally
 
 Set `BIGWIGS_RELEASE_SH` to the absolute path of the original

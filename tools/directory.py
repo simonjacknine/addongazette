@@ -11,13 +11,19 @@ from urllib.parse import quote
 
 if __package__:
     from . import directory_downloads
+    from .clients import CLIENTS
     from .registration import FORM
 else:
     import directory_downloads
+    from clients import CLIENTS
     from registration import FORM
 
 SOURCE = Path(__file__).resolve().parents[1] / "site" / "addons"
 PUBLIC = "https://simonjacknine.github.io/addongazette/addons/"
+READER = "https://www.curseforge.com/wow/addons/addon-gazette"
+INSTALL = (f'<a class="install" href="{READER}">'
+           '<svg aria-hidden="true"><use href="#download-icon"/></svg>Install Addon Gazette</a>')
+CLIENT_BY_NAME = {client.name: client for client in CLIENTS}
 STATUS = {"verified": "Verified", "review": "Needs review", "archived": "Archived"}
 VERSION = r"[A-Za-z0-9][A-Za-z0-9.+_-]{0,63}"
 REPO = r"[A-Za-z0-9_-]+/[A-Za-z0-9_-][A-Za-z0-9_.-]*"
@@ -26,6 +32,62 @@ REPO = r"[A-Za-z0-9_-]+/[A-Za-z0-9_-][A-Za-z0-9_.-]*"
 def require(condition, message):
     if not condition:
         raise ValueError(f"Directory: {message}")
+
+
+def checks(item):
+    """Preserve the original review. One additional ZIP can cover multiple clients."""
+    yield [item["flavor"]], item
+    for extra in item.get("additionalChecks", []):
+        yield extra["flavors"], extra
+
+
+def validate_checks(item):
+    if "additionalChecks" in item:
+        extra = item["additionalChecks"]
+        require(isinstance(extra, list) and extra, "expected additional client checks")
+        for record in extra:
+            require(
+                isinstance(record, dict)
+                and record.keys() - {"github", "fileId"} == {"flavors", "version", "checkedOn"},
+                "invalid client check fields",
+            )
+    seen = set()
+    for flavors, record in checks(item):
+        require(isinstance(flavors, list) and flavors, "expected clients for each check")
+        for name in flavors:
+            require(isinstance(name, str) and name in CLIENT_BY_NAME, "unsupported Gazette flavor")
+            require(name not in seen, "duplicate client check")
+            seen.add(name)
+        validate_release(record)
+
+
+def validate_release(item):
+    require("fileId" in item or "github" in item, "missing release evidence")
+    if "fileId" in item:
+        require(type(item["fileId"]) is int and 0 < item["fileId"] <= 2147483647, "invalid fileId")
+    for key, pattern in (("version", VERSION), ("checkedOn", r"\d{4}-\d{2}-\d{2}")):
+        require(isinstance(item[key], str) and re.fullmatch(pattern, item[key]), f"invalid {key}")
+    date.fromisoformat(item["checkedOn"])
+    if "github" in item:
+        github = item["github"]
+        patterns = {
+            "repository": REPO,
+            "tag": r"[A-Za-z0-9][A-Za-z0-9_./+-]{0,127}",
+            "asset": r"[A-Za-z0-9_!][A-Za-z0-9_.!+-]{0,159}\.zip",
+            "digest": r"sha256:[0-9a-f]{64}",
+        }
+        require(
+            isinstance(github, dict) and github.keys() == patterns.keys(),
+            "invalid GitHub fields",
+        )
+        for key, pattern in patterns.items():
+            require(
+                isinstance(github[key], str)
+                and ".." not in github[key]
+                and re.fullmatch(pattern, github[key]),
+                f"invalid GitHub {key}",
+            )
+        require(github["repository"].lower() != "simonjacknine/addongazette", "exclude Gazette")
 
 
 def validate(projects):
@@ -46,12 +108,12 @@ def validate(projects):
     seen = set()
     for item in projects:
         require(
-            isinstance(item, dict) and set(item) - {"github", "image", "fileId"} == required,
+            isinstance(item, dict) and set(item) - {"github", "image", "fileId", "additionalChecks"} == required,
             "invalid project fields",
         )
-        require("fileId" in item or "github" in item, "missing release evidence")
-        for key in item.keys() & {"projectId", "fileId"}:
-            require(type(item[key]) is int and 0 < item[key] <= 2147483647, f"invalid {key}")
+        validate_checks(item)
+        project_id = item["projectId"]
+        require(type(project_id) is int and 0 < project_id <= 2147483647, "invalid projectId")
         for key in ("name", "description", "category"):
             text = item[key]
             require(
@@ -65,13 +127,10 @@ def validate(projects):
         for key, pattern in (
             ("slug", r"[a-z0-9]+(?:-[a-z0-9]+)*"),
             ("folder", r"!*[a-zA-Z0-9_][a-zA-Z0-9_-]{0,127}"),
-            ("version", VERSION),
-            ("checkedOn", r"\d{4}-\d{2}-\d{2}"),
         ):
             require(
                 isinstance(item[key], str) and re.fullmatch(pattern, item[key]), f"invalid {key}"
             )
-        date.fromisoformat(item["checkedOn"])
         require(isinstance(item["status"], str) and item["status"] in STATUS, "invalid status")
         if "image" in item:
             image = item["image"]
@@ -93,7 +152,6 @@ def validate(projects):
                 ),
                 "expected an original CurseForge or GitHub image URL",
             )
-        require(item["flavor"] == "WoW Forever", "unsupported Gazette flavor")
         require(len(item["folder"]) <= 128, "invalid folder length")
         require(
             item["folder"].lower()
@@ -111,26 +169,6 @@ def validate(projects):
             value = (key, str(item[key]).casefold())
             require(value not in seen, f"duplicate {key}")
             seen.add(value)
-        if "github" in item:
-            github = item["github"]
-            patterns = {
-                "repository": REPO,
-                "tag": r"[A-Za-z0-9][A-Za-z0-9_./+-]{0,127}",
-                "asset": r"[A-Za-z0-9_!][A-Za-z0-9_.!+-]{0,159}\.zip",
-                "digest": r"sha256:[0-9a-f]{64}",
-            }
-            require(
-                isinstance(github, dict) and github.keys() == patterns.keys(),
-                "invalid GitHub fields",
-            )
-            for key, pattern in patterns.items():
-                require(
-                    isinstance(github[key], str)
-                    and ".." not in github[key]
-                    and re.fullmatch(pattern, github[key]),
-                    f"invalid GitHub {key}",
-                )
-            require(github["repository"].lower() != "simonjacknine/addongazette", "exclude Gazette")
     return sorted(projects, key=lambda p: (p["name"].casefold(), p["projectId"]))
 
 
@@ -155,15 +193,19 @@ def markdown(projects):
         "## Addons with Addon Gazette support",
         "",
         (
-            "On **WoW Forever**, install an addon below alongside Gazette. Open `/gazette` "
+            f"[Install Addon Gazette]({READER}) alongside a listed addon for your client. Open `/gazette` "
             "and select its star in the catalog to follow its patch notes."
         ),
         "",
     ]
     for item in projects:
+        clients = " · ".join(
+            f"Verified since {plain(record['version'])} for {', '.join(names)}"
+            for names, record in checks(item)
+        )
         lines.append(
             f"- [{plain(item['name'])}]({curseforge(item)}) — {plain(item['description'])} "
-            f"Verified since {plain(item['version'])} · [Download]({download(item)})"
+            f"{clients} · [Download {plain(item['name'])}]({download(item)})"
         )
     lines.extend(["", f"[Browse the addon directory]({PUBLIC}) · [List your addon]({FORM})", ""])
     return "\n".join(lines)
@@ -203,15 +245,34 @@ def download_metric(verified, out):
     (out / "downloads.json").write_text(json.dumps(snapshot, indent=2) + "\n", encoding="utf-8")
     checked = display_date(snapshot["checkedOn"])
     return (
-        f'<span title="All-time CurseForge downloads across all versions of these addons. '
-        f'Checked {checked} UTC."><strong>{total:,}</strong> download{"s" if total != 1 else ""}</span>'
+        f'<strong>{total:,}</strong> lifetime CurseForge download{"s" if total != 1 else ""} '
+        f'across all versions and clients of the listed verified addons, including downloads before Gazette support. '
+        f'This total cannot tell us how many players use Gazette. Checked {checked} UTC.'
+    )
+
+
+def evidence_html(project, flavors, record):
+    links = []
+    if "fileId" in record:
+        links.append(f'<a href="{project}/files/{record["fileId"]}">CurseForge file</a>')
+    if github := record.get("github"):
+        url = f"https://github.com/{github['repository']}/releases/tag/{quote(github['tag'], safe='')}"
+        links.append(f'<a href="{url}">GitHub release</a>')
+    checked = record["checkedOn"]
+    return (
+        f'<p><strong>{escape(", ".join(flavors))}</strong><br>'
+        f'First checked on <time datetime="{checked}">{display_date(checked)}</time> '
+        f'with version {escape(record["version"])}.<br>{" · ".join(links)}</p>'
     )
 
 
 def card(template, item):
-    data = {k: escape(str(v)) for k, v in item.items() if k not in ("github", "image")}
+    data = {k: escape(str(v)) for k, v in item.items() if isinstance(v, (str, int))}
     data.update(statusText=STATUS[item["status"]], project=curseforge(item))
-    data["date"] = display_date(item["checkedOn"])
+    versions = {CLIENT_BY_NAME[name].product: record["version"]
+                for names, record in checks(item) for name in names}
+    data["products"] = escape(json.dumps(versions))
+    data["clients"] = " · ".join(escape(name) for names, _ in checks(item) for name in names)
     data["symbol"] = {
         "Utility": "tools", "Professions": "anvil", "Maps": "map", "Unit Frames": "group",
         "Achievements": "medal", "Economy": "coins",
@@ -227,20 +288,20 @@ def card(template, item):
         if "image" in item
         else ""
     )
-    evidence = []
-    if "fileId" in item:
-        evidence.append(f'<a href="{data["project"]}/files/{data["fileId"]}">CurseForge file</a>')
-    if github := item.get("github"):
-        url = f"https://github.com/{github['repository']}/releases/tag/{quote(github['tag'], safe='')}"
-        evidence.append(f'<a href="{url}">GitHub release</a>')
-    data["evidence"] = " · ".join(evidence)
-    data["download"] = data["badge"] = ""
+    data["evidence"] = "".join(evidence_html(data["project"], names, record)
+                               for names, record in checks(item))
+    data["download"] = data["badge"] = data["reader"] = ""
     if item["status"] == "verified":
         data["statusText"] = f'Verified since {data["version"]}'
+        data["reader"] = (
+            f'<div class="reader">{INSTALL}'
+            f'<p>Enable both addons, type <code>/gazette</code> and follow {data["title"]}.</p></div>'
+        )
+        download_label = f'Download {data["name"]} on CurseForge'
         data["download"] = (
             f'<a class="download" href="{download(item)}" '
-            f'aria-label="Download {data["name"]} on CurseForge">'
-            '<svg aria-hidden="true"><use href="#download-icon"/></svg>Download</a>'
+            f'aria-label="{download_label}" title="{download_label}">'
+            '<svg aria-hidden="true"><use href="#download-icon"/></svg></a>'
         )
         snippet = f"[![Addon Gazette]({PUBLIC}badge.svg)]({PUBLIC}#addon-{data['projectId']})"
         data["badge"] = (
@@ -278,6 +339,9 @@ def render(out):
         "cards": "\n".join(card(template, p) for p in projects),
         "icons": (SOURCE / "icons.svg").read_text(),
         "categories": "".join(f"<option>{escape(c)}</option>" for c in categories),
+        "clients": "".join(f'<option value="{client.product}">{escape(client.name)}</option>'
+                           for client in CLIENTS),
+        "install": INSTALL,
         "form": FORM,
         "count": count,
         "downloads": download_metric(verified, out),

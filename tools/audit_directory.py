@@ -24,6 +24,14 @@ OUTPUT = directory.SOURCE.parents[1] / "dist/directory-review"
 MAX_ZIP = 32 * 1024 * 1024
 MAX_TEXT = 8 * 1024 * 1024
 AGENT = "AddonGazette-directory/1.0"
+CLIENTS = {client.product: client for client in directory.CLIENTS}
+TOC_SUFFIXES = {
+    "wow": ("Mainline",),
+    "wow_classic_era": ("Vanilla", "Classic"),
+    "wow_anniversary": ("TBC", "BCC"),
+    "wow_classic": ("Mists",),
+    "wowf": ("Camelot",),
+}
 UNAVAILABLE = (OSError, HTTPException, subprocess.SubprocessError, KeyError, ValueError, TypeError)
 
 
@@ -98,12 +106,12 @@ def zip_index(archive):
     return index
 
 
-def forever_toc(index, folder):
-    """BigWigs' Camelot manifest takes precedence over the generic fallback."""
+def client_toc(index, folder, product):
+    """Prefer a client-specific BigWigs manifest over the generic fallback."""
     stem = f"{folder}/{folder}"
-    variants = [stem + suffix for suffix in ("_Camelot.toc", "-Camelot.toc")]
+    variants = [f"{stem}{sep}{suffix}.toc" for suffix in TOC_SUFFIXES[product] for sep in ("_", "-")]
     matches = [path for path in variants if path.casefold() in index]
-    check(len(matches) <= 1, "Ambiguous WoW Forever manifests")
+    check(len(matches) <= 1, f"Ambiguous {CLIENTS[product].name} manifests")
     return matches[0] if matches else stem + ".toc"
 
 
@@ -128,7 +136,7 @@ def curseforge_zip_signal(payload):
             if item.filename.count("/") == 1 and item.filename.lower().endswith(".toc")
         )
         for folder in folders:
-            toc = read(forever_toc(index, folder))
+            toc = read(client_toc(index, folder, "wowf"))
             if not re.search(r"^##\s*Interface\s*:[^\r\n]*\b16001\b", toc, re.I | re.M):
                 continue
             marker = marker or bool(re.search(r"^##\s*X-AddonGazette\s*:", toc, re.I | re.M))
@@ -190,7 +198,7 @@ def discover_curseforge(projects, key, seen):
     return results, stats, seen
 
 
-def inspect_zip(payload, folder):
+def inspect_zip(payload, folder, product="wowf"):
     with zipfile.ZipFile(io.BytesIO(payload)) as archive:
         index = zip_index(archive)
 
@@ -203,7 +211,8 @@ def inspect_zip(payload, folder):
             )
             return archive.read(info).decode("utf-8-sig")
 
-        toc = [line.strip() for line in read(forever_toc(index, folder)).splitlines()]
+        client = CLIENTS[product]
+        toc = [line.strip() for line in read(client_toc(index, folder, product)).splitlines()]
         versions = [
             line.partition(":")[2].strip() for line in toc if line.lower().startswith("## version:")
         ]
@@ -211,10 +220,10 @@ def inspect_zip(payload, folder):
             len(versions) == 1 and re.fullmatch(directory.VERSION, versions[0]),
             "Check the TOC version",
         )
-        check(
-            any(re.match(r"##\s*Interface:\s*.*\b16001\b", line, re.IGNORECASE) for line in toc),
-            "Check WoW Forever support",
-        )
+        interfaces = [line.partition(":")[2] for line in toc
+                      if re.match(r"##\s*Interface\s*:", line, re.IGNORECASE)]
+        check(len(interfaces) == 1 and client.interface in {v.strip() for v in interfaces[0].split(",")},
+              f"Check {client.name} support (Interface {client.interface})")
         check(
             toc.count("GazetteProvider.lua") == 1,
             "Review the TOC provider entry or custom integration",
@@ -229,20 +238,21 @@ def inspect_zip(payload, folder):
         return versions[0]
 
 
-def verify_zip(path, folder):
+def verify_zip(path, folder, product="wowf"):
     """Report evidence for a new listing without accessing any remote service."""
     check(re.fullmatch(r"!*\w[\w-]*", folder, re.ASCII) and len(folder) <= 128, "Invalid folder")
     with path.open("rb") as source:
         payload = source.read(MAX_ZIP + 1)
     check(len(payload) <= MAX_ZIP, "ZIP exceeds the download limit")
-    version = inspect_zip(payload, folder)
-    print(f"{folder} {version} · WoW Forever provider found")
+    version = inspect_zip(payload, folder, product)
+    print(f"{folder} {version} · {CLIENTS[product].name} provider found")
     print("sha256:" + hashlib.sha256(payload).hexdigest())
 
 
 def discover(projects):
     known = {"simonjacknine/addongazette"}
-    known.update(p["github"]["repository"].lower() for p in projects if "github" in p)
+    known.update(record["github"]["repository"].lower() for p in projects
+                 for _, record in directory.checks(p) if "github" in record)
     found = set()
     for term in (
         '"AddonGazettePendingV1" extension:lua',
@@ -310,14 +320,15 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--verify-zip", type=Path, help="inspect one local game ZIP offline")
     parser.add_argument("--folder", help="technical addon folder in the game ZIP")
+    parser.add_argument("--client", choices=CLIENTS, help="product to inspect (default wowf)")
     parser.add_argument("--discover", action="store_true", help="search for new integrations on GitHub")
     parser.add_argument("--curseforge-discover", action="store_true", help="sample unlisted Forever projects")
     args = parser.parse_args(argv)
-    if args.verify_zip or args.folder:
+    if args.verify_zip or args.folder or args.client:
         if not (args.verify_zip and args.folder) or args.discover or args.curseforge_discover:
             parser.error("Use --verify-zip and --folder together, separately from discovery.")
         try:
-            verify_zip(args.verify_zip, args.folder)
+            verify_zip(args.verify_zip, args.folder, args.client or "wowf")
         except (Review, OSError, zipfile.BadZipFile, RuntimeError, ValueError, EOFError, zlib.error) as exc:
             parser.error(str(exc))
     elif args.discover or args.curseforge_discover:

@@ -64,15 +64,15 @@ modules or the WoW UI needs a self-contained fixture or the
 Copy [provider-check.yml](provider-check.yml) to
 `.github/workflows/provider-check.yml` in your addon repository. Change
 `MyAddon.toc` and the provider path to match your checkout. The sample
-runs on pushes to main, version tags and manual triggers. It pins the
-validator to a tested commit. It uses a Linux runner with Python 3.12,
+runs on pushes to main, version tags and manual triggers. It uses the
+[stable Gazette Action](GENERATION.md#choose-an-action-version), a Linux runner with Python 3.12,
 read-only repository access and no secrets.
 
 Already have a release workflow? Add this step after checkout and Python
 setup, before building or uploading the addon. A failed check stops the job.
 
 ```yaml
-- uses: simonjacknine/addongazette@6815144e241fde07be829bc0d62f126590acf9f9
+- uses: simonjacknine/addongazette@stable
   with:
     provider: GazetteProvider.lua
     toc: MyAddon.toc

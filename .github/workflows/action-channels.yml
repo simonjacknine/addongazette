@@ -68,3 +68,46 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           APPROVED_PLAN: ${{ needs.check.outputs.plan }}
         run: python3 tools/action_channels.py
+
+  smoke:
+    needs: [check, update]
+    if: >-
+      always() && needs.check.result == 'success' &&
+      (needs.update.result == 'success' || needs.update.result == 'skipped')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+      - name: Prepare an addon with mixed release notes
+        run: |
+          mkdir Atlas
+          sed -n '/^## Interface:/p' AddonGazette/AddonGazette.toc > Atlas/Atlas.toc
+          printf '## Version: 1.2.3\nGazetteProvider.lua\n' >> Atlas/Atlas.toc
+          printf '## 1.2.3\n- Update\n### Tools\n- New filter\n' > atlas.md
+      - name: Generate via the public stable tag
+        uses: simonjacknine/addongazette@stable
+        with:
+          mode: generate
+          toc: Atlas/Atlas.toc
+          changelog: atlas.md
+          tag: v1.2.3
+      - run: |
+          grep -Fq 'Tools · New filter' Atlas/GazetteProvider.lua
+          zip -qr Atlas.zip Atlas
+      - name: Verify the shipped ZIP via the public 1.x tag
+        uses: simonjacknine/addongazette@v1
+        with:
+          mode: verify-zip
+          toc: Atlas/Atlas.toc
+          archive: Atlas.zip

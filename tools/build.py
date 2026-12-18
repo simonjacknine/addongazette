@@ -1,7 +1,6 @@
 """Build reproducible addon and example archives using only the standard library."""
 import argparse
 import json
-import os
 import re
 import zipfile
 from pathlib import Path
@@ -91,11 +90,6 @@ def build_site():
                           + "\nconst GAZETTE_TEMPLATE = " + json.dumps(template, ensure_ascii=False) + ";",
                **{name: (site / (name + ".js")).read_text()
                   for name in ("changelog", "generator", "workflow", "app")}}
-    # Pages can offer the new Action from the verified commit even before the next release tag.
-    sha = os.environ.get("GITHUB_SHA", "")
-    if (os.environ.get("GITHUB_REPOSITORY") == "simonjacknine/addongazette"
-            and os.environ.get("GITHUB_REF") == "refs/heads/main" and re.fullmatch("[0-9a-f]{40}", sha)):
-        scripts["workflow"] = f'const GAZETTE_PAGES_REF = "{sha}";\n' + scripts["workflow"]
     write("", (site / "index.html").read_text(),
           '<a class="cross-link" href="addons/index.html" target="_blank" rel="noopener">Directory</a>', scripts)
     write("addons", directory.render(pages / "addons"),

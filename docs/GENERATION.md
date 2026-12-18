@@ -22,6 +22,42 @@ Changing the ID of an old release can duplicate it or hide a later update.
 It keeps your version token, prepares the checkout and verifies normal and
 NoLib packages. The standalone workflow below creates its own ZIP.
 
+## Choose an Action version
+
+New [Studio workflows](https://simonjacknine.github.io/addongazette/#workflow)
+and the examples use the same reference for each Gazette step.
+
+```yaml
+- uses: simonjacknine/addongazette@stable
+```
+
+| Reference | What the next build uses |
+| --- | --- |
+| `@stable` (default) | The newest compatible, tested public release. This can include a new major version after compatibility checks. |
+| `@v1` | Compatible updates within the 1.x line only. |
+| `@v1.4.2` | That specific release until you change it. |
+| `@2863392d383ed35a11b04737b9b8bbe2c6c6c49d` | The exact v1.4.2 commit. Choose a reviewed full SHA for reproducible builds or a SHA-only organization policy. |
+| `@main` | Development code, including changes awaiting release. |
+
+The moving tags serve the release files without Gazette’s own `.github/`
+configuration. Their commit message links to the original release commit.
+Use a full release SHA if your workflow requires that exact source tree.
+
+**Already integrated?** You can keep your current workflow. Existing files in
+other repositories never change when Gazette publishes an update. For automatic
+updates, replace only the part after `simonjacknine/addongazette@` with `stable`
+in every Gazette step, including verification and release notes. Keep your
+triggers, BigWigs reference, uploaders, permissions, ID ledger and provider
+files. Switching references does not require migration or new release IDs.
+
+Test the change on a build without uploads. If you are upgrading from before
+v1.4.0, review the [optional CurseForge relation](DIRECTORY.md#optional-curseforge-dependency).
+Set `optional-dependency: 'false'` to skip automatic additions. If you need
+to reproduce a particular build, restore the previous full SHA in all steps.
+
+The Action version is independent of your addon's release number, the WoW
+reader and the [Lua provider API](API.md). [How Gazette verifies updates](DEVELOPMENT.md#action-compatibility)
+
 ## Set up once
 
 The [GitHub workflow](https://simonjacknine.github.io/addongazette/#workflow)
@@ -89,7 +125,7 @@ the newest entry. On branch builds you can supply `tag` explicitly.
 ```yaml
 - name: Generate the patch notes
   id: gazette
-  uses: simonjacknine/addongazette@6815144e241fde07be829bc0d62f126590acf9f9
+  uses: simonjacknine/addongazette@stable
   with:
     mode: generate
     changelog: CHANGELOG.md
@@ -100,7 +136,7 @@ the newest entry. On branch builds you can supply `tag` explicitly.
 After your packaging step, compare the exact TOC and Lua bytes in the ZIP.
 
 ```yaml
-- uses: simonjacknine/addongazette@6815144e241fde07be829bc0d62f126590acf9f9
+- uses: simonjacknine/addongazette@stable
   with:
     mode: verify-zip
     archive: dist/MyAddon.zip
@@ -163,11 +199,9 @@ edits across builds. The numeric formula alone cannot detect changed text.
 With `source: changelog`, start each release with a level-two version heading.
 Studio, the CLI and the GitHub Action use the same flexible importer by default.
 
-**Upgrading from v1.4.1 or earlier?** To use mixed lists or custom sections,
-set `uses: simonjacknine/addongazette@v1.4.2` in **all** Gazette steps.
-If you pin actions by commit SHA, use the revision in the
-[example workflow](provider-generate.yml). Provider Studio pins its own build
-commit. Existing Lua providers keep the same API.
+Mixed lists and custom sections are available from v1.4.2. If you are
+upgrading from an earlier release, [choose a compatible Action version](#choose-an-action-version)
+for all Gazette steps. Existing Lua providers keep the same API.
 
 ```markdown
 ## 1.2.3
@@ -404,6 +438,10 @@ The new `gazette-migration/` folder contains the following files.
 | `MyAddon/GazetteProvider.lua` | Generated provider checked against the original in both load orders |
 | `.github/workflows/provider-generate.yml` | Read-only packaging workflow with the detected languages and regional aliases |
 
+Review the Gazette reference in the exported workflow. The current CLI
+defaults to `@stable`. An older generator, including the one shipped in
+v1.4.2, can export a fixed SHA. Keep it or opt in to [automatic updates](#choose-an-action-version).
+
 Review the folder before merging it into the repository. Include the two
 hidden directories. Existing output folders are protected. Use
 `--migration-dir another-folder` to export again. The template assumes
@@ -420,7 +458,7 @@ the result. When uploading the folder as an artifact, include hidden files
 from this new folder only. The Action never commits the migration.
 
 ```yaml
-- uses: simonjacknine/addongazette@6815144e241fde07be829bc0d62f126590acf9f9
+- uses: simonjacknine/addongazette@stable
   id: migrate
   with:
     mode: migrate

@@ -110,7 +110,7 @@ Lupa, Git and Node.js 20+. The Git tests use temporary local repositories.
 
 ```sh
 python3 -m venv .venv
-.venv/bin/python -m pip install -r tests/requirements.txt
+.venv/bin/python -m pip install -r tests/ci-requirements.txt
 .venv/bin/python -m unittest discover -s tests -v
 node --test tests/generator.test.js
 ```
@@ -135,10 +135,10 @@ and [BigWigs guide](BIGWIGS.md) when upgrading the packager.
 
 [Generation](GENERATION.md) uses `tools/gazette`, `tools/generate.py`,
 `tools/sources.py` and `tools/history.py`. Both CLI and Studio use
-`site/changelog.js`. When updating Action pins, use the same reviewed commit SHA
-in `site/workflow.js`, all `docs/provider-*.yml` templates and the Markdown
-examples. The editor tests compare the three workflow downloads with their
-templates. The published Studio uses the commit that built the page.
+`site/changelog.js`. Both the offline and published Studio default to `@stable`.
+Keep the six `docs/provider-*.yml` templates and all Markdown examples in sync.
+The editor tests compare the three workflow downloads with their templates.
+Keep third-party Action pins independent from the Gazette reference.
 
 Run `python3 tools/build.py` from the root to build the runtime ZIP, the
 example archive and `dist/pages/index.html`. Open the resulting HTML file
@@ -187,6 +187,63 @@ and [Forever](https://github.com/Gethe/wow-ui-source/blob/733304ddcbc8d5253be566
 exports. The tests cover the native Classic action button frames and the
 fallback controls used when atlas artwork is missing. Verify actual artwork,
 input and layout in game.
+
+### Action compatibility
+
+Keep all existing input names, defaults, output names and meanings. Add new
+behavior behind optional inputs. Preserve provider IDs, translations and
+existing loader and packaging behavior. Test older workflows before tagging.
+The [original public contract](../tests/action-v1.4.2.json) covers v1.4.2.
+Only CI needs PyYAML. Addon authors keep the same runtime dependencies.
+
+[Gazette Action tags](../.github/workflows/action-channels.yml) runs after
+publication. It accepts public stable `vX.Y.Z` and `vX.Y.Z-hotfix` releases
+starting with v1.4.2, requires successful **Provider checks** for that tag
+and commit, then checks the manifest against the baseline and the live
+references it would move. Keep breaking interfaces out of `stable`.
+A new major can use a separate interface while keeping old callers working.
+
+Each channel points to a reproducible, parentless Action snapshot.
+It reuses the release's Git trees and files except for `.github/`, which
+contains the repository's own workflows and project metadata. The Actions
+token needs no permission to edit workflows. Both jobs independently derive
+the snapshot SHA from the release commit, tag and timestamp. The commit
+message links to the source. Full release tags still point to the source.
+
+The highest eligible version updates `stable`. The latest version within a
+major updates only its own major tag, so a later 1.x fix cannot replace a
+2.x stable build. A hotfix follows its base version. The write job rechecks
+the plan and pushes all changes atomically with explicit leases. Never move
+a full version tag. The release builder listens only to full version tags.
+
+To inspect or initialize an existing release, open **Actions → Gazette Action
+tags → Run workflow** on `main`. Choose `check` with a released tag, inspect
+the summary, then choose `promote` for that tag. An up-to-date channel needs
+no writes. A separate read-only job builds a sample with `@stable` and
+verifies the ZIP with `@v1`. Neither operation creates a release or uploads
+to CurseForge.
+
+### Roll back Action tags
+
+1. Confirm which version currently serves the affected workflows. Run
+   `git fetch --no-tags origin refs/tags/stable` and inspect the source
+   link with `git log -1 --format=%B FETCH_HEAD`. Repeat for the relevant
+   major tag. The snapshot SHA differs from the release commit SHA.
+2. Run **Gazette Action tags** on `main` with `operation=check`, the earlier
+   verified destination in `tag`, and the affected release in `expected`.
+   Check the proposed references and commits in the run summary.
+3. Repeat with `operation=rollback` and the same two tags. Only aliases
+   still on the expected release can move. A rollback within one major
+   can restore both `stable` and that major. A rollback across majors
+   restores only `stable`. No major tag ever points at a different major.
+4. Verify the remote tags again and run a workflow without uploads. If the
+   older release lacks inputs or outputs used on the current channel, publish
+   a compatible fix instead. This guard also applies to changed defaults.
+
+Rollback does not edit release ZIPs, fixed tags or caller repositories.
+A fresh, higher compatible release resumes automatic promotion. To restore
+the latest release intentionally, use a new `promote` dispatch. Rerunning
+an old release event cannot reverse a rollback.
 
 ### Publish Addon Gazette to CurseForge
 

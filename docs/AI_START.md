@@ -58,7 +58,9 @@ to surface issues before packaging. Preserve withdrawals in every language.
   requests to disable the default CurseForge relation. Check every ZIP before
   handing it to the publisher. A second packager run creates new archives.
 - **An existing release build** can [generate the provider before packaging](GENERATION.md#add-to-an-existing-build).
-  Use the actual staging paths and the pinned Action revision from the guide.
+  Use the actual staging paths. Keep existing Action references unless the
+  author asks to change them. For new workflows, use `simonjacknine/addongazette@stable`
+  consistently or a [reviewed SHA](GENERATION.md#choose-an-action-version) if required.
   Run `generate` after TOC version substitution and `verify-zip` on the artifact
   that ships. Check that the packager includes generated files. Preserve the
   existing triggers, uploader, permissions and secrets.

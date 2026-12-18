@@ -7,6 +7,12 @@ Addon versions use three numeric components. The provider API has its own versio
 
 ## [Unreleased]
 
+### Changed
+
+- New Gazette workflows follow tested releases through `@stable`. Choose
+  `@v1` for 1.x updates or keep a fixed version or commit in Provider Studio.
+  Existing workflows can keep their references.
+
 ## [1.4.2] - 2026-12-17
 
 ### Changed

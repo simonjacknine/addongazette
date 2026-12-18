@@ -6,10 +6,11 @@ Keep your existing BigWigs project, release tags and upload destinations.
 Gazette prepares the patch notes in the checkout and checks the final ZIPs.
 Players can use your addon with or without Gazette.
 
-The examples pin the [Gazette importer](https://github.com/simonjacknine/addongazette/commit/6815144e241fde07be829bc0d62f126590acf9f9)
-and BigWigs Packager **2.7.0**. Use the same Gazette commit in every step.
-If you use release tags, set `uses: simonjacknine/addongazette@v1.4.2` in
-all Gazette steps. Provider Studio pins the commit used to build the published page.
+The examples use `simonjacknine/addongazette@stable` and pin BigWigs Packager
+**2.7.0** separately. If your project already uses `BigWigsMods/packager@v2`,
+keep it. [Choose one Gazette reference](GENERATION.md#choose-an-action-version)
+for generation, validation, release notes and ZIP checks. Existing Gazette
+pins keep working. Switching to automatic updates is optional.
 
 ## Add Gazette to a release job
 
@@ -46,7 +47,7 @@ the same version and an unconditional provider line in their final TOCs.
 ### Generate from a changelog
 
 ```yaml
-- uses: simonjacknine/addongazette@6815144e241fde07be829bc0d62f126590acf9f9
+- uses: simonjacknine/addongazette@stable
   with:
     mode: generate
     packager: bigwigs
@@ -71,7 +72,7 @@ without a slash, including short versions. No ID ledger or write access
 is needed. To add just the preparation step to your job, use this snippet.
 
 ```yaml
-- uses: simonjacknine/addongazette@6815144e241fde07be829bc0d62f126590acf9f9
+- uses: simonjacknine/addongazette@stable
   with:
     mode: validate
     packager: bigwigs
@@ -90,7 +91,7 @@ before your first automated release.
 - uses: BigWigsMods/packager@01e8631a69c69d7654c788d152630d5fed9e3812 # v2.7.0
   with:
     args: -d
-- uses: simonjacknine/addongazette@6815144e241fde07be829bc0d62f126590acf9f9
+- uses: simonjacknine/addongazette@stable
   id: verified
   with:
     mode: verify-zip

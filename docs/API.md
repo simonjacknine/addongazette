@@ -34,6 +34,10 @@ provider](BIGWIGS.md) with the original TOC, preserve the full version tag
 and verify all shipped flavors. The default optional CurseForge relation
 does not change loading order, the API schema or the player's installation requirements.
 
+**Using GitHub Actions?** New workflows use `simonjacknine/addongazette@stable`.
+[Action updates](GENERATION.md#choose-an-action-version) are independent of
+the Lua schema. Existing providers retain their registration and release IDs.
+
 **Starting from a CHANGELOG.md?** Import the [full file](../examples/CHANGELOG.md)
 with [Studio or the generator](GENERATION.md#changelog-format) before packaging.
 Keep a Changelog formatting is optional. The importer can combine plain notes
@@ -632,7 +636,7 @@ From this repository, run the Lua 5.1 integration tests through Python and
 Lupa.
 
 ```sh
-python -m pip install -r tests/requirements.txt
+python -m pip install -r tests/ci-requirements.txt
 python -m unittest discover -s tests
 ```
 

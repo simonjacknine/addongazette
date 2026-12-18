@@ -286,6 +286,18 @@
                     <label>CurseForge project ID <span>Optional</span><input id="workflowProject" inputmode="numeric" placeholder="Your numeric project ID"></label>
                     <p>Get a prefilled form in your workflow summary. Submit it once after publishing. Already listed? Skip this step.</p>
                 </details>
+                <details id="workflowUpdates">
+                    <summary>Gazette Action updates <small id="workflowChannelLabel">@stable</small></summary>
+                    <label>Update policy<select id="workflowChannel">
+                        <option value="stable">Stable releases (recommended)</option>
+                        <option value="v1">Only 1.x releases</option>
+                        <option value="fixed">Fixed version or commit</option>
+                    </select></label>
+                    <label id="workflowPinSetting" hidden>Release tag or full commit SHA
+                        <input id="workflowPin" placeholder="v1.4.2 or 40 lowercase hex digits" spellcheck="false">
+                    </label>
+                    <p class="hint" id="workflowUpdateHint"></p>
+                </details>
                 <p id="workflowStatus" class="feedback" role="status" hidden></p>
                 <div class="buttons">
                     <button class="primary" id="workflowSave" disabled><svg aria-hidden="true"><use href="#down"/></svg>Download workflow</button>

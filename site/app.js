@@ -364,9 +364,19 @@
                 ? "Review the commit titles that players will see. Use BigWigs automatic changelogs or supply a file below."
                 : "Read one release per build. A changelog can supply earlier versions.";
         const suffix = bigwigs ? "" : el("workflowSuffix").value.trim();
+        const channel=el("workflowChannel").value;
+        const fixed=channel==="fixed";
+        const actionRef=fixed ? el("workflowPin").value.trim() : channel;
+        el("workflowPinSetting").hidden=!fixed;
+        el("workflowChannelLabel").textContent=fixed ? "Fixed" : "@"+channel;
+        el("workflowUpdateHint").textContent=fixed
+            ? "Only a full commit SHA guarantees an immutable version. Check that the release supports your selected options."
+            : channel==="v1" ? "Get compatible 1.x updates on the next build. Switch major versions manually."
+            : "Get tested stable releases on your next build. Your addon version and release tags stay yours.";
         let yaml = "";
         try {
-            yaml = GazetteWorkflow.build({addon,source,locale,changelog,packager,idStrategy,
+            if (fixed && !GazetteWorkflow.isFixedRef(actionRef)) throw Error("Enter a Gazette Action tag like v1.4.2 or a full commit SHA.");
+            yaml = GazetteWorkflow.build({addon,source,locale,changelog,packager,idStrategy,actionRef,
                 optionalDependency,initState:sequence && el("workflowInit").checked,
                 formatCheck:source==="changelog" ? el("workflowCheck").value : "off",projectId:el("workflowProject").value.trim(),
                 tagSuffix:suffix,translations:checkedIn ? {} : mappings("workflowTranslations"),

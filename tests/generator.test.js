@@ -147,7 +147,7 @@ test("numeric IDs have no overlapping fields and studio reports truncated histor
     assert.equal(project.releases.at(-1).id,"1000256");
 });
 
-test("workflow downloads are pinned, read-only and use checked paths", () => {
+test("workflow downloads default to stable, read-only access and checked paths", () => {
     const workflow = require("../site/workflow.js");
     const options={addon:"MyAddon",changelog:"CHANGELOG.md",locale:"enUS",source:"changelog"};
     const yaml=workflow.build(options);
@@ -158,7 +158,7 @@ test("workflow downloads are pinned, read-only and use checked paths", () => {
     const checkedIn = require("node:fs").readFileSync("docs/provider-bigwigs-checked-in.yml","utf8");
     assert.equal(workflow.build({...options, packager:"bigwigs", source:"provider"}), checkedIn.replace(/\r\n/g, "\n"));
     assert.match(yaml,/contents: read/);
-    assert.equal(yaml.match(/simonjacknine\/addongazette@[a-f0-9]{40}/g).length,3);
+    assert.equal(yaml.match(/simonjacknine\/addongazette@stable\b/g).length,3);
     // Every offline preset needs the same parser for generation, verification and release notes.
     const pins=text=>text.match(/simonjacknine\/addongazette@\S+/g);
     const [revision]=pins(yaml);
@@ -215,18 +215,31 @@ test("BigWigs validates a checked-in provider on short tags with read access and
         {aliases:{frCA:"frFR"}},{packager:"standalone"}]) assert.throws(()=>workflow.build({...options,...edit}));
 });
 
-test("published workflows pin generation and release notes to the same verified parser as Studio", () => {
+test("Studio uses stable regardless of the Pages commit and accepts explicit release or SHA pins", () => {
     const js=require("node:fs").readFileSync("site/workflow.js","utf8");
-    const render=(ref,packager)=>require("node:vm").runInNewContext(js+"\nGazetteWorkflow.build(settings)",{
-        GAZETTE_PAGES_REF:ref,settings:{addon:"Atlas",source:"changelog",changelog:"CHANGELOG.md",locale:"enUS",packager}
-    });
     const sha="06b3".repeat(10);
     for (const packager of ["standalone","bigwigs"]) {
-        assert.equal(render(sha,packager).split("addongazette@"+sha).length-1,3);
-        const fallback=render(undefined,packager);
-        for (const ref of ["main","abc","v1.4.0\nrun: bad",sha+"\n",null])
-            assert.equal(render(ref,packager),fallback);
+        const settings={addon:"Atlas",source:"changelog",changelog:"CHANGELOG.md",locale:"enUS",packager};
+        const render=actionRef=>require("node:vm").runInNewContext(js+"\nGazetteWorkflow.build(settings)",{
+            GAZETTE_PAGES_REF:sha,settings:{...settings,actionRef}
+        });
+        assert.equal(render().split("addongazette@stable").length-1,3);
+        for (const ref of ["stable","v1","v1.4.2","v1.4.2-hotfix",sha])
+            assert.equal(render(ref).split("addongazette@"+ref+"\n").length-1,3);
+        for (const ref of ["main","",null,"v1.4","v1.4.0\nrun: bad",sha+"\n","stable # yaml",{}])
+            assert.throws(()=>render(ref),/Gazette Action/);
     }
+});
+
+test("migration respects a caller's pinned Gazette version while local projects default to stable", () => {
+    const settings={addon:"Atlas",source:"changelog",changelog:"CHANGELOG.md",locale:"enUS",migrated:true};
+    const run=ref=>require("node:child_process").execFileSync(process.execPath,["site/workflow.js"],{
+        env:{...process.env,GAZETTE_ACTION_REF:ref}, input:JSON.stringify(settings),encoding:"utf8"
+    });
+    for (const ref of ["stable","v1","v1.4.2","abcd".repeat(10)])
+        assert.equal(run(ref).split("addongazette@"+ref+"\n").length-1,3);
+    for (const ref of ["","main","other\nrun: bad"])
+        assert.equal(run(ref).split("addongazette@stable\n").length-1,3);
 });
 
 test("BigWigs commit source prebuilds its input or reads the specified Markdown", () => {

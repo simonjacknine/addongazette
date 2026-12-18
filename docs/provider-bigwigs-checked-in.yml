@@ -17,7 +17,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Validate the checked-in provider
-        uses: simonjacknine/addongazette@6815144e241fde07be829bc0d62f126590acf9f9
+        uses: simonjacknine/addongazette@stable
         with:
           mode: validate
           packager: bigwigs
@@ -29,7 +29,7 @@ jobs:
         with:
           args: -d
       - name: Verify the provider and TOC in the ZIP
-        uses: simonjacknine/addongazette@6815144e241fde07be829bc0d62f126590acf9f9
+        uses: simonjacknine/addongazette@stable
         with:
           mode: verify-zip
           packager: bigwigs

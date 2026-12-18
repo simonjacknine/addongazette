@@ -1,14 +1,17 @@
 // Only the opt-in sequence ledger needs write access. Validate paths before emitting YAML.
 const GazetteWorkflow = (() => {
-    // Both Pages presets must run the same importer as the published Studio.
-    const published = typeof GAZETTE_PAGES_REF==="string" && /^[0-9a-f]{40}$/.test(GAZETTE_PAGES_REF)
-        ? GAZETTE_PAGES_REF : null;
-    // A migration run via a pinned Action can reuse the caller's exact revision.
-    const ref = published || (typeof module !== "undefined" && process.env.GAZETTE_ACTION_REF);
-    const revision = /^[0-9a-f]{40}$/.test(ref) ? ref : "6815144e241fde07be829bc0d62f126590acf9f9";
+    const fixedRef=/^(?:v[1-9]\d*\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-hotfix)?|[0-9a-f]{40})$/;
+    function validRef(ref) {
+        return typeof ref==="string" && (ref==="stable" || /^v[1-9]\d*$/.test(ref) || fixedRef.test(ref));
+    }
+    function defaultRef(migrated) {
+        // Preserve the requested tag or full commit for migrations run through the Action.
+        const ref = migrated && typeof module!=="undefined" && process.env.GAZETTE_ACTION_REF;
+        return validRef(ref) ? ref : "stable";
+    }
     const packagerAction="BigWigsMods/packager@01e8631a69c69d7654c788d152630d5fed9e3812 # v2.7.0";
     function build({addon,source,changelog="",locale,projectId="",tagSuffix="",formatCheck="off",migrated=false,translations={},aliases={},
-                    packager="standalone",optionalDependency=true,idStrategy="numeric",initState=false}) {
+                    packager="standalone",actionRef=defaultRef(migrated),optionalDependency=true,idStrategy="numeric",initState=false}) {
         const bigwigs=packager==="bigwigs";
         const sequence=idStrategy==="sequence";
         const checkedIn=source==="provider";
@@ -18,7 +21,8 @@ const GazetteWorkflow = (() => {
             throw Error("Invalid workflow options.");
         if (bigwigs && (tagSuffix || migrated))
             throw Error("Keep the full BigWigs version. Use the migration guide for existing IDs.");
-        const action="simonjacknine/addongazette@" + revision;
+        if (!validRef(actionRef)) throw Error("Choose a Gazette Action release tag or a full commit SHA.");
+        const action="simonjacknine/addongazette@" + actionRef;
         if (!/^!*[A-Za-z0-9_][A-Za-z0-9_-]*$/.test(addon) || addon.length>128)
             throw Error("Enter a folder name such as QuestAtlas.");
         if (!/^[a-z]{2}[A-Z]{2}$/.test(locale))
@@ -161,7 +165,7 @@ jobs:
           compression-level: 0
 `;
     }
-    return {build};
+    return {build, isFixedRef:ref=>fixedRef.test(ref)};
 })();
 if (typeof module!=="undefined") {
     module.exports=GazetteWorkflow;

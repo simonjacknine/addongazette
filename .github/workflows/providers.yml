@@ -4,7 +4,9 @@ on:
     - cron: '17 5 * * *'
   push:
     branches: [main]
-    tags: ['v*']
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+      - 'v[0-9]+.[0-9]+.[0-9]+-hotfix'
   pull_request:
   workflow_dispatch:
 permissions:
@@ -75,6 +77,40 @@ jobs:
         run: |
           test "$RELATION" = '{"slug":"test-gazette","type":"optionalDependency"}'
           test -z "$DIRECTORY_URL"
+      - name: Stage a v1.4.2 workflow with mixed notes and 21 releases
+        run: |
+          mkdir -p dist/Legacy
+          sed -n '/^## Interface:/p' AddonGazette/AddonGazette.toc > dist/Legacy/Legacy.toc
+          printf '## Version: 1.0.21\nGazetteProvider.lua\n' >> dist/Legacy/Legacy.toc
+          for patch in {21..1}; do
+            printf '## 1.0.%s\n- Opening note %s.\n### Libraries\n- Update %s.\n' "$patch" "$patch" "$patch"
+          done > dist/history.md
+      - name: Replay the existing 20-release configuration
+        id: legacy
+        uses: ./
+        with:
+          mode: generate
+          toc: dist/Legacy/Legacy.toc
+          changelog: dist/history.md
+          tag: v1.0.21
+          history-limit: '20'
+          optional-dependency: 'false'
+      - name: Check legacy outputs, ID, history window and opt-out
+        env:
+          PROVIDER: ${{ steps.legacy.outputs.provider-path }}
+          VERSION: ${{ steps.legacy.outputs.version }}
+          RELEASE_ID: ${{ steps.legacy.outputs.release-id }}
+          COUNT: ${{ steps.legacy.outputs.release-count }}
+          RELATION: ${{ steps.legacy.outputs.curseforge-relation }}
+        run: |
+          test "$PROVIDER" = dist/Legacy/GazetteProvider.lua
+          test "$VERSION" = 1.0.21
+          test "$RELEASE_ID" = 1000021
+          test "$COUNT" = 20
+          test -z "$RELATION"
+          grep -Fq 'Libraries · Update 21.' "$PROVIDER"
+          grep -Fq 'Opening note 2.' "$PROVIDER"
+          if grep -Fq 'Opening note 1.' "$PROVIDER"; then exit 1; fi
       - name: Check the changelog and its starter
         run: |
           python3 tools/gazette lint --strict
@@ -90,7 +126,7 @@ jobs:
       - name: Run editor, archive and CLI tests
         id: package
         run: |
-          python3 -m pip install --only-binary=:all: -r tests/requirements.txt
+          python3 -m pip install --only-binary=:all: -r tests/ci-requirements.txt
           node --test tests/generator.test.js
           export BIGWIGS_RELEASE_SH="$RUNNER_TEMP/release.sh"
           curl -fsSL --retry 3 --max-time 30 \

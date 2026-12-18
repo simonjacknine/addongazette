@@ -33,8 +33,9 @@ def select(tag, releases):
     return names
 
 
-def command(*args):
-    return subprocess.check_output(args, cwd=ROOT, text=True, stderr=subprocess.PIPE, timeout=90).strip()
+def command(*args, **kwargs):
+    return subprocess.check_output(args, cwd=ROOT, text=True, stderr=subprocess.PIPE,
+                                   timeout=90, **kwargs).strip()
 
 
 def api(path, query):
@@ -57,6 +58,27 @@ def commit(remote, tag):
     return remote.get(ref + "^{}", remote.get(ref))
 
 
+def distribution(tag, sha):
+    """Reproducible Action snapshot. Never distribute the repository's own workflows."""
+    command("git", "fetch", "--no-tags", "origin", f"refs/tags/{tag}")
+    if command("git", "rev-parse", "FETCH_HEAD^{commit}") != sha:
+        raise ValueError("Release tag changed during validation.")
+    # Reuse the exact Git blobs and subtrees. Do not check out or execute release code.
+    entries = command("git", "ls-tree", "-z", sha).split("\0")
+    content = [item for item in entries if item and item.partition("\t")[2] != ".github"]
+    tree = command("git", "mktree", "-z", input="\0".join(content) + "\0")
+    timestamp = command("git", "show", "-s", "--format=%ct", sha) + " +0000"
+    env = os.environ.copy()
+    for role in ("AUTHOR", "COMMITTER"):
+        env[f"GIT_{role}_NAME"] = "github-actions[bot]"
+        env[f"GIT_{role}_EMAIL"] = "41898282+github-actions[bot]@users.noreply.github.com"
+        env[f"GIT_{role}_DATE"] = timestamp
+    message = f"Addon Gazette Action {tag}\n\nSource: https://github.com/{REPO}/commit/{sha}"
+    result = command("git", "commit-tree", tree, "-m", message, env=env)
+    command("git", "diff", "--exit-code", "--no-ext-diff", sha, result, "--", ".", ":(exclude).github")
+    return result
+
+
 def rollback(tag, expected, remote):
     """Only restore aliases that still point at the explicitly named bad release."""
     target, current = version(tag), version(expected)
@@ -65,6 +87,7 @@ def rollback(tag, expected, remote):
     before = commit(remote, expected)
     if not before or before == commit(remote, tag):
         raise ValueError("Missing or indistinguishable release tags.")
+    before = distribution(expected, before)
     names = []
     if commit(remote, "stable") == before:
         names.append("stable")
@@ -155,11 +178,14 @@ def sync(event, payload):
                ".workflow_runs[] | {event,conclusion,head_branch,head_sha} | @json")
     if not any(verified(json.loads(run), tag, sha) for run in runs):
         raise ValueError("No successful Provider checks for this exact tag and commit.")
-    changes = updates(names, sha, remote)
+    package = distribution(tag, sha)
+    changes = updates(names, package, remote)
     report(f"Verified `{tag}` at `{sha}` for {', '.join(names)}.")
+    report(f"Action snapshot `{package}` contains the exact release files outside `.github/`.")
     for ref, old in changes.items():
-        report(f"- `{ref}` from `{old or 'new'}` to `{sha}`")
-    plan = hashlib.sha256(json.dumps([operation, expected, tag, sha, changes], sort_keys=True).encode()).hexdigest()
+        report(f"- `{ref}` from `{old or 'new'}` to `{package}`")
+    spec = json.dumps([operation, expected, tag, sha, package, changes], sort_keys=True)
+    plan = hashlib.sha256(spec.encode()).hexdigest()
     approved = os.environ.get("APPROVED_PLAN")
     if not approved:
         check_contract(sha, names, remote)
@@ -170,12 +196,9 @@ def sync(event, payload):
         return
     if not changes or operation == "check" or plan != approved:
         raise ValueError("The tag update no longer matches the reviewed plan.")
-    command("git", "fetch", "--no-tags", "--depth=1", "origin", f"refs/tags/{tag}")
-    if command("git", "rev-parse", "FETCH_HEAD^{commit}") != sha:
-        raise ValueError("Release tag changed during validation.")
-    push(changes, sha)
+    push(changes, package)
     after = refs()
-    if any(after.get(ref) != sha for ref in changes):
+    if any(after.get(ref) != package for ref in changes):
         raise ValueError("Unexpected remote state after push.")
     report("Verified the updated Action tags on GitHub.")
 

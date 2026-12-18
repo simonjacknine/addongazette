@@ -91,6 +91,7 @@ class Channels(unittest.TestCase):
                 channels.sync("push", {})
             api.assert_not_called()
 
+    @patch.object(channels, "distribution", lambda tag, sha: sha)
     def test_rollback_limits_changes_to_affected_channels(self):
         old, bad, newer = "1"*40, "2"*40, "3"*40
         remote = {"refs/tags/v1.4.2": old, "refs/tags/v1.4.10": bad, "refs/tags/v2.0.0": newer,
@@ -121,14 +122,26 @@ class Channels(unittest.TestCase):
             git("init", "--quiet", "--bare", "remote.git")
             git("remote", "add", "origin", str(root / "remote.git"))
             releases = {}
+            (root / ".github/workflows").mkdir(parents=True)
             for tag in ("v1.4.2", "v1.4.10"):
+                (root / "action.yml").write_text("name: Gazette " + tag)
+                (root / ".github/workflows/internal.yml").write_text("name: Internal " + tag)
+                git("add", "action.yml", ".github")
                 git("-c", "user.name=Tests", "-c", "user.email=tests@example.org",
                     "commit", "-q", "--allow-empty", "-m", tag)
                 git("tag", tag)
                 releases[tag] = git("rev-parse", "HEAD")
             git("push", "--quiet", "--tags", "origin")
             old, new = releases.values()
-            git("push", "--quiet", "origin", old+":refs/tags/stable", old+":refs/tags/v1")
+            with patch.object(channels, "ROOT", root):
+                past = channels.distribution("v1.4.2", old)
+                next_commit = channels.distribution("v1.4.10", new)
+                for source, target in [(old, past), (new, next_commit)]:
+                    self.assertNotEqual(source, target)
+                    self.assertEqual(git("diff", "--name-only", source, target), ".github/workflows/internal.yml")
+                    self.assertEqual(git("ls-tree", "--name-only", target), "action.yml")
+                    self.assertIn(source, git("log", "-1", "--format=%B", target))
+            git("push", "--quiet", "origin", past+":refs/tags/stable", past+":refs/tags/v1")
 
             def github(path, query):
                 if path.startswith("releases?"):
@@ -152,20 +165,20 @@ class Channels(unittest.TestCase):
                     patch.dict(os.environ, env):
                 publication = dict(action="published", release=dict(tag_name="v1.4.10", draft=False, prerelease=False))
                 run_job("release", publication)
-                self.assertEqual(channels.refs()["refs/tags/stable"], new)
-                self.assertEqual(channels.refs()["refs/tags/v1"], new)
+                self.assertEqual(channels.refs()["refs/tags/stable"], next_commit)
+                self.assertEqual(channels.refs()["refs/tags/v1"], next_commit)
                 preview = dict(tag="v1.4.2", expected="v1.4.10", operation="check")
                 output.write_text("")
                 channels.sync("workflow_dispatch", dict(inputs=preview))
                 self.assertFalse(output.read_text())
-                self.assertEqual(channels.refs()["refs/tags/stable"], new)
+                self.assertEqual(channels.refs()["refs/tags/stable"], next_commit)
                 with patch.dict(os.environ, APPROVED_PLAN="stale"):
                     with self.assertRaisesRegex(ValueError, "reviewed plan"):
                         channels.sync("workflow_dispatch", dict(inputs=preview | dict(operation="rollback")))
                 run_job("workflow_dispatch", dict(inputs=preview | dict(operation="rollback")))
                 after = channels.refs()
-                self.assertEqual(after["refs/tags/stable"], old)
-                self.assertEqual(after["refs/tags/v1"], old)
+                self.assertEqual(after["refs/tags/stable"], past)
+                self.assertEqual(after["refs/tags/v1"], past)
                 for tag, sha in releases.items():
                     self.assertEqual(after["refs/tags/"+tag], sha)
                 self.assertEqual(check.call_count, 3)

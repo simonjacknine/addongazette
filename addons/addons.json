@@ -83,6 +83,19 @@
       "checkedOn": "2026-12-12",
       "version": "1.1.5",
       "fileId": 10242520,
+      "additionalChecks": [
+        {
+          "flavors": [
+            "Retail",
+            "Classic Era / Hardcore",
+            "Burning Crusade Classic Anniversary",
+            "Mists of Pandaria Classic"
+          ],
+          "version": "1.4.0",
+          "checkedOn": "2026-12-18",
+          "fileId": 10406833
+        }
+      ],
       "github": {
         "repository": "simonjacknine/inputmonitor",
         "tag": "v1.1.5",
@@ -119,6 +132,19 @@
       "checkedOn": "2026-12-12",
       "version": "1.9.6",
       "fileId": 10222029,
+      "additionalChecks": [
+        {
+          "flavors": [
+            "Retail",
+            "Classic Era / Hardcore",
+            "Burning Crusade Classic Anniversary",
+            "Mists of Pandaria Classic"
+          ],
+          "version": "1.9.13",
+          "checkedOn": "2026-12-18",
+          "fileId": 10358656
+        }
+      ],
       "github": {
         "repository": "simonjacknine/next",
         "tag": "v1.9.6",

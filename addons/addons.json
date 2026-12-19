@@ -1,6 +1,29 @@
 {
   "projects": [
     {
+      "projectId": 1711538,
+      "slug": "adventure-guide-forever",
+      "name": "Adventure Guide Forever",
+      "folder": "AdventureGuideForever",
+      "category": "Quests",
+      "description": "Plan quest routes for your level. Requires QuestieDB.",
+      "flavor": "WoW Forever",
+      "status": "verified",
+      "checkedOn": "2026-12-18",
+      "version": "1.14.0",
+      "fileId": 10413976,
+      "github": {
+        "repository": "cjber/adventure-guide-forever",
+        "tag": "v1.14.0",
+        "asset": "AdventureGuideForever-v1.14.0-forever.zip",
+        "digest": "sha256:0077df1889b3a0f37d06a89bb39a7a0995db1c27ef655023f3f385631175f48b"
+      },
+      "image": {
+        "source": "https://raw.githubusercontent.com/cjber/adventure-guide-forever/2367c60034113236bb1be1dd42419039bd3831ea/media/icon-400.png",
+        "sha256": "0d038b45ca9a12e7c792849d8540df6d654a5e676d9aa1644e1dfa194e862247"
+      }
+    },
+    {
       "projectId": 1812422,
       "slug": "dropamine",
       "name": "Dropamine",
@@ -154,6 +177,52 @@
       "image": {
         "source": "https://media.forgecdn.net/avatars/thumbnails/2247/477/256/256/639314012834045608.png",
         "sha256": "04938218b9f71d9f38acd4cc5e28100d072ffb695343b17a57fd5728cd2e6452"
+      }
+    },
+    {
+      "projectId": 1705762,
+      "slug": "skillup-forever",
+      "name": "SkillUp Forever",
+      "folder": "SkillUpForever",
+      "category": "Professions",
+      "description": "Compare skill-up chances and crafting costs by recipe.",
+      "flavor": "WoW Forever",
+      "status": "verified",
+      "checkedOn": "2026-12-19",
+      "version": "1.24.0",
+      "fileId": 10423425,
+      "github": {
+        "repository": "cjber/skillup-forever",
+        "tag": "v1.24.0",
+        "asset": "SkillUpForever-v1.24.0-forever.zip",
+        "digest": "sha256:d1a4bd672f947c08b9b57d744b953396e396fb51c84961ad0a1830c8d35d4868"
+      },
+      "image": {
+        "source": "https://raw.githubusercontent.com/cjber/skillup-forever/3a495fa65288e8e0afd10a8734fd12f500bf61ba/media/icon-400.png",
+        "sha256": "258062cfac80dd979d2fd0bfe468838cb08a91a41d7fb7a991b6f4b94738a4b0"
+      }
+    },
+    {
+      "projectId": 1708506,
+      "slug": "tweaks-forever",
+      "name": "Tweaks Forever",
+      "folder": "TweaksForever",
+      "category": "Utility",
+      "description": "Auto-repair gear, sell junk and get alerts for nearby rares.",
+      "flavor": "WoW Forever",
+      "status": "verified",
+      "checkedOn": "2026-12-18",
+      "version": "2.10.0",
+      "fileId": 10404796,
+      "github": {
+        "repository": "cjber/tweaks-forever",
+        "tag": "v2.10.0",
+        "asset": "TweaksForever-v2.10.0-forever.zip",
+        "digest": "sha256:5cd7748d8676831bf3ea6b910d8ad8a51cc8cdf023a37a735e9fbe573b7e792a"
+      },
+      "image": {
+        "source": "https://raw.githubusercontent.com/cjber/tweaks-forever/459925495f650c1818e9d51b4025ff88c328bce9/media/icon-400.png",
+        "sha256": "5bdc20c13d7e43140ed8c9ed57bf784edeac4553c43e5b73664e00f0d20ed2e2"
       }
     },
     {

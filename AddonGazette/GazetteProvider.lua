@@ -12,6 +12,21 @@ function NS.RegisterGazette()
     -- Add new releases first. Keep published IDs and translations together.
     local releases = {
         {
+            id=1005000, version="1.5.0", date="2026-12-20",
+            headline=german and "Neue Öffnungsanimation und gespeicherte Ansicht" or "New opening animation and saved view",
+            changes={
+                change("added",
+                    "Addon Gazette now has an opening animation. You can turn it off in the options.",
+                    "Addon Gazette hat eine neue Öffnungsanimation. Du kannst sie in den Optionen deaktivieren."),
+                change("changed",
+                    "Daily News remembers your selected view and shows it at the top of the list.",
+                    "Die Tagesmeldungen speichern deine bevorzugte Listenansicht und zeigen die aktive Auswahl an."),
+                change("changed",
+                    "You can filter the online addon directory by WoW version and download addons directly from their cards.",
+                    "Im Online-Verzeichnis kannst du nach WoW-Version filtern und Addons direkt herunterladen."),
+            },
+        },
+        {
             id=1004002, version="1.4.2", date="2026-12-17",
             headline=german and "Patchnotes mit eigenen Überschriften" or "Patch notes with custom headings",
             changes={

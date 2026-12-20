@@ -4,7 +4,7 @@
 ## Category: Misc
 ## Notes: Local patch notes from participating addons.
 ## Notes-deDE: Lokale Patchnotes teilnehmender Addons.
-## Version: 1.4.2
+## Version: 1.5.0
 ## IconTexture: Interface/AddOns/AddonGazette/Media/AddonGazette.tga
 ## X-AddonGazette: 1
 ## SavedVariables: AddonGazetteDB

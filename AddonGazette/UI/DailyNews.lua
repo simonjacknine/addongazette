@@ -25,7 +25,7 @@ end
 
 -- Choose the layout once on opening. Reading past a threshold must never
 -- expand unrelated groups in the middle of a reading session.
-local function newView(total)
+local function applyLayout(view, total)
     local layout = NS.DB.newsLayout
     local mode = layout
     if mode == "automatic" then
@@ -33,12 +33,7 @@ local function newView(total)
         elseif total <= 15 then mode = "first"
         else mode = "collapsed" end
     end
-    return {layout=layout, mode=mode, addons={}}
-end
-
-local function setAll(mode)
-    state.news.mode, state.news.addons = mode, {}
-    UI.refresh()
+    view.layout, view.mode, view.addons = layout, mode, {}
 end
 
 function UI.toggleNewsRow(row)
@@ -117,11 +112,11 @@ end
 
 local function mark(list, groups)
     if not sameFeed(list) then return UI.refresh() end
-    -- Keep just one snapshot of open rows. It survives the empty state
-    -- and subsequent layout changes without retaining any release bodies.
+    -- Restore open rows on undo only if the saved layout still matches.
+    -- Keep the scroll anchor even when a new layout takes precedence.
     local view = list.view
     undoAddon = nil
-    undoView = {mode=view.mode, addons={}, anchor=UI.newsPosition(), heights=view.heights,
+    undoView = {layout=view.layout, mode=view.mode, addons={}, anchor=UI.newsPosition(), heights=view.heights,
         font=view.font, scale=view.scale}
     for name, flags in pairs(view.addons) do
         local versions = {}
@@ -141,7 +136,6 @@ end
 local function undo()
     if not NS.CanUndo() then return end
     if undoView then
-        undoView.layout = NS.DB.newsLayout
         state.news, undoView = undoView, nil
     end
     undoAddon = nil
@@ -262,11 +256,27 @@ function UI.openReleaseMenu(owner, row)
     end)
 end
 
+-- The header and Settings edit the same saved preference. Automatic stays
+-- selected even when its current result happens to match a fixed layout.
+function UI.newsLayoutChoice(root, layout, guard)
+    local entry = NS.SettingsText[layout]
+    local function selectLayout()
+        -- Re-selecting a layout also clears manual folds. Keep the scroll
+        -- anchor and measured heights when the list is rebuilt.
+        if state.news then state.news.layout = nil end
+        NS.SetOption("newsLayout", layout)
+    end
+    local radio = root:CreateRadio(entry.label, function() return NS.DB.newsLayout == layout end,
+        guard and guard(selectLayout) or selectLayout)
+    radio:SetTooltip(function(tooltip) UI.fillHelp(tooltip, entry.label, entry.tip) end)
+end
+
 local function openView(owner)
     UI.readerMenu(owner, function(root, guard)
-        root:CreateButton(L("Show latest"), guard(function() setAll("latest") end))
-        root:CreateButton(L("Expand all"), guard(function() setAll("all") end))
-        root:CreateButton(L("Collapse all"), guard(function() setAll("collapsed") end))
+        UI.newsLayoutChoice(root, "latest", guard)
+        UI.newsLayoutChoice(root, "all", guard)
+        UI.newsLayoutChoice(root, "collapsed", guard)
+        UI.newsLayoutChoice(root, "automatic", guard)
     end)
 end
 
@@ -315,11 +325,13 @@ function UI.drawNews()
         c.offset = c.offset + 32
         return
     end
-    local view = state.news
-    if not view or view.layout ~= NS.DB.newsLayout then
-        view = newView(total)
-        state.news = view
-    end
+    local view = state.news or {}
+    if view.layout ~= NS.DB.newsLayout then applyLayout(view, total) end
+    state.news = view
+    local entry = NS.SettingsText[view.layout]
+    w.newsView:SetText(NS.SettingsText.view .. "  ·  " .. entry.label)
+    w.newsView:SetWidth(math.ceil(w.newsView.label:GetStringWidth()) + 34)
+    UI.setHelp(w.newsView, entry.label, entry.tip)
     if view.font ~= NS.DB.fontSize or view.scale ~= w:GetScale() then
         view.font, view.scale = NS.DB.fontSize, w:GetScale()
         view.heights = setmetatable({}, {__mode="k"})
@@ -345,7 +357,7 @@ local function createHeader(w)
     end
     divider:SetWidth(UI.contentWidth)
     divider:SetPoint("CENTER", header, "BOTTOM")
-    w.newsView = UI.newsButton(header, 102, L("View"), openView)
+    w.newsView = UI.newsButton(header, 102, "", openView)
     w.newsView:SetPoint("RIGHT", -8, 0)
     UI.newsViewArrow(w.newsView)
     w.headline = header:CreateFontString(nil, "OVERLAY", "GameFontHighlight")

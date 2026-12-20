@@ -281,7 +281,9 @@ local function choiceButton(popup)
         local press, item = self.press, self.item
         self.press = nil
         if not item or (press and press ~= popup.revision) then return end
-        if item.checked == nil then return item.action() end -- Reader validates and closes its own menu.
+        -- Reader actions (including View radios) must validate their token
+        -- before hiding the popup. Only dropdowns have a field to regenerate.
+        if popup.closed then return item.action() end
         local dropdown = popup.owner
         popup:Hide()
         item.action()

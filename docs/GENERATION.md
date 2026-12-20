@@ -1,6 +1,6 @@
 # Generate patch notes at release time
 
-**Reader 1.4.2 · Provider API v1.1** · [GitHub workflow in Provider Studio](https://simonjacknine.github.io/addongazette/#workflow) · [Ready-to-use workflow](provider-generate.yml) · [Action inputs](../action.yml)
+**Reader 1.5.0 · Provider API v1.1** · [GitHub workflow in Provider Studio](https://simonjacknine.github.io/addongazette/#workflow) · [Ready-to-use workflow](provider-generate.yml) · [Action inputs](../action.yml)
 
 The Markdown importer accepts simple lists, categories and a mix of both.
 [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) is an optional

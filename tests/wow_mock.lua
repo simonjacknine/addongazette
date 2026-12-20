@@ -256,6 +256,11 @@ function MenuUtil.CreateContextMenu(owner,build)
         entries[#entries+1]=item
         return item
     end
+    function root:CreateRadio(text,selected,action)
+        local item=self:CreateButton(text,action)
+        item.checked=selected()
+        return item
+    end
     function root:CreateDivider() end
     build(owner,root)
     MenuUtil.current=entries

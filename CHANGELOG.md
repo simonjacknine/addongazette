@@ -7,14 +7,16 @@ Addon versions use three numeric components. The provider API has its own versio
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-20
+
+### Added
+
+- Addon Gazette now has an opening animation. You can turn it off in the options.
+
 ### Changed
 
-- The addon directory now filters by verified WoW client. Badge links offer
-  a direct Gazette install. Each card has a separate download icon for the listed addon.
-  Lifetime partner downloads appear below the results.
-- New Gazette workflows follow tested releases through `@stable`. Choose
-  `@v1` for 1.x updates or keep a fixed version or commit in Provider Studio.
-  Existing workflows can keep their references.
+- Daily News remembers your selected view and shows it at the top of the list.
+- You can filter the online addon directory by WoW version and download addons directly from their cards.
 
 ## [1.4.2] - 2026-12-17
 

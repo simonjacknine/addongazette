@@ -454,7 +454,15 @@ class GazetteTests(unittest.TestCase):
                         choices=choices+1
                     end
                     local login=w.newsLogin
-                    assert(choices==4 and #openMenu(w.newsView)==3)
+                    local modes=openMenu(w.newsView)
+                    assert(choices==4 and #modes==4)
+                    assert(w.newsView:GetText()==NS.SettingsText.view.."  ·  "..modes[4].text)
+                    assert(hover(w.newsView)==NS.SettingsText.automatic.tip)
+                    for _,mode in ipairs(modes) do
+                        assert(panel.newsLayout.options[mode.text] and mode.checked~=nil)
+                        mode.tooltip(GameTooltip)
+                        assert(GameTooltip.title==mode.text and described[GameTooltip.description])
+                    end
                     assert(login:IsShown() and login:GetText()==NS.SettingsText.shortLogin)
                     assert(not login.template and not login.check:IsShown())
                     assert(login:GetWidth()>login.label:GetStringWidth())
@@ -1295,7 +1303,7 @@ class GazetteTests(unittest.TestCase):
             end
         """)
 
-    def test_news_layout_dropdown_controls_opening_and_manual_expansion_is_temporary(self):
+    def test_view_saves_the_layout_and_individual_folds_stay_temporary(self):
         self.open_account()
         self.lua.execute("""
             NS.SetUnread("One",23,true)
@@ -1309,21 +1317,55 @@ class GazetteTests(unittest.TestCase):
             tooltip(GameTooltip)
             assert(GameTooltip.description:find("5") and GameTooltip.description:find("15"))
             local c=w.content
+            local function selected(index,text)
+                local menu=openMenu(w.newsView)
+                assert(#menu==4 and menu[index].text==text)
+                for i,item in ipairs(menu) do assert(item.checked==(i==index)) end
+                assert(w.newsView:GetText():find(text,1,true) and w.newsView:GetWidth()>w.newsView.label:GetStringWidth())
+                assert(panel.newsLayout:GetText()==text)
+                return menu
+            end
+            selected(4,"Automatisch")
             choose(panel.newsLayout,"Alles ausklappen")
             assert(c.labelCount==2 and c.labels[2].text=="Change 23")
+            selected(2,"Alles ausklappen")
             choose(panel.newsLayout,"Alles einklappen")
             assert(c.labelCount==0 and not hasPanelButton(c))
-            openMenu(w.newsView)[2].action()
-            assert(c.labelCount==2 and NS.DB.newsLayout=="collapsed")
+            selected(3,"Alles einklappen")[2].action()
+            assert(c.labelCount==2 and AddonGazetteDB.newsLayout=="all")
             NS.Toggle()
             NS.Toggle()
-            assert(c.labelCount==0 and not hasPanelButton(c))
-            choose(panel.newsLayout,"Neueste Updates ausklappen")
+            assert(c.labelCount==2)
+            selected(2,"Alles ausklappen")[1].action()
             assert(c.labelCount==1 and c.labels[1].text=="Change 24")
+            assert(AddonGazetteDB.newsLayout=="latest")
             click(c.folds[1])
             NS.Refresh()
             assert(c.labelCount==0 and NS.NewsCount()==2)
+            selected(1,"Neueste anzeigen")[1].action()
+            assert(c.labelCount==1)
+            click(c.folds[1])
+            NS.Toggle()
+            NS.Toggle()
+            assert(c.labelCount==1 and NS.NewsCount()==2)
+            selected(1,"Neueste anzeigen")[4].action()
+            selected(4,"Automatisch")
+            assert(AddonGazetteDB.newsLayout=="automatic")
             assert(not NS.DB.chat and not NS.DB.autoOpen and not NS.DB.sound)
+        """)
+
+    def test_undo_read_keeps_a_newer_view_preference(self):
+        self.open_account()
+        self.lua.execute("""
+            NS.SetUnread("One",23,true)
+            NS.Open("news")
+            openMenu(w.newsView)[2].action()
+            openMenu(w.content.folds[1].more)[1].action()
+            assert(NS.NewsCount()==1)
+            openMenu(w.newsView)[3].action()
+            click(w.undo)
+            assert(NS.NewsCount()==2 and w.content.labelCount==0)
+            assert(openMenu(w.newsView)[3].checked and NS.DB.newsLayout=="collapsed")
         """)
 
     def test_mark_all_is_immediate_includes_collapsed_news_and_keeps_archives_separate(self):
@@ -1427,7 +1469,7 @@ class GazetteTests(unittest.TestCase):
             click(w.undo)
             assert(NS.NewsCount()==40 and w.scroll:GetVerticalScroll()==offset)
             assert(w.newsList.rows[34].expanded and not w.manageNews:IsShown())
-            assert(#openMenu(w.newsView)==3)
+            assert(openMenu(w.newsView)[2].checked)
             click(w.newsLogin)
             assert(NS.DB.autoOpen and w.newsLogin.check:IsShown())
             click(w.newsLogin)

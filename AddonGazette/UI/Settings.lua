@@ -55,16 +55,10 @@ function NS.SetupSettings()
     toggle("autoOpen", 290, 44)
     heading(text.newsLayout.label, 82, 298)
     local layout = UI.dropdown(panel, 260, nil, function(_, root)
-        local function choice(value)
-            local entry = text[value]
-            local radio = root:CreateRadio(entry.label, function() return NS.DB.newsLayout == value end,
-                function() NS.SetOption("newsLayout", value) end)
-            radio:SetTooltip(function(tooltip) UI.fillHelp(tooltip, entry.label, entry.tip) end)
-        end
-        choice("automatic")
-        choice("latest")
-        choice("collapsed")
-        choice("all")
+        UI.newsLayoutChoice(root, "automatic")
+        UI.newsLayoutChoice(root, "latest")
+        UI.newsLayoutChoice(root, "collapsed")
+        UI.newsLayoutChoice(root, "all")
     end)
     panel.newsLayout = layout
     layout:SetPoint("TOPLEFT", 296, -104)

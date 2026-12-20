@@ -21,7 +21,7 @@ the account-wide `AddonGazetteDB` variable and the Lua load order.
 | `UI/NewsList.lua` | Shared reader controls and version rows, Daily News row heights and reading position |
 | `UI/Catalog.lua`, `UI/DailyNews.lua`, `UI/Search.lua` | View-specific controls and drawing |
 | `UI/Window.lua` | Window creation, screen bounds, dragging, shared controls and refresh |
-| `UI/Opening.lua` | Travel edition cover, page turn and handoff to the window |
+| `UI/Opening.lua` | Travel edition inkwell, quill, title strokes, page turn and handoff to the window |
 | `UI/Settings.lua`, `UI/Launcher.lua` | Native settings and minimap book |
 | `Core/Diagnostics.lua` | Read-only in-game provider checks in English and German |
 | `GazetteProvider.lua` | Gazette's own localized releases and API v1.1 registration |
@@ -71,6 +71,8 @@ The window's X uses the same local hide path as the slash command. Only
 the minimap settings shortcut checks combat lockdown. Use `UI.hideTooltip`
 with the control that set the tooltip owner, including child controls.
 
+**View** and Settings share the account's `newsLayout` preference. The header
+and radio buttons show that preference even when individual rows are toggled.
 Automatic chooses a layout once per opening, based on unread releases
 across subscribed addons. A saved 1.0 collapse preference becomes
 **Collapse all**. The former latest-only filter becomes **Automatic**.
@@ -99,6 +101,11 @@ German text, the TOC version and its [numeric ID](GENERATION.md#choose-a-release
 Keep earlier entries intact. This module runs during Gazette startup.
 The [starter](../examples/Basic/GazetteProvider.lua) supports independent addons
 that may load before or after Gazette.
+
+Keep the in-game notes and the release draft short. Tell players what
+changed and where to find or disable a new feature. Leave implementation
+details and animation sequences in the development guide. Document workflow
+and API changes in the relevant guides for addon authors.
 
 For provider API changes update the [API reference](API.md), the
 [template](PROVIDER_TEMPLATE.md) and tests for both load orders. Do not
@@ -141,7 +148,9 @@ and [BigWigs guide](BIGWIGS.md) when upgrading the packager.
 
 [Generation](GENERATION.md) uses `tools/gazette`, `tools/generate.py`,
 `tools/sources.py` and `tools/history.py`. Both CLI and Studio use
-`site/changelog.js`. Both the offline and published Studio default to `@stable`.
+`site/changelog.js`. New workflows from both versions of Provider Studio
+follow tested releases through `@stable`. Authors can choose `@v1` for 1.x
+updates or pin a version or commit. Existing workflows can keep their references.
 Keep the six `docs/provider-*.yml` templates and all Markdown examples in sync.
 The editor tests compare the three workflow downloads with their templates.
 Keep third-party Action pins independent from the Gazette reference.
@@ -159,9 +168,10 @@ checks on `main`. It never deploys pull requests or tags.
 The same build produces `dist/pages/addons/index.html`, the project artwork,
 badges, public JSON and CurseForge Markdown. See [directory maintenance](DIRECTORY.md#maintain-the-list)
 for the one-time integration check, artwork and discovery. Keep the original
-verification version and date when an addon updates. Check search, the
-empty result, a badge link, missing images, both themes and narrow screens
-when changing either site's shared navigation.
+verification version and date when an addon updates. Check the client filter,
+search, empty results, missing images, both themes and narrow screens.
+Verify that badge links install Gazette, each card downloads the listed
+addon and lifetime partner downloads appear below the results.
 
 ### Live clients
 
@@ -328,7 +338,10 @@ beta clients are out of scope.
   release is available through version history. Use Back, scroll by
   wheel and drag to the end. Mark all as read in one click, then use Undo.
   Check all four layouts and verify history page size has no effect here.
-- In **View**, select **Show latest**. Use **…** beside a single older version
+- In **View**, select **Show latest**. Check the header, selected radio and
+  Settings after reopening the window and after `/reload`. Change the layout
+  in Settings and confirm the header follows. Repeat with a gamepad on Forever.
+  Use **…** beside a single older version
   and verify it opens the correct menu. Scroll until the row is reused and
   check the old action cannot run. Try both languages and all three text sizes.
   When testing with Gazette and Next!, check that both latest releases and
@@ -366,9 +379,20 @@ beta clients are out of scope.
   See [WoWUIBugs #896](https://github.com/Stanzilla/WoWUIBugs/issues/896).
 - Return with `/gazette` and check that demo actions left live data alone.
   Verify minimap clicks, drag, settings, combat deferral and a late import.
-- Open via the minimap, `/gazette` and login. The travel cover should turn
-  right to left into a continuous spread with a fixed spine. Check for seams
-  at different UI scales. Click, scroll, drag or close mid-turn and verify
+- Open via the minimap, `/gazette` and login. The quill rests in the
+  lower-left inkwell for half a second, then dips twice before leaving
+  at 1.25 seconds. Two drops fall on the way up and spread into rounded
+  splashes. The quill starts writing **Addon Gazette** at 2.48 seconds.
+  The page turns from right to left between 4.75 and 6.75 seconds.
+  Both stains should follow the paper until it turns
+  edge-on and disappear before the inside of the page becomes visible.
+  Check for seams at different UI scales and watch for a jump when the
+  completed title switches to the identical printed cover. The poses in
+  `UI/Opening.lua` and the tiles in `Media/TravelInk.tga` form a pair.
+  `Media/TravelInkwell.tga` contains the bottle, drop and both stains.
+  If it fails to load, the quill should still write the title. If the
+  ink or quill texture is missing, the page should still turn.
+  Click, scroll, drag or close during either phase and verify
   that the window keeps its position and opacity. Reopen immediately, then
   try disabling **Opening animation**. Both should skip the effect.
 - Hover over checkboxes and labels, the four Daily News layouts and the

@@ -25,6 +25,26 @@ def session(client, prepare=""):
     return lua
 
 
+def missing_texture(asset):
+    return """
+        local make=CreateFrame
+        function CreateFrame(...)
+            local frame=make(...)
+            local texture=frame.CreateTexture
+            function frame:CreateTexture(...)
+                local t=texture(self,...)
+                local set=t.SetTexture
+                function t:SetTexture(path)
+                    if type(path)=="string" and path:find("%s") then return false end
+                    return set(self,path)
+                end
+                return t
+            end
+            return frame
+        end
+    """ % asset
+
+
 def login(lua, reload=False):
     lua.execute("""
         local reload=...
@@ -318,6 +338,31 @@ class ClientTests(unittest.TestCase):
             assert(not w.gazettePopup:IsShown())
         """)
 
+    def test_view_survives_reload_with_the_saved_layout_not_the_resolved_mode(self):
+        for client in CLIENTS:
+            with self.subTest(client=client):
+                initial = "AddonGazetteDB={subscriptions={AddonGazette=true}}"
+                lua = session(client, initial)
+                login(lua)
+                lua.execute("""
+                    assert(NS.UI.state.news.mode=="latest" and openMenu(w.newsView)[4].checked)
+                    openMenu(w.newsView)[1].action()
+                    assert(AddonGazetteDB.newsLayout=="latest")
+                """)
+                # Start with a fresh Lua state so in-memory rows cannot preserve the choice.
+                reloaded = session(client, initial)
+                reloaded.globals().AddonGazetteDB.newsLayout = lua.globals().AddonGazetteDB.newsLayout
+                login(reloaded, reload=True)
+                reloaded.execute("""
+                    assert(w.newsView:GetText()=="View  ·  Show latest")
+                    local menu=openMenu(w.newsView)
+                    assert(menu[1].checked and not menu[4].checked)
+                    local stale=menu[3]
+                    selectView(2)
+                    stale.action()
+                    assert(AddonGazetteDB.newsLayout=="latest" and NS.NewsCount()==1)
+                """)
+
     def test_forever_gamepad_reader_actions_avoid_blizzard_menu_focus(self):
         lua = session("Forever", """
             InputUtil={IsGamepadUIEnabled=function() return gamepad end}
@@ -337,8 +382,19 @@ class ClientTests(unittest.TestCase):
                 click(owner)
                 local menu=w.gazettePopup
                 assert(menu:IsShown() and menu.buttons[index]:GetText()==label)
+                if owner==w.newsView then
+                    for i,key in ipairs({"latest","all","collapsed","automatic"}) do
+                        local row=menu.buttons[i]
+                        assert(row.ring:IsShown() and row.dot:IsShown()==(NS.DB.newsLayout==key))
+                    end
+                else
+                    assert(not menu.buttons[index].ring:IsShown() and not menu.buttons[index].dot:IsShown())
+                end
                 click(menu.buttons[index])
                 assert(not menu:IsShown() and not events.GLOBAL_MOUSE_DOWN)
+                if owner==w.newsView then
+                    assert(owner:GetText():find(label,1,true) and not owner.options)
+                end
             end
             pick(w.newsView, 3, "Collapse all")
             assert(not w.newsList.rows[1].expanded)
@@ -357,7 +413,7 @@ class ClientTests(unittest.TestCase):
             assert(not NS.IsMuted(name))
             selectView(1)
             gamepad=false
-            assert(#openMenu(w.newsView)==3 and not w.gazettePopup:IsShown())
+            assert(openMenu(w.newsView)[1].checked and not w.gazettePopup:IsShown())
         """)
 
     def test_forever_gamepad_dismisses_reader_actions_before_row_reuse(self):
@@ -403,7 +459,7 @@ class ClientTests(unittest.TestCase):
         self.check_shared_clients("""
             SlashCmdList.ADDONGAZETTE("demo")
             selectView(1)
-            assert(#openMenu(w.newsView)==3 and not w.gazettePopup)
+            assert(#openMenu(w.newsView)==4 and not w.gazettePopup)
         """, "InputUtil={IsGamepadUIEnabled=function() return true end}")
 
     def test_forever_gamepad_search_filters_labels_and_input_switch(self):
@@ -843,40 +899,178 @@ class ClientTests(unittest.TestCase):
             assert(not NS.IsSubscribed("AddonGazette"))
         """)
 
+    def test_quill_leaves_the_inkwell_and_spills_twice_before_writing(self):
+        for client in CLIENTS:
+            with self.subTest(client=client):
+                lua = session(client)
+                login(lua)
+                lua.execute("""
+                    local p=w.opening
+                    local title=p.title
+                    local well=assert(title.well)
+                    local first,second=unpack(well.blots)
+                    assert(#well.blots==2 and well.back.asset==NS.UI.media.."TravelInkwell.tga")
+                    assert(well.back.layer=="ARTWORK" and well.lip.layer=="OVERLAY")
+                    assert(well.layer.allPoints==title and well.lip.point[2]==well.back)
+                    local function tick(time)
+                        mockTime=100+time
+                        p.scripts.OnUpdate(p)
+                    end
+                    local function start()
+                        local nib=title.pen.vertices[LOWER_LEFT_VERTEX]
+                        assert(title.pen:GetAlpha()==1 and nib[1]<40 and nib[2]<-500)
+                        assert(well.back:GetAlpha()==1 and well.lip:GetAlpha()==1)
+                        assert(not well.drop:IsShown() and not title.ink:IsShown())
+                        assert(not first.region:IsShown() and not second.region:IsShown())
+                        return nib
+                    end
+                    local nib=start()
+                    tick(.5)
+                    local still=start()
+                    assert(nib[1]==still[1] and nib[2]==still[2])
+                    -- Count actual returns into the bottle. The initial
+                    -- resting pose and final departure are not dips.
+                    local raised, dips = false, 0
+                    for frame=31,75 do
+                        tick(frame/60)
+                        local tip=title.pen.vertices[LOWER_LEFT_VERTEX]
+                        assert(math.abs(tip[1]-nib[1])<7 and not well.drop:IsShown())
+                        assert(not title.ink:IsShown() and title.blank:IsShown())
+                        if tip[2]>nib[2]+25 then
+                            raised=true
+                        elseif raised and tip[2]<nib[2]+4 then
+                            raised=false
+                            dips=dips+1
+                        end
+                    end
+                    assert(dips==2 and not raised)
+                    local launch=1.25
+                    tick(launch+.24)
+                    assert(well.drop:IsShown())
+                    local beadY=well.drop.point[5]
+                    tick(launch+.35)
+                    assert(well.drop:IsShown() and not first.region:IsShown())
+                    tick(launch+.43)
+                    assert(well.drop.point[5]<beadY)
+                    tick(launch+.6)
+                    assert(not well.drop:IsShown() and first.region:IsShown() and not second.region:IsShown())
+                    tick(launch+.83)
+                    assert(well.drop:IsShown() and not second.region:IsShown())
+                    tick(launch+1.11)
+                    assert(not well.drop:IsShown() and first.region:IsShown() and second.region:IsShown())
+                    assert(not title.ink:IsShown() and title.blank:IsShown())
+                    assert(first.region.point[5]<second.region.point[5])
+                    local x=first.region.point[4]
+                    tick(title.approach+.27)
+                    assert(title.ink:IsShown() and first.region.point[4]==x)
+                    tick(p.prelude+.72)
+                    assert(first.region:IsShown() and first.region.point[4]<x)
+                    tick(p.prelude+1.2)
+                    assert(not first.region:IsShown() and not second.region:IsShown())
+                    NS.Toggle()
+                    mockTime=mockTime+1
+                    NS.Open()
+                    start()
+                    -- A hitch can skip both impacts. The stains still belong on the page.
+                    mockTime=mockTime+2.5
+                    p.scripts.OnUpdate(p)
+                    assert(first.region:IsShown() and second.region:IsShown() and not well.drop:IsShown())
+                    assert(first.region.point[4]==x)
+                """)
+
+    def test_quill_finishes_the_whole_title_before_the_page_turns(self):
+        for client in CLIENTS:
+            with self.subTest(client=client):
+                lua = session(client)
+                login(lua)
+                lua.execute("""
+                    local p=assert(w.opening, "missing paper layer")
+                    assert(p.independentAlpha and p:IsShown() and w:GetAlpha()==0)
+                    local function tick(time)
+                        mockTime=100+time
+                        p.scripts.OnUpdate(p)
+                    end
+                    local title=assert(p.title)
+                    assert(title:IsShown() and not p.front[1]:IsShown())
+                    assert(title.pen.asset==NS.UI.media.."TravelQuill.tga")
+                    assert(title.ink.asset==NS.UI.media.."TravelInk.tga")
+                    assert(not title.ink:IsShown() and title.blank:IsShown())
+                    tick(.14)
+                    assert(not p.right:IsShown() and p:GetAlpha()>.5 and p:GetAlpha()<.55)
+                    assert(title.approach==2.48 and p.duration==6.75)
+                    tick(title.approach+.05)
+                    assert(title.pen:GetAlpha()==1 and title.ink:IsShown())
+                    local first=title.pen.vertices[LOWER_LEFT_VERTEX][1]
+                    local tiles={}
+                    for n=1,240 do
+                        tick(title.approach+.05+n*.009)
+                        assert(not p.front[1]:IsShown() and not p.right:IsShown() and w:GetAlpha()==0)
+                        assert(title.written:GetWidth()>0)
+                        local total=title.written:GetWidth()
+                        for _,region in ipairs({title.ink,title.blank}) do
+                            if region:IsShown() then
+                                local uv=region.texCoord
+                                assert(0<=uv[1] and uv[1]<uv[2] and uv[2]<=1)
+                                assert(0<=uv[3] and uv[3]<uv[4] and uv[4]<=1)
+                                total=total+region:GetWidth()
+                            end
+                        end
+                        assert(math.abs(total-NS.UI.width/2)<.001, "gap in masthead")
+                        if title.ink:IsShown() then
+                            local uv=title.ink.texCoord
+                            tiles[uv[3]*1024*512+uv[1]*512]=true
+                        end
+                    end
+                    local count=0
+                    for _ in pairs(tiles) do count=count+1 end
+                    assert(count>100 and title.pen.vertices[LOWER_LEFT_VERTEX][1]>first+400)
+                    assert(not title.ink:IsShown() and not title.blank:IsShown())
+                    tick(p.prelude-.001)
+                    assert(title:IsShown() and title.pen:GetAlpha()<.01)
+                    assert(title.well.back:GetAlpha()<.01 and title.well.lip:GetAlpha()<.01)
+                    tick(p.prelude)
+                    assert(not title:IsShown() and p:GetAlpha()==1)
+                    assert(p.front[1]:IsShown() and not p.right:IsShown())
+                """)
+
     def test_paper_moves_around_a_fixed_spine_without_scaling_window_children(self):
         for client in CLIENTS:
             with self.subTest(client=client):
                 lua = session(client, "AddonGazetteDB={scale=0.8,windowX=0.04,windowY=-0.08}")
                 login(lua)
                 lua.execute("""
-                    local p=assert(w.opening, "missing paper layer")
+                    local p=assert(w.opening)
+                    local title=assert(p.title)
                     local x,y,scale=w.point[4],w.point[5],w:GetScale()
-                    assert(p.independentAlpha and p:IsShown() and w:GetAlpha()==0)
-                    assert(not p.right:IsShown())
-                    assert(p.right.asset==NS.UI.media.."TravelSpread.tga" and p.right.texCoord[1]==0.5)
                     local function tick(time)
                         mockTime=100+time
                         p.scripts.OnUpdate(p)
                         assert(w.point[4]==x and w.point[5]==y and w:GetScale()==scale)
                         assert(w:GetWidth()==NS.UI.width and w:GetHeight()==NS.UI.height)
                     end
-                    tick(.06)
+                    tick(.8)
+                    tick(p.prelude)
+                    assert(p.right.asset==NS.UI.media.."TravelSpread.tga" and p.right.texCoord[1]==0.5)
                     assert(p.front[1].asset==NS.UI.media.."TravelCover.tga")
                     assert(p.front[1]:IsShown() and not p.inside[1]:IsShown())
-                    tick(.16)
+                    tick(p.prelude+.72)
                     assert(p.right:IsShown())
                     assert(p.right.gradient[1]=="HORIZONTAL" and p.right.gradient[2]<p.right.gradient[3])
                     assert(p.front[1].vertices[1][1]==0 and p.front[1].vertices[2][1]==0)
                     local edge=p.front[#p.front]
                     assert(edge.vertices[3][1]<0 and edge.vertices[3][2]>0)
                     assert(edge.vertices[4][1]>edge.vertices[3][1],"lower corner should trail")
-                    tick(.26)
+                    tick(p.prelude+1.2)
                     assert(p.inside[1]:IsShown() and not p.front[1]:IsShown())
                     assert(p.inside[1].asset==p.right.asset and p.inside[1].texCoord[2]==0.5)
-                    tick(.36)
+                    tick(p.prelude+1.5)
+                    assert(math.abs(w:GetAlpha()-.5)<.001)
+                    tick(p.prelude+1.64)
                     assert(w:GetAlpha()==1 and p:GetAlpha()>0.8)
                     assert(p.right.gradient[2]>.99)
-                    tick(.45)
+                    tick(p.duration-.001)
+                    assert(p:IsShown() and p:GetAlpha()>0 and p:GetAlpha()<.01)
+                    tick(p.duration)
                     assert(w:GetAlpha()==1 and not p:IsShown())
                     assert(not p.scripts.OnUpdate and not events.GLOBAL_MOUSE_DOWN)
                     NS.Refresh()
@@ -887,48 +1081,73 @@ class ClientTests(unittest.TestCase):
                     click(AddonGazetteMinimapButton)
                     assert(not p:IsShown() and w:GetAlpha()==1, "immediate reopen")
                     NS.Toggle()
-                    mockTime=102
+                    mockTime=mockTime+1
                     click(AddonGazetteMinimapButton)
-                    assert(p==w.opening and p:IsShown() and p.front[1]:IsShown())
+                    assert(p==w.opening and p:IsShown() and title:IsShown() and not p.front[1]:IsShown())
+                    assert(title.blank:IsShown() and not title.ink:IsShown())
+                    mockTime=mockTime+.8
+                    p.scripts.OnUpdate(p)
                     dispatch("GLOBAL_MOUSE_DOWN")
                     assert(not p:IsShown() and w:GetAlpha()==1 and not p.scripts.OnUpdate)
-                    for _,event in ipairs({"drag","scroll","hide"}) do
+                    for _,event in ipairs({"drag","scroll","hide","disable"}) do
                         w:Hide()
                         mockTime=mockTime+2
                         SlashCmdList.ADDONGAZETTE("")
                         assert(p:IsShown())
+                        mockTime=mockTime+p.prelude+.6
+                        p.scripts.OnUpdate(p)
+                        assert(not title:IsShown() and p.front[1]:IsShown())
                         if event=="drag" then w.scripts.OnDragStart(w); w.scripts.OnDragStop(w)
                         elseif event=="scroll" then w.scroll.scripts.OnMouseWheel(w.scroll,-1)
+                        elseif event=="disable" then
+                            NS.DB.skipOpeningAnimation=true
+                            p.scripts.OnUpdate(p)
+                            NS.DB.skipOpeningAnimation=false
                         else w:Hide() end
                         assert(not p:IsShown() and w:GetAlpha()==1 and not events.GLOBAL_MOUSE_DOWN)
                     end
+                    w:Hide()
                     mockTime=mockTime+2
                     w:SetAlpha(.85)
                     NS.Open()
                     assert(p:IsShown())
-                    mockTime=mockTime+.6
+                    mockTime=mockTime+p.duration+.06
                     flush()
                     assert(not p:IsShown() and w:GetAlpha()==.85 and not p.scripts.OnUpdate)
                 """)
 
+    def test_missing_inkwell_keeps_the_original_writing_animation(self):
+        lua = session("Forever", missing_texture("TravelInkwell"))
+        login(lua)
+        lua.execute("""
+            local p=w.opening
+            assert(p.title and not p.title.well and p.duration==4.5)
+            mockTime=100.28
+            p.scripts.OnUpdate(p)
+            assert(p.title.ink:IsShown() and p.title.pen:GetAlpha()==1)
+            mockTime=102.5
+            p.scripts.OnUpdate(p)
+            assert(p.front[1]:IsShown() and not p.title:IsShown())
+        """)
+
+    def test_missing_lettering_keeps_the_two_second_page_turn(self):
+        for asset in ("TravelInk", "TravelQuill"):
+            with self.subTest(asset=asset):
+                lua = session("Forever", missing_texture(asset))
+                login(lua)
+                lua.execute("""
+                    local p=assert(w.opening)
+                    assert(not p.title and p.front[1]:IsShown())
+                    mockTime=101.2
+                    p.scripts.OnUpdate(p)
+                    assert(p.inside[1]:IsShown() and not p.front[1]:IsShown())
+                    mockTime=102
+                    p.scripts.OnUpdate(p)
+                    assert(not p:IsShown() and w:GetAlpha()==1 and not events.GLOBAL_MOUSE_DOWN)
+                """)
+
     def test_disabled_or_unavailable_opening_art_never_hides_the_window(self):
-        for setup in ("AddonGazetteDB={skipOpeningAnimation=true}", """
-            local make=CreateFrame
-            function CreateFrame(...)
-                local frame=make(...)
-                local texture=frame.CreateTexture
-                function frame:CreateTexture(...)
-                    local t=texture(self,...)
-                    local set=t.SetTexture
-                    function t:SetTexture(path)
-                        if type(path)=="string" and path:find("TravelSpread") then return false end
-                        return set(self,path)
-                    end
-                    return t
-                end
-                return frame
-            end
-        """):
+        for setup in ("AddonGazetteDB={skipOpeningAnimation=true}", missing_texture("TravelSpread")):
             lua = session("Forever", setup)
             login(lua)
             lua.execute("""
@@ -1029,7 +1248,7 @@ class ClientTests(unittest.TestCase):
                         click(w.undo)
                         assert(c.labels[4].text==prior.headline and NS.NewsCount()==5)
                         openMenu(w.newsView)[1].action()
-                        assert(c.labelCount==4 and c.foldCount==4 and NS.DB.newsLayout=="automatic")
+                        assert(c.labelCount==4 and c.foldCount==4 and NS.DB.newsLayout=="latest")
                         click(c.folds[3])
                         assert(c.folds[3].preview.text:find("Gamepad") and c.folds[3].count:IsShown())
                         assert(NS.NewsCount()==5)
@@ -1127,7 +1346,7 @@ class ClientTests(unittest.TestCase):
                         assert(not w.newsHeader:IsShown() and NS.NewsCount()==7)
                         selectView(1)
                         assert(w.newsView:IsShown() and w.headline:IsShown() and not w.subscribe:IsShown())
-                        assert(w.newsLogin:IsShown() and not w.newsLogin.template and #openMenu(w.newsView)==3)
+                        assert(w.newsLogin:IsShown() and not w.newsLogin.template and #openMenu(w.newsView)==4)
                         click(w.newsLogin)
                         assert(w.newsLogin.check:IsShown() and NS.DB.autoOpen and NS.NewsCount()==7)
                         assert(c.folds[1].logo:IsShown() and not c.folds[1].row.history)
@@ -1145,7 +1364,7 @@ class ClientTests(unittest.TestCase):
                     assert(w.content.cardCount==4 and NS.UI.state.category=="quests")
                     selectView(1)
                     assert(w.newsList and w.content.foldCount>0)
-                    assert(#openMenu(w.newsView)==3 and not w.newsLogin:IsShown() and w.newsExit:IsShown())
+                    assert(#openMenu(w.newsView)==4 and not w.newsLogin:IsShown() and w.newsExit:IsShown())
                     click(w.content.folds[1])
                     assert(w.newsList.rows[1].expanded and not hasPanelButton(w.content))
                     local menu=openMenu(w.content.folds[1].more)

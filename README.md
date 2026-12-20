@@ -89,6 +89,7 @@ English. The rest of the interface and the demo support English and German.
 Each addon chooses the language of its notes.
 
 Adjust scale and text size in settings. Drag the window to move it.
+Turn off **Opening animation** in settings to open Gazette immediately.
 With **Remember window position** off, closing the window resets its position.
 Version history shows five releases per page by default.
 
@@ -100,7 +101,10 @@ The **Automatic** layout in **Daily News** depends on how many updates are unrea
 | 6–15 | The first addon |
 | 16 or more | All addons start collapsed |
 
-Choose a fixed layout in settings or use **View** to change it for this visit.
+Choose **Show latest**, **Expand all**, **Collapse all** or **Automatic** under
+**View**. The header shows your selection. Gazette remembers it across logins
+and keeps it in sync with Settings. Opening or closing individual rows only
+affects the current visit.
 
 Chat, sound and **Open at login** start disabled. The login
 option also appears in the Daily News footer. It opens the feed at most once

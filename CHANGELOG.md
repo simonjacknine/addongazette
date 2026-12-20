@@ -7,6 +7,65 @@ Addon versions use three numeric components. The provider API has its own versio
 
 ## [Unreleased]
 
+### Changed
+
+- The addon directory now filters by verified WoW client. Badge links offer
+  a direct Gazette install. Each card has a separate download icon for the listed addon.
+  Lifetime partner downloads appear below the results.
+- New Gazette workflows follow tested releases through `@stable`. Choose
+  `@v1` for 1.x updates or keep a fixed version or commit in Provider Studio.
+  Existing workflows can keep their references.
+
+## [1.4.2] - 2026-12-17
+
+### Changed
+
+- Addon authors can mix plain notes, standard categories and custom headings
+  in the same release. Provider Studio, the CLI and the GitHub Action preserve
+  entry order and show each custom heading alongside its notes.
+- Keep a Changelog formatting is optional. In GitHub Actions, use
+  `simonjacknine/addongazette@v1.4.2` in every Gazette step. Set
+  `format-check: strict` on the generation step to reject style warnings.
+- The Lua provider API stays at v1.1. Players keep their saved notes and
+  settings. Existing providers need no migration.
+
+## [1.4.1] - 2026-12-17
+
+### Fixed
+
+- Opening Gazette in WoW Forever no longer changes the tab spacing shared
+  by Blizzard's Talents and Spellbook panels.
+- The window's **X** now closes Gazette directly, including during combat.
+- Right-clicking the minimap icon during combat now tells you to try again
+  after combat. You can still open Gazette and the catalog.
+- Leaving a tab, clicking a catalog entry or dragging the minimap icon
+  keeps tooltips from other controls visible.
+- In WoW Forever, switching between mouse and gamepad dismisses the old
+  reader menu and prevents a stale selection from marking updates as read.
+
+## [1.4.0] - 2026-12-16
+
+### Added
+
+- Choose BigWigs Packager in Provider Studio or use `packager: bigwigs` in
+  the GitHub Action. Prepare a generated or checked-in provider while keeping
+  your existing build and client support.
+- Import the current BigWigs commit changelog. Use a persistent sequence for
+  short version tags, betas and backports.
+- Check every matching ZIP, including NoLib variants, against the trusted
+  provider and each packaged TOC. Report SHA-256 digests and missing modules.
+
+### Changed
+
+- Gazette is an optional CurseForge dependency by default in BigWigs builds.
+  Set `optional-dependency: 'false'` to leave your relations alone. Other
+  uploaders can use the Action's relation output. The addon still works
+  without Gazette installed.
+
+### Fixed
+
+- The directory now checks WoW Forever’s Camelot TOC before the generic TOC.
+
 ## [1.3.1] - 2026-12-16
 
 ### Added
@@ -180,7 +239,10 @@ Addon versions use three numeric components. The provider API has its own versio
   temporary window positions and cancel pending clicks on refreshed rows.
   Search disables outdated results while typing.
 
-[unreleased]: https://github.com/simonjacknine/addongazette/compare/v1.3.1...HEAD
+[unreleased]: https://github.com/simonjacknine/addongazette/compare/v1.4.2...HEAD
+[1.4.2]: https://github.com/simonjacknine/addongazette/compare/v1.4.1...v1.4.2
+[1.4.1]: https://github.com/simonjacknine/addongazette/compare/v1.4.0...v1.4.1
+[1.4.0]: https://github.com/simonjacknine/addongazette/compare/v1.3.1...v1.4.0
 [1.3.1]: https://github.com/simonjacknine/addongazette/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/simonjacknine/addongazette/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/simonjacknine/addongazette/compare/v1.1.1...v1.2.0

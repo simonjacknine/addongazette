@@ -3,6 +3,35 @@
 set -euo pipefail
 
 args=("$GAZETTE_MODE")
+case "${GAZETTE_DEPENDENCY:-true}" in
+  true|false) ;;
+  *) echo "Use true or false for optional-dependency" >&2; exit 2 ;;
+esac
+if [[ -n "${GAZETTE_PACKAGER:-}" ]]; then
+  case "$GAZETTE_MODE" in
+    validate|preview|generate|verify-zip) ;;
+    *) echo "Use packager with generate, validate, preview or verify-zip" >&2; exit 2 ;;
+  esac
+  [[ "$GAZETTE_PACKAGER" == bigwigs ]] || { echo "Unknown packager" >&2; exit 2; }
+  if [[ -n "${GAZETTE_FOLDERS:-}" && "$GAZETTE_MODE" != verify-zip ]]; then
+    echo "Use required-folders on the verify-zip step" >&2
+    exit 2
+  fi
+  if [[ -n "${GAZETTE_SLUG:-}" && "$GAZETTE_SLUG" != addon-gazette ]]; then
+    echo "BigWigs uses the addon-gazette slug" >&2
+    exit 2
+  fi
+  args+=(--packager bigwigs)
+  if [[ -n "${GAZETTE_PKGMETA:-}" ]]; then args+=("--pkgmeta=$GAZETTE_PKGMETA"); fi
+  if [[ "${GAZETTE_DEPENDENCY:-true}" == false ]]; then args+=(--no-optional-dependency); fi
+  if [[ "$GAZETTE_MODE" == validate || "$GAZETTE_MODE" == verify-zip ]]; then
+    if [[ -z "$GAZETTE_TAG" && "${GITHUB_REF_TYPE:-}" == tag ]]; then GAZETTE_TAG="$GITHUB_REF_NAME"; fi
+    if [[ -n "$GAZETTE_TAG" ]]; then args+=("--tag=$GAZETTE_TAG"); fi
+  fi
+elif [[ -n "${GAZETTE_PKGMETA:-}" || -n "${GAZETTE_FOLDERS:-}" ]]; then
+  echo "pkgmeta and required-folders require packager bigwigs" >&2
+  exit 2
+fi
 if [[ "$GAZETTE_MODE" != release-notes && "$GAZETTE_MODE" != lint ]]; then
   if [[ -n "$GAZETTE_TOC" ]]; then args+=("--toc=$GAZETTE_TOC"); fi
   if [[ -n "$GAZETTE_NAME" ]]; then args+=("--name=$GAZETTE_NAME"); fi
@@ -25,7 +54,10 @@ case "$GAZETTE_MODE" in
     ;;
   validate)
     if [[ "$GAZETTE_ALLOW_TRIM" == true ]]; then args+=(--allow-trim); fi
-    args+=("--locale=$GAZETTE_LOCALE" -- "${GAZETTE_PROVIDER:-GazetteProvider.lua}")
+    args+=("--locale=$GAZETTE_LOCALE")
+    if [[ -n "$GAZETTE_PROVIDER" || -z "${GAZETTE_PACKAGER:-}" ]]; then
+      args+=(-- "${GAZETTE_PROVIDER:-GazetteProvider.lua}")
+    fi
     ;;
   release-notes)
     if [[ -z "$GAZETTE_TAG" && "${GITHUB_REF_TYPE:-}" == tag ]]; then GAZETTE_TAG="$GITHUB_REF_NAME"; fi
@@ -70,8 +102,15 @@ case "$GAZETTE_MODE" in
     ;;
   verify-zip)
     if [[ -n "$GAZETTE_PROVIDER" ]]; then args+=("--provider=$GAZETTE_PROVIDER"); fi
-    python3 "$GITHUB_ACTION_PATH/tools/gazette" "${args[@]}" -- "$GAZETTE_ARCHIVE"
-    exit
+    if [[ "${GAZETTE_PACKAGER:-}" == bigwigs ]]; then
+      while IFS= read -r entry; do
+        if [[ -n "$entry" ]]; then args+=("--require-folder=$entry"); fi
+      done <<< "${GAZETTE_FOLDERS:-}"
+      args+=("--locale=$GAZETTE_LOCALE" "--github-output=$GITHUB_OUTPUT" -- "${GAZETTE_ARCHIVE:-.release/*.zip}")
+    else
+      python3 "$GITHUB_ACTION_PATH/tools/gazette" "${args[@]}" -- "$GAZETTE_ARCHIVE"
+      exit
+    fi
     ;;
   *) echo "Unsupported Gazette mode" >&2; exit 2 ;;
 esac

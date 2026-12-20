@@ -1,9 +1,10 @@
 # Generate patch notes at release time
 
-**Addon Gazette 1.3.1 · API v1.1** · [GitHub workflow in Provider Studio](https://simonjacknine.github.io/addongazette/#workflow) · [Ready-to-use workflow](provider-generate.yml) · [Action inputs](../action.yml)
+**Reader 1.4.2 · Provider API v1.1** · [GitHub workflow in Provider Studio](https://simonjacknine.github.io/addongazette/#workflow) · [Ready-to-use workflow](provider-generate.yml) · [Action inputs](../action.yml)
 
-The changelog importer follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/).
-It maps all six standard headings to [API v1.1 change types](API.md#structured-changes).
+The Markdown importer accepts simple lists, categories and a mix of both.
+[Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) is an optional
+template. Its six headings map to [API v1.1 change types](API.md#structured-changes).
 
 Start with [the editable template](../examples/CHANGELOG.md). Write for players,
 put the latest version first, date each release, group related changes and
@@ -16,6 +17,46 @@ Gazette remains optional for players. The generator runs outside WoW.
 Changing the ID of an old release can duplicate it or hide a later update.
 
 [Format checks](#check-the-format) · [Release notes](#generate-github-release-notes) · [Export](#export-markdown) · [Regional aliases](#regional-aliases) · [Drafts and hotfix tags](#drafts-and-hotfix-tags) · [Release and CurseForge workflows](#release-and-curseforge-workflows)
+
+**Already using BigWigs Packager?** [Start with the BigWigs preset](BIGWIGS.md).
+It keeps your version token, prepares the checkout and verifies normal and
+NoLib packages. The standalone workflow below creates its own ZIP.
+
+## Choose an Action version
+
+New [Studio workflows](https://simonjacknine.github.io/addongazette/#workflow)
+and the examples use the same reference for each Gazette step.
+
+```yaml
+- uses: simonjacknine/addongazette@stable
+```
+
+| Reference | What the next build uses |
+| --- | --- |
+| `@stable` (default) | The newest compatible, tested public release. This can include a new major version after compatibility checks. |
+| `@v1` | Compatible updates within the 1.x line only. |
+| `@v1.4.2` | That specific release until you change it. |
+| `@2863392d383ed35a11b04737b9b8bbe2c6c6c49d` | The exact v1.4.2 commit. Choose a reviewed full SHA for reproducible builds or a SHA-only organization policy. |
+| `@main` | Development code, including changes awaiting release. |
+
+The moving tags serve the release files without Gazette’s own `.github/`
+configuration. Their commit message links to the original release commit.
+Use a full release SHA if your workflow requires that exact source tree.
+
+**Already integrated?** You can keep your current workflow. Existing files in
+other repositories never change when Gazette publishes an update. For automatic
+updates, replace only the part after `simonjacknine/addongazette@` with `stable`
+in every Gazette step, including verification and release notes. Keep your
+triggers, BigWigs reference, uploaders, permissions, ID ledger and provider
+files. Switching references does not require migration or new release IDs.
+
+Test the change on a build without uploads. If you are upgrading from before
+v1.4.0, review the [optional CurseForge relation](DIRECTORY.md#optional-curseforge-dependency).
+Set `optional-dependency: 'false'` to skip automatic additions. If you need
+to reproduce a particular build, restore the previous full SHA in all steps.
+
+The Action version is independent of your addon's release number, the WoW
+reader and the [Lua provider API](API.md). [How Gazette verifies updates](DEVELOPMENT.md#action-compatibility)
 
 ## Set up once
 
@@ -84,7 +125,7 @@ the newest entry. On branch builds you can supply `tag` explicitly.
 ```yaml
 - name: Generate the patch notes
   id: gazette
-  uses: simonjacknine/addongazette@66d47ca7fdfa7018fd8f6d12f82c2a7e8090f971
+  uses: simonjacknine/addongazette@stable
   with:
     mode: generate
     changelog: CHANGELOG.md
@@ -95,7 +136,7 @@ the newest entry. On branch builds you can supply `tag` explicitly.
 After your packaging step, compare the exact TOC and Lua bytes in the ZIP.
 
 ```yaml
-- uses: simonjacknine/addongazette@66d47ca7fdfa7018fd8f6d12f82c2a7e8090f971
+- uses: simonjacknine/addongazette@stable
   with:
     mode: verify-zip
     archive: dist/MyAddon.zip
@@ -155,6 +196,39 @@ edits across builds. The numeric formula alone cannot detect changed text.
 
 ## Changelog format
 
+With `source: changelog`, start each release with a level-two version heading.
+Studio, the CLI and the GitHub Action use the same flexible importer by default.
+
+Mixed lists and custom sections are available from v1.4.2. If you are
+upgrading from an earlier release, [choose a compatible Action version](#choose-an-action-version)
+for all Gazette steps. Existing Lua providers keep the same API.
+
+```markdown
+## 1.2.3
+- Updated the map.
+### Added
+- Track nearby quests.
+### Map tools
+- Zoom with the mouse wheel.
+```
+
+In game this produces three entries in source order.
+
+| Type | Text |
+| --- | --- |
+| Changed | Updated the map. |
+| Added | Track nearby quests. |
+| Changed | Map tools · Zoom with the mouse wheel. |
+
+Plain releases keep their `lines`. When the first category has content,
+each opening note becomes a `changed` entry. Each item under a custom heading
+also uses `changed` and includes the heading as a prefix. **These notes are
+visible to players**, including sections named `For addon authors`. Leave
+internal notes outside the imported file. The prefix counts toward the
+2,048-byte limit. The limit of 192 items applies to the whole release.
+
+### Recognized Markdown
+
 | Input | Result |
 | --- | --- |
 | `## [1.10.0] - 2026-12-12` or `## 1.10.0` | One release with an optional calendar date |
@@ -172,9 +246,9 @@ code markers. It skips fenced code, standalone HTML comment blocks, reference
 definitions, `Unreleased` and `Draft` sections. A target excludes later
 versions. Dates describe releases and never decide which build is installed.
 
-Use one style per release. Empty published sections, missing targets,
-duplicate versions, invalid dates, unknown categories and mixed lists
-stop generation with a source location. Keep entries within [API limits](API.md#batch-limits).
+All modes reject empty releases, missing targets, duplicate versions,
+invalid dates and violations of [API limits](API.md#batch-limits).
+The importer reads the full history before applying `history-limit`.
 For a one-time import, choose [Import changelog](https://simonjacknine.github.io/addongazette/#import)
 in Studio. The editor derives IDs from `X.Y.Z` versions. Use **Save project**
 to keep your IDs and profile in a JSON file. Resume with **Open project**.
@@ -191,7 +265,9 @@ existing archives. Keep the affected releases in the source or ledger.
 
 ## Check the format
 
-In Studio choose [Import changelog](https://simonjacknine.github.io/addongazette/#import) → **Use template** → **Check format**.
+In [Import changelog](https://simonjacknine.github.io/addongazette/#import), paste your file
+or choose **Use template**. **Check format** shows warnings without changing your project.
+Select **Strict Keep a Changelog checks** to block imports with warnings.
 You can also [copy the file](../examples/CHANGELOG.md). Replace its example
 links with your repository's comparison URLs.
 
@@ -208,8 +284,14 @@ importer. It does not validate SemVer rules or visit comparison links.
 For non-numeric versions use `--id-strategy sequence` with the CLI.
 
 For `source: changelog`, set the Action input `format-check` or the CLI flag
-`--format-check` on `preview` and `generate`. Choose `off` (default), `warn` or
-`strict`. Strict mode fails on style warnings. Invalid data always fails.
+`--format-check` on `preview` and `generate`.
+
+| Setting | Behavior |
+| --- | --- |
+| `off` (default) | Import flexibly without style warnings. |
+| `warn` | Produce the same provider and report style issues with file and line numbers. |
+| `strict` | Stop on style warnings, including mixed lists, custom categories and missing dates. |
+
 Use Action `mode: lint` to check a file on its own. It reports warnings by
 default and accepts `format-check: strict`.
 
@@ -356,6 +438,10 @@ The new `gazette-migration/` folder contains the following files.
 | `MyAddon/GazetteProvider.lua` | Generated provider checked against the original in both load orders |
 | `.github/workflows/provider-generate.yml` | Read-only packaging workflow with the detected languages and regional aliases |
 
+Review the Gazette reference in the exported workflow. The current CLI
+defaults to `@stable`. An older generator, including the one shipped in
+v1.4.2, can export a fixed SHA. Keep it or opt in to [automatic updates](#choose-an-action-version).
+
 Review the folder before merging it into the repository. Include the two
 hidden directories. Existing output folders are protected. Use
 `--migration-dir another-folder` to export again. The template assumes
@@ -372,7 +458,7 @@ the result. When uploading the folder as an artifact, include hidden files
 from this new folder only. The Action never commits the migration.
 
 ```yaml
-- uses: simonjacknine/addongazette@66d47ca7fdfa7018fd8f6d12f82c2a7e8090f971
+- uses: simonjacknine/addongazette@stable
   id: migrate
   with:
     mode: migrate
@@ -523,6 +609,7 @@ release. Choose a source explicitly. A missing source stops the build.
 | `notes` | A single Markdown body with optional category headings |
 | `github` | Published release event or REST response via `--release-file`, or `gh api` with `--repository owner/repo` |
 | `tag` | Message of the selected annotated Git tag, excluding signatures |
+| `bigwigs` | [One BigWigs-generated Markdown changelog](BIGWIGS.md#use-the-bigwigs-commit-changelog) from `changelog`. Use the 1.4.0 Action or later. |
 | `commits` | Opt-in Conventional Commits from an explicit `--from-tag` up to the target tag |
 
 ```sh
@@ -545,8 +632,8 @@ The GitHub importer recognizes headings such as “What's new” and “Release
 notes”, including emoji prefixes. Standard categories keep their types.
 Custom headings are retained as prefixes on `important` entries. Common web
 sections such as installation, contributors and downloads are skipped.
-Preview the result, especially with a custom release template. The normal
-`changelog` importer rejects unknown change categories.
+Preview the result, especially with a custom release template. The
+[`changelog` importer](#changelog-format) uses `changed` for custom sections.
 
 **Git tags.** Fetch the history with `fetch-depth: 0` in checkout. Create
 annotated tags with `git tag -a v1.10.0 --cleanup=whitespace -F notes.md`

@@ -123,9 +123,7 @@ local function makeFold(c)
         else UI.toggleNewsRow(self.row) end
     end)
     button:SetScript("OnEnter", showDetails)
-    button:SetScript("OnLeave", function(self)
-        if GameTooltip:IsOwned(self) then GameTooltip:Hide() end
-    end)
+    button:SetScript("OnLeave", UI.hideTooltip)
 
     -- The menu is outside the disclosure's hit rectangle. It follows the
     -- pooled button's visibility but never forwards clicks to the parent.
@@ -203,7 +201,8 @@ local function bindRow(row)
     c.foldCount = c.foldCount + 1
     local b = c.folds[c.foldCount] or makeFold(c)
     c.folds[c.foldCount] = b
-    if GameTooltip:IsOwned(b) or GameTooltip:IsOwned(b.more) then GameTooltip:Hide() end
+    UI.hideTooltip(b)
+    UI.hideTooltip(b.more)
     b.row, b.key = row, row.key
     local group = row.kind == "group"
     local separate = group and row.index > 1

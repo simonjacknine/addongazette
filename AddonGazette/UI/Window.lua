@@ -31,18 +31,14 @@ local function showHelp(control)
     GameTooltip:Show()
 end
 
-local function hideHelp(control)
-    if GameTooltip:IsOwned(control) then GameTooltip:Hide() end
-end
-
 -- A button can change its action while the cursor is still over it.
 -- Install hooks once and refresh only the tooltip that belongs to it.
 function UI.setHelp(control, title, description, detail)
     if not control.gazetteHelp then
         control.gazetteHelp = {}
         control:HookScript("OnEnter", showHelp)
-        control:HookScript("OnLeave", hideHelp)
-        control:HookScript("OnHide", hideHelp)
+        control:HookScript("OnLeave", UI.hideTooltip)
+        control:HookScript("OnHide", UI.hideTooltip)
     end
     local help = control.gazetteHelp
     help.title, help.text, help.detail = title, description, detail
@@ -115,6 +111,8 @@ end
 local function createWindow()
     local w = CreateFrame("Frame", "AddonGazetteWindow", UIParent, "PortraitFrameTemplate")
     w:Hide()
+    -- This standalone window can close in combat without going through HideUIPanel.
+    w.CloseButton:SetScript("OnClick", function() w:Hide() end)
     w:SetSize(UI.width, UI.height)
     w:SetFrameStrata("DIALOG")
     w:EnableMouse(true)

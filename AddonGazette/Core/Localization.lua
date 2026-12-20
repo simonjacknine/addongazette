@@ -91,6 +91,7 @@ local de = {
     ["Reset"]="Zurücksetzen",
     ["Left-click to open Gazette"]="Linksklick öffnet Gazette",
     ["Right-click for options"]="Rechtsklick öffnet die Optionen",
+    ["Right-click again after combat to open options."]="Klicke nach dem Kampf erneut mit der rechten Maustaste, um die Optionen zu öffnen.",
     ["Middle-click for the catalog"]="Mittelklick öffnet den Katalog",
     ["Drag to move"]="Ziehen zum Verschieben",
     ["Demo"]="Demo",

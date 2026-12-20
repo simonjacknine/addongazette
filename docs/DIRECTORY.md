@@ -1,16 +1,21 @@
 # Addon Gazette directory
 
-[Browse WoW Forever addons](https://simonjacknine.github.io/addongazette/addons/) · [List your addon](https://github.com/simonjacknine/addongazette/issues/new?template=directory.yml) · [Provider Studio](https://simonjacknine.github.io/addongazette/)
+[Browse addons](https://simonjacknine.github.io/addongazette/addons/) · [List your addon](https://github.com/simonjacknine/addongazette/issues/new?template=directory.yml) · [Provider Studio](https://simonjacknine.github.io/addongazette/)
 
-We check each WoW Forever integration once, when the addon joins the directory.
-**Verified since** shows the version we first checked. **Download** opens the
-current download on CurseForge. The [reader supports five clients](../README.md#install).
-Check the addon's project page for its supported clients.
+Select your WoW client to see addons with a verified Gazette integration for that client.
+You can combine the client with a search and category. Each project appears once.
+The [reader supports five clients](../README.md#install). A missing listing means we
+have yet to confirm an integration for those filters.
+
+**Install Addon Gazette** opens [the reader on CurseForge](https://www.curseforge.com/wow/addons/addon-gazette).
+You'll find it at the top and on the card you reach from a project's badge.
+The download icon on the Next! card downloads Next! itself. If you already have Next!,
+enable both addons, type `/gazette` and select the star next to Next! in the catalog.
 
 ## List your addon
 
-1. Publish a WoW Forever build that includes your [provider](QUICKSTART.md). Enable both addons in game and run `/gazette check MyAddon` with the actual folder name. Look for `ready` and your version.
-2. [Submit two public links](https://github.com/simonjacknine/addongazette/issues/new?template=directory.yml) for the CurseForge project and a release that includes the integration. A CurseForge file or a GitHub release with a game ZIP works. Mention any custom provider path in the notes.
+1. Publish a build that includes your [provider](QUICKSTART.md). Enable both addons in game and run `/gazette check MyAddon` with the actual folder name. Look for `ready` and your version.
+2. [Submit two public links](https://github.com/simonjacknine/addongazette/issues/new?template=directory.yml) for the CurseForge project and a release that includes the integration. A CurseForge file or a GitHub release with a game ZIP works. Mention the clients to check, any separate files per client and any custom provider path in the notes. One shared ZIP is enough if it contains the integration for all requested clients.
 3. After review, open **Details → Copy README badge** on your card. The badge links straight to your entry, even if the project name changes.
 
 **Submit once per addon.** Future releases need no new submission. Handwritten providers are welcome. Use the same form to report a rename, a broken integration or a request to archive the listing. Keep API keys and private links out of the issue. The directory uses public release information. It collects no player or installation data.
@@ -20,12 +25,13 @@ Check the addon's project page for its supported clients.
 In Provider Studio, open **GitHub workflow → List your addon after publishing** and enter your numeric CurseForge project ID. For an existing [workflow](GENERATION.md), add the last two inputs below to a successful `validate`, `generate` or `verify-zip` step. Replace the sample ID with your own.
 
 ```yaml
-- uses: simonjacknine/addongazette@66d47ca7fdfa7018fd8f6d12f82c2a7e8090f971
+- uses: simonjacknine/addongazette@stable
   id: check
   with:
     mode: verify-zip
     archive: dist/MyAddon.zip
     toc: dist/MyAddon/MyAddon.toc
+    gazette-curseforge-slug: addon-gazette
     directory-registration: 'true'
     curseforge-project-id: '123456'
 ```
@@ -36,9 +42,23 @@ Once listed, you can remove the two directory inputs. Keep your usual provider a
 
 ## Optional CurseForge dependency
 
-Once Gazette has a public CurseForge project, add **Addon Gazette** as an **Optional Dependency** on your addon's compatible files. A project-wide default applies to all files, so use it only if all of them support Gazette. This also helps players find your addon under **Relations → Dependents**. Players can keep using your addon without Gazette.
+[Addon Gazette](https://www.curseforge.com/wow/addons/addon-gazette) uses
+project ID `1870178` and slug `addon-gazette`. Players can keep using your
+addon without Gazette. In [BigWigs mode](BIGWIGS.md), the 1.4.0 Action
+adds the optional relation to the working copy of the metadata by default.
+For manual builds you can also include it in your own `.pkgmeta`.
 
-If you automate uploads, set `gazette-curseforge-slug` on the check step to Gazette's published slug. It is separate from **your** numeric project ID. Pass the `curseforge-relation` output through an environment variable to your uploader.
+```yaml
+optional-dependencies:
+  - addon-gazette
+```
+
+With a custom uploader, use the 1.4.0 Action or later. It returns
+`curseforge-relation` by default on `generate`, `validate` and `verify-zip`.
+Earlier revisions require `gazette-curseforge-slug: addon-gazette`.
+Use `optional-dependency: 'false'` to suppress the output and any automatic
+addition. This preserves manually configured relations. The directory
+submission link remains opt-in.
 
 ```yaml
 env:
@@ -62,31 +82,40 @@ For an existing file, preserve its current relations and include `fileID` when c
 
 ## Verification
 
-**Verified since 1.0.1** means we confirmed Gazette support in version **1.0.1** when adding the project. Support may have started earlier. We do not retest each update. **Details** shows the full name and description, the original check date, the release sources and a command to check your installed copy.
+**Verified since 1.0.1** means we confirmed Gazette support in version **1.0.1**. With a client selected, the version refers to that client. With all clients selected, the card shows the first check for the project. Support may have started earlier. We do not retest each update. **Details** shows each client's version, date and release sources along with a command to check your installed copy.
 
-**Download** always uses `https://www.curseforge.com/wow/addons/<slug>/download/`. CurseForge chooses the file. If an author publishes on GitHub first, CurseForge may still offer an older build. Check the version and game client on the project page if the addon is missing from Gazette.
+The download icon links to `https://www.curseforge.com/wow/addons/<slug>/download/`. Its tooltip and screen reader label name the addon. The client filter narrows the listing. CurseForge chooses the file. If an author publishes on GitHub first, CurseForge may still offer an older build. Check the version and game client on the project page if the addon is missing from Gazette.
 
 For the initial three projects we inspected the GitHub game ZIPs, checked their SHA-256 digests and compared filenames, versions and flavor with their CurseForge file pages. That comparison alone does not establish byte equality. A TOC marker, an Action reference or an optional dependency is a discovery hint. Confirm the provider itself before listing an addon.
 
 ## Maintain the list
 
-For a new submission, download the public WoW Forever game ZIP and inspect it locally.
+Inspect the public game ZIP once per requested client. Omitting `--client` keeps the original WoW Forever check.
 
 ```sh
-python3 tools/audit_directory.py --verify-zip MyAddon.zip --folder MyAddon
+python3 tools/audit_directory.py --verify-zip MyAddon.zip --folder MyAddon --client wow
 ```
 
-This offline check reads the TOC and `GazetteProvider.lua`, looks for interface 16001, registration and pending queue support, and reports the version and SHA-256 digest. It never executes addon Lua. Inspect the provider and registration path before accepting the entry. Review custom layouts manually.
+| Client name in the directory | `--client` | TOC suffix |
+| --- | --- | --- |
+| Retail | `wow` | Mainline |
+| Classic Era / Hardcore | `wow_classic_era` | Vanilla or Classic |
+| Burning Crusade Classic Anniversary | `wow_anniversary` | TBC or BCC |
+| Mists of Pandaria Classic | `wow_classic` | Mists |
+| WoW Forever | `wowf` | Camelot |
 
-- Edit [addons.json](../site/addons/addons.json). Reuse the numeric `projectId` across renames. Record the current slug, exact technical folder, category, short description and `WoW Forever` flavor.
+The offline check prefers the client TOC (for example `MyAddon_Mainline.toc` or `MyAddon-Mainline.toc`) and falls back to `MyAddon.toc`. Conflicting aliases require review. It checks the [current client interface](../tools/clients.py), the provider entry, registration and pending queue and reports the version and SHA-256 digest. It never executes addon Lua. Review the registration path and custom layouts manually. Confirm each client from the actual package before listing it.
+
+- Edit [addons.json](../site/addons/addons.json). Reuse the numeric `projectId` across renames. Record the current slug, exact technical folder, category, short description and first verified client name in `flavor`.
 - Set `version` and `checkedOn` to the version and UTC date of the first successful review. Record the original CurseForge `fileId`, a `github` block with repository, tag, game ZIP name and SHA-256 digest, or both. These fields document the original review. Leave them unchanged when new releases ship. Only the project slug determines the download URL.
+- Add other verified clients to `additionalChecks` on the same project. Each entry has a nonempty `flavors` array of client names, `version`, `checkedOn` and its own `fileId` or `github` evidence. Group clients only when the same release evidence covers them. Each client may appear once across all checks, including the original `flavor`. See Next! in the source file for an example.
 - Only use the project's original artwork from CurseForge or GitHub when available for redistribution. Save the original bytes as `site/addons/images/PROJECT_ID.png` (or the matching JPEG or WebP extension) and record `image.source` and `image.sha256`. Place any required license notice alongside it as `PROJECT_ID.LICENSE.txt`. The build publishes both files together. Omit `image` entirely if unavailable.
 - Use `verified` for a confirmed integration, `review` for unresolved discrepancies or `archived` for dropped support. Only verified entries receive download links, badges and a place in the count and CurseForge list. Existing links use `#addon-PROJECT_ID`.
 - Run `python3 tools/build.py` and review `dist/pages/addons/`. The [provider checks](../.github/workflows/providers.yml) publish the rebuilt Studio and directory from approved changes on `main`. Copy the [generated Markdown](https://simonjacknine.github.io/addongazette/addons/CurseForge.md) into the CurseForge description or use the permanent directory link.
 
 ### Directory totals
 
-The two badges count verified projects and their combined lifetime CurseForge downloads across all versions and game clients. Each project ID counts once. Searching or filtering changes only the result count. The total includes downloads from before an addon added Gazette support.
+The header counts verified projects. **About these numbers** below the results shows their combined lifetime CurseForge downloads across all versions and clients, including downloads before Gazette support. Each project ID counts once. Filters change the result count while both totals stay global. These figures cannot tell us how many players installed Gazette.
 
 [Provider checks](../.github/workflows/providers.yml) refreshes the counts on pushes to `main` and daily at 05:17 UTC. The build reads each project's `downloads.total` from [CFWidget](https://cfwidget.com/#api) and publishes a [dated snapshot](https://simonjacknine.github.io/addongazette/addons/downloads.json). The date records when we retrieved the data. CFWidget may cache the underlying counts. Visitors make no requests to CFWidget.
 

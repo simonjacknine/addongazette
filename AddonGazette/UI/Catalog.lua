@@ -93,9 +93,14 @@ local function statusLine(name)
     return #NS.Releases(name) > 0 and L("Archived") or L("Inactive")
 end
 
-local function hideTooltip(card)
+local function leaveCard(card)
     card.backplate:SetAlpha(shared and 0 or 0.25)
-    if GameTooltip:IsOwned(card) or GameTooltip:IsOwned(card.star) then GameTooltip:Hide() end
+    UI.hideTooltip(card)
+end
+
+local function clearCard(card)
+    leaveCard(card)
+    UI.hideTooltip(card.star)
 end
 
 local function addCard(name, installed)
@@ -145,8 +150,8 @@ local function addCard(name, installed)
             card.textSubscription = true
         end
         card.star:SetPoint("RIGHT", -8, 0)
-        UI.setPageClick(card.star, function()
-            GameTooltip:Hide()
+        UI.setPageClick(card.star, function(self)
+            UI.hideTooltip(self)
             UI.subscribe(card.addon)
         end)
         card.star:SetScript("OnEnter", function(self)
@@ -154,9 +159,9 @@ local function addCard(name, installed)
             GameTooltip:SetText(L(NS.IsSubscribed(card.addon) and "Pause subscription" or "Subscribe"))
             GameTooltip:Show()
         end)
-        card.star:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        card.star:SetScript("OnLeave", UI.hideTooltip)
         UI.setPageClick(card, function(self)
-            GameTooltip:Hide()
+            UI.hideTooltip(self)
             UI.navigate("catalog", self.addon)
         end)
         card:SetScript("OnEnter", function(self)
@@ -176,13 +181,13 @@ local function addCard(name, installed)
             if profile and profile.description then GameTooltip:AddLine(safe(profile.description), 1, 1, 1, true) end
             GameTooltip:Show()
         end)
-        card:SetScript("OnLeave", hideTooltip)
-        card:SetScript("OnHide", hideTooltip)
+        card:SetScript("OnLeave", leaveCard)
+        card:SetScript("OnHide", clearCard)
         c.cards[index] = card
     end
     local column, row = (index-1) % 2, math.floor((index-1)/2)
     card:SetPoint("TOPLEFT", c, "TOPLEFT", inset + column*(width+24), -c.offset-row*step)
-    if card.addon and card.addon ~= name then hideTooltip(card) end
+    if card.addon and card.addon ~= name then clearCard(card) end
     card:SetEnabled(not installed)
     card.star:SetShown(not installed)
     card.star:SetEnabled(not installed)

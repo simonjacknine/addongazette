@@ -92,7 +92,7 @@ class Store:
     def __init__(self, path, branch):
         self.path, self.branch, self.head, self.before = path, branch, None, None
         if branch:
-            if not re.fullmatch(r"gazette-state/[A-Za-z0-9_-]+", branch):
+            if not re.fullmatch(r"gazette-state/!*[A-Za-z0-9_-]+", branch):
                 raise ValueError("State branch must use gazette-state/NAME")
             self.ref = "refs/heads/" + branch
             found = git("ls-remote", "--refs", "origin", self.ref).split()

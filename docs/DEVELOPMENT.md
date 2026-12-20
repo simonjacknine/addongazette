@@ -61,6 +61,16 @@ plain buttons in this mode. Native menu generation still supplies the
 closed field's text. The local list reuses up to eight buttons and starts
 on the page containing the selected item.
 
+For native reader menus on Forever, each button can supply an empty child
+frame as the menu owner. Switching input hides that child and invalidates
+pending actions. [Blizzard's menu manager](https://github.com/Gethe/wow-ui-source/blob/28a0b3411eda620d36866662e04400b8d27cdd2f/Interface/AddOns/Blizzard_Menu/Menu.lua#L2543-L2554)
+dismisses the menu on its next update. This avoids an explicit close from
+Gazette during the switch. Keep the owner check when reusing rows.
+
+The window's X uses the same local hide path as the slash command. Only
+the minimap settings shortcut checks combat lockdown. Use `UI.hideTooltip`
+with the control that set the tooltip owner, including child controls.
+
 Automatic chooses a layout once per opening, based on unread releases
 across subscribed addons. A saved 1.0 collapse preference becomes
 **Collapse all**. The former latest-only filter becomes **Automatic**.
@@ -101,7 +111,7 @@ Lupa, Git and Node.js 20+. The Git tests use temporary local repositories.
 
 ```sh
 python3 -m venv .venv
-.venv/bin/python -m pip install -r tests/requirements.txt
+.venv/bin/python -m pip install -r tests/ci-requirements.txt
 .venv/bin/python -m unittest discover -s tests -v
 node --test tests/generator.test.js
 ```
@@ -109,13 +119,32 @@ node --test tests/generator.test.js
 Set `GAZETTE_NEXT_ADDON_DIR` to the Next! addon directory to include its
 real localized patch notes. See the [API test instructions](API.md#testing).
 
+The directory browser tests run against the generated HTML entirely offline.
+They use Chrome or Chromium on the system path. If neither is installed, run
+`.venv/bin/python -m playwright install chromium` once. To run just the
+directory checks, use `.venv/bin/python -m unittest discover -s tests -p 'test_directory*.py' -v`.
+
+### Test BigWigs packaging locally
+
+Set `BIGWIGS_RELEASE_SH` to the absolute path of the original
+[v2.7.0 release.sh](https://github.com/BigWigsMods/packager/blob/01e8631a69c69d7654c788d152630d5fed9e3812/release.sh).
+On Linux with Bash, Git and zip installed, run
+`.venv/bin/python -m unittest discover -s tests -p 'test_bigwigs*.py' -v`.
+The integration tests check the script's SHA-256, use disposable local
+repositories and disable uploads. Two tests apply the experimental
+[pre-upload patch](bigwigs-pre-upload.patch) to a temporary copy.
+CI fetches the pinned script and checks its digest before running the suite.
+Update the revision and checksum together in the workflow, Studio, tests
+and [BigWigs guide](BIGWIGS.md) when upgrading the packager.
+
 ### Build the examples and provider editor
 
 [Generation](GENERATION.md) uses `tools/gazette`, `tools/generate.py`,
 `tools/sources.py` and `tools/history.py`. Both CLI and Studio use
-`site/changelog.js`. When updating Action pins, keep `site/workflow.js`,
-[the example workflow](provider-generate.yml) and the documentation in sync.
-The editor tests compare the downloaded default workflow with the example.
+`site/changelog.js`. Both the offline and published Studio default to `@stable`.
+Keep the six `docs/provider-*.yml` templates and all Markdown examples in sync.
+The editor tests compare the three workflow downloads with their templates.
+Keep third-party Action pins independent from the Gazette reference.
 
 Run `python3 tools/build.py` from the root to build the runtime ZIP, the
 example archive and `dist/pages/index.html`. Open the resulting HTML file
@@ -140,7 +169,7 @@ when changing either site's shared navigation.
 and publisher. Check Blizzard's live feeds before shipping. The links below
 use the US endpoint, which includes rows for other regions.
 
-| Target | Product | Build checked 2026-12-15 | Interface | CurseForge type |
+| Target | Product | Build checked 2026-12-17 | Interface | CurseForge type |
 | --- | --- | --- | --- | --- |
 | Retail | [wow](https://us.version.battle.net/v2/products/wow/versions) | 12.1.7.71423 | 120107 | 517 |
 | Classic Era and Hardcore | [wow_classic_era](https://us.version.battle.net/v2/products/wow_classic_era/versions) | 1.15.9.71313 | 11509 | 67408 |
@@ -164,6 +193,63 @@ and [Forever](https://github.com/Gethe/wow-ui-source/blob/733304ddcbc8d5253be566
 exports. The tests cover the native Classic action button frames and the
 fallback controls used when atlas artwork is missing. Verify actual artwork,
 input and layout in game.
+
+### Action compatibility
+
+Keep all existing input names, defaults, output names and meanings. Add new
+behavior behind optional inputs. Preserve provider IDs, translations and
+existing loader and packaging behavior. Test older workflows before tagging.
+The [original public contract](../tests/action-v1.4.2.json) covers v1.4.2.
+Only CI needs PyYAML. Addon authors keep the same runtime dependencies.
+
+[Gazette Action tags](../.github/workflows/action-channels.yml) runs after
+publication. It accepts public stable `vX.Y.Z` and `vX.Y.Z-hotfix` releases
+starting with v1.4.2, requires successful **Provider checks** for that tag
+and commit, then checks the manifest against the baseline and the live
+references it would move. Keep breaking interfaces out of `stable`.
+A new major can use a separate interface while keeping old callers working.
+
+Each channel points to a reproducible, parentless Action snapshot.
+It reuses the release's Git trees and files except for `.github/`, which
+contains the repository's own workflows and project metadata. The Actions
+token needs no permission to edit workflows. Both jobs independently derive
+the snapshot SHA from the release commit, tag and timestamp. The commit
+message links to the source. Full release tags still point to the source.
+
+The highest eligible version updates `stable`. The latest version within a
+major updates only its own major tag, so a later 1.x fix cannot replace a
+2.x stable build. A hotfix follows its base version. The write job rechecks
+the plan and pushes all changes atomically with explicit leases. Never move
+a full version tag. The release builder listens only to full version tags.
+
+To inspect or initialize an existing release, open **Actions → Gazette Action
+tags → Run workflow** on `main`. Choose `check` with a released tag, inspect
+the summary, then choose `promote` for that tag. An up-to-date channel needs
+no writes. A separate read-only job builds a sample with `@stable` and
+verifies the ZIP with `@v1`. Neither operation creates a release or uploads
+to CurseForge.
+
+### Roll back Action tags
+
+1. Confirm which version currently serves the affected workflows. Run
+   `git fetch --no-tags origin refs/tags/stable` and inspect the source
+   link with `git log -1 --format=%B FETCH_HEAD`. Repeat for the relevant
+   major tag. The snapshot SHA differs from the release commit SHA.
+2. Run **Gazette Action tags** on `main` with `operation=check`, the earlier
+   verified destination in `tag`, and the affected release in `expected`.
+   Check the proposed references and commits in the run summary.
+3. Repeat with `operation=rollback` and the same two tags. Only aliases
+   still on the expected release can move. A rollback within one major
+   can restore both `stable` and that major. A rollback across majors
+   restores only `stable`. No major tag ever points at a different major.
+4. Verify the remote tags again and run a workflow without uploads. If the
+   older release lacks inputs or outputs used on the current channel, publish
+   a compatible fix instead. This guard also applies to changed defaults.
+
+Rollback does not edit release ZIPs, fixed tags or caller repositories.
+A fresh, higher compatible release resumes automatic promotion. To restore
+the latest release intentionally, use a new `promote` dispatch. Rerunning
+an old release event cannot reverse a rollback.
 
 ### Publish Addon Gazette to CurseForge
 
@@ -247,6 +333,26 @@ beta clients are out of scope.
   check the old action cannot run. Try both languages and all three text sizes.
   When testing with Gazette and Next!, check that both latest releases and
   the two earlier-update links fit in the default window.
+- On WoW Forever, start with only Gazette enabled and `/reload`. Open
+  `/gazette` before opening Talents or the Spellbook. Close Gazette and
+  use the Talents key binding. Check for blocked `PlayerSpellsFrame` size
+  changes, then switch to the Spellbook and back. Repeat after a reload
+  with Talents opened first. Verify the catalog icons, selection glow and
+  filters in both orders. If a warning appears, capture
+  `/gazette check AddonGazette` before reloading. See [issue #9](https://github.com/simonjacknine/addongazette/issues/9).
+- Open a reader menu and close the window with the X. Repeat in combat.
+  Check that the menu disappears and the window reopens. Also try Esc
+  and `/gazette` with no menu or edit box focused. Right-click the minimap
+  icon during combat and check for a localized hint. Settings should stay
+  closed until another right-click after combat. Test the other buttons
+  and drag while in combat.
+- Move between a catalog card and its star. Check that the latest tooltip
+  stays up and disappears on leaving its owner. Repeat while dragging the
+  minimap icon and moving between tabs.
+- On WoW Forever, open **…** in Daily News with the mouse, switch to
+  gamepad with the menu open and immediately scroll or close the window.
+  Repeat in reverse and in combat. Check the unread count, reopen the
+  menu and verify that the controller still has focus without a warning.
 - On WoW Forever, enable the gamepad UI and start with `/reload`. In demo
   Daily News, use the gamepad cursor to select all three **View** actions.
   Try **…** and **Subscribed** in version history. Open each Search dropdown.

@@ -39,18 +39,22 @@ def package(
     interface="16001",
     entry="GazetteProvider.lua",
     code="error('do not run')\nAddonGazette.Register()\nlocal q = AddonGazettePendingV1",
+    toc_name="Sample.toc",
+    extra_tocs=(),
 ):
     data = io.BytesIO()
     with zipfile.ZipFile(data, "w") as archive:
         archive.writestr(
-            "Sample/Sample.toc", f"## Interface: {interface}\n## Version: {version}\n{entry}\n"
+            f"Sample/{toc_name}", f"## Interface: {interface}\n## Version: {version}\n{entry}\n"
         )
+        for name, manifest in extra_tocs:
+            archive.writestr(f"Sample/{name}", manifest)
         archive.writestr("Sample/GazetteProvider.lua", code)
     return data.getvalue()
 
 
 class DirectoryBuild(unittest.TestCase):
-    def test_header_totals_cover_the_verified_directory_even_without_js(self):
+    def test_lifetime_downloads_explained_below_results_even_without_js(self):
         projects = [
             project(),
             project(projectId=11, status="review"),
@@ -67,14 +71,86 @@ class DirectoryBuild(unittest.TestCase):
             html = directory.render(out)
             header = html.split('<div class="filters"')[0]
             self.assertIn("<strong>2</strong> supported addons", header)
-            self.assertIn("<strong>3,499</strong> downloads", header)
-            self.assertIn("16 Dec 2026", header)
+            self.assertNotIn("3,499", header)
+            below = html.split("</article>")[-1]
+            self.assertIn("<strong>3,499</strong> lifetime CurseForge downloads", below)
+            self.assertIn("before Gazette support", below)
+            self.assertIn("16 Dec 2026", below)
             self.assertEqual(json.loads((out / "downloads.json").read_text()), snapshot)
             del snapshot["projects"]["13"]
-            header = directory.render(out).split('<div class="filters"')[0]
-            self.assertIn("<strong>2</strong> supported addons", header)
-            self.assertNotIn("<strong>999</strong>", header)
-            self.assertIn("Downloads unavailable", header)
+            html = directory.render(out)
+            self.assertIn("<strong>2</strong> supported addons", html)
+            self.assertNotIn("<strong>999</strong>", html)
+            self.assertIn("Downloads unavailable", html)
+
+    def test_reader_install_and_named_partner_download_icon_have_distinct_destinations(self):
+        projects = [project(name="Map & Guide"), project(projectId=11, status="review"),
+                    project(projectId=12, status="archived")]
+        with tempfile.TemporaryDirectory() as tmp, patch.object(directory, "load", return_value=projects):
+            html = directory.render(Path(tmp))
+            intro, active, review, archived = html.split("<article ")
+            install = 'href="https://www.curseforge.com/wow/addons/addon-gazette"'
+            for block in (intro, active):
+                self.assertIn(install, block)
+                self.assertIn("Install Addon Gazette", block)
+            self.assertIn("#addon-10)", active)
+            self.assertIn('href="https://www.curseforge.com/wow/addons/sample/download/"', active)
+            download = active.split('<a class="download"', 1)[1].split("</a>", 1)[0]
+            self.assertIn('aria-label="Download Map &amp; Guide on CurseForge"', download)
+            self.assertIn('title="Download Map &amp; Guide on CurseForge"', download)
+            self.assertIn('href="#download-icon"', download)
+            self.assertNotIn(">Download", download)
+            for block in (review, archived):
+                card = block.split("</article>")[0]
+                self.assertNotIn(install, card)
+                self.assertNotIn("/download/", card)
+                self.assertNotIn("Copy README badge", card)
+            markdown = (Path(tmp) / "CurseForge.md").read_text()
+            self.assertIn("[Download Map &amp; Guide](https://www.curseforge.com/wow/addons/sample/download/)", markdown)
+
+    def test_one_card_can_show_different_verified_releases_by_client(self):
+        extra = {"flavors": ["Retail", "Classic Era / Hardcore"], "version": "2.0.0",
+                 "checkedOn": "2026-12-17", "fileId": 35}
+        item = project(additionalChecks=[extra])
+        with tempfile.TemporaryDirectory() as tmp, patch.object(directory, "load", return_value=[item]):
+            html = directory.render(Path(tmp))
+            self.assertEqual(html.count('id="addon-10"'), 1)
+            self.assertIn("<strong>1</strong> supported addon", html)
+            card = html.split("<article ")[1].split("</article>")[0]
+            summary, details = card.split("<details>")
+            self.assertIn("WoW Forever", summary)
+            self.assertIn("Retail", summary)
+            self.assertIn("Classic Era", summary)
+            self.assertNotIn("Mists", summary)
+            self.assertIn("1.0.0", details)
+            self.assertIn("2.0.0", details)
+            self.assertIn("17 Dec 2026", details)
+            for file_id in (20, 35):
+                self.assertIn(f'href="https://www.curseforge.com/wow/addons/sample/files/{file_id}"', details)
+            self.assertIn("Retail", (Path(tmp) / "CurseForge.md").read_text())
+
+    def test_accepts_non_forever_projects_and_checks_shared_by_multiple_clients(self):
+        extra = {"flavors": ["WoW Forever", "Mists of Pandaria Classic"], "version": "2.0.0",
+                 "checkedOn": "2026-12-17", "fileId": 35}
+        item = project(flavor="Retail", additionalChecks=[extra])
+        try:
+            result = directory.validate([item])
+        except ValueError as exc:
+            self.fail(str(exc))
+        self.assertEqual(result, [item])
+
+    def test_every_additional_client_needs_unique_valid_evidence(self):
+        extra = {"flavors": ["Retail"], "version": "2.0.0", "checkedOn": "2026-12-17", "fileId": 35}
+        for checks in (
+            None, {}, [], [None], [extra, extra], [dict(extra, flavors=["WoW Forever"])],
+            [dict(extra, flavors=["Retail", "Retail"])], [dict(extra, flavors=["Unknown"])],
+            [dict(extra, flavors=[])], [dict(extra, flavors="Retail")], [dict(extra, flavors=[{}])],
+            [dict(extra, fileId=True)], [dict(extra, github={})], [dict(extra, unexpected="x")],
+            [dict(extra, checkedOn="2026-02-29")], [dict(extra, version="<invalid>")],
+            [{k: v for k, v in extra.items() if k != "fileId"}],
+        ):
+            with self.subTest(checks=checks), self.assertRaises(ValueError):
+                directory.validate([project(additionalChecks=checks)])
 
     def test_full_card_text_remains_available_in_details(self):
         item = project(name="A & B " * 12 + "Plugin", description="A < B & C " * 17 + "end")
@@ -157,7 +233,7 @@ class DirectoryBuild(unittest.TestCase):
             {"projectId": True},
             {"fileId": -4},
             {"slug": "bad/path"},
-            {"flavor": "Retail"},
+            {"flavor": "Unknown"},
             {"status": "whatever"},
             {"checkedOn": "2026-02-29"},
             {"folder": "AddonGazette"},
@@ -239,6 +315,37 @@ class DirectoryAudit(unittest.TestCase):
             with self.assertRaises(audit.Review):
                 audit.inspect_zip(payload, "Sample")
 
+    def test_bigwigs_forever_manifests_with_and_without_a_fallback(self):
+        retail = "## Interface: 120107\n## Version: 1.0.0\nMain.lua\n"
+        for name in ("Sample_Camelot.toc", "Sample-Camelot.toc"):
+            for others in ((), (("Sample.toc", retail), ("Sample_Mists.toc", "## Interface: 50504"))):
+                with self.subTest(name=name, others=others):
+                    payload = package("v1.2.3", toc_name=name, extra_tocs=others)
+                    self.assertEqual(audit.inspect_zip(payload, "Sample"), "v1.2.3")
+                    self.assertEqual(audit.curseforge_zip_signal(payload), "provider found")
+
+    def test_forever_manifest_shadows_fallback_even_if_missing_a_provider(self):
+        for text in (
+            "## Interface: 16001\n## Version: 1.1.0\nMain.lua\n",
+            "## Interface: 120107\n## Version: 1.1.0\nGazetteProvider.lua\n",
+        ):
+            payload = package(extra_tocs=[("Sample_Camelot.toc", text)])
+            with self.assertRaises(audit.Review):
+                audit.inspect_zip(payload, "Sample")
+            self.assertIsNone(audit.curseforge_zip_signal(payload))
+        payload = package(toc_name="Sample_Mists.toc")
+        with self.assertRaises(audit.Review):
+            audit.inspect_zip(payload, "Sample")
+        self.assertIsNone(audit.curseforge_zip_signal(payload))
+
+    def test_ambiguous_forever_manifests_require_review(self):
+        for name in ("Sample-Camelot.toc", "Sample_camelot.toc"):
+            payload = package(toc_name="Sample_Camelot.toc", extra_tocs=[(name, "")])
+            with self.assertRaises(audit.Review):
+                audit.inspect_zip(payload, "Sample")
+            with self.assertRaises(audit.Review):
+                audit.curseforge_zip_signal(payload)
+
     def test_curseforge_discovery_needs_no_repository_or_relation_and_deduplicates(self):
         release = dict(self.cf, downloadUrl="https://mediafilez.forgecdn.net/files/0/21/Sample.zip")
         mod = {"id": 10, "slug": "quiet-addon", "latestFiles": [release]}
@@ -312,6 +419,33 @@ class DirectoryAudit(unittest.TestCase):
             gh.assert_not_called()
             cf.assert_not_called()
             self.assertEqual(list(Path(tmp).iterdir()), [path])
+
+    def test_intake_checks_the_selected_clients_manifest_and_interface(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "Sample.zip"
+            args = ["--verify-zip", str(path), "--folder", "Sample", "--client"]
+            for product, suffix, interface, name in (
+                ("wow", "Mainline", "120107", "Retail"),
+                ("wow_classic_era", "Vanilla", "11509", "Classic Era / Hardcore"),
+                ("wow_anniversary", "TBC", "20506", "Burning Crusade Classic Anniversary"),
+                ("wow_classic", "Mists", "50504", "Mists of Pandaria Classic"),
+                ("wowf", "Camelot", "16001", "WoW Forever"),
+            ):
+                with self.subTest(product=product), patch("sys.stderr", new_callable=io.StringIO):
+                    path.write_bytes(package(interface=interface, toc_name=f"Sample_{suffix}.toc"))
+                    with patch("sys.stdout", new_callable=io.StringIO) as output:
+                        try:
+                            audit.main([*args, product])
+                        except SystemExit as exc:
+                            self.fail(f"Valid package rejected for {product} ({exc})")
+                        self.assertIn(name, output.getvalue())
+                    # A specific manifest that omits Gazette takes precedence over a valid generic one.
+                    bad = f"## Interface: {interface}\n## Version: 1.0.0\nOther.lua"
+                    for payload in (package(interface="12345"),
+                                    package(interface=interface, extra_tocs=[(f"Sample-{suffix}.toc", bad)])):
+                        path.write_bytes(payload)
+                        with self.assertRaises(SystemExit):
+                            audit.main([*args, product])
 
     def test_intake_rejects_malformed_and_oversized_packages(self):
         with tempfile.TemporaryDirectory() as tmp, patch("sys.stderr", new_callable=io.StringIO):

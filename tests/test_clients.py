@@ -46,6 +46,116 @@ class ClientTests(unittest.TestCase):
                 login(lua)
                 lua.execute(script)
 
+    def test_close_button_and_escape_keep_gazette_out_of_the_panel_manager(self):
+        for client in CLIENTS:
+            with self.subTest(client=client):
+                lua = session(client, """
+                    function HideUIPanel() error("Gazette entered the Blizzard panel manager") end
+                """)
+                login(lua)
+                lua.execute("""
+                    SlashCmdList.ADDONGAZETTE("demo")
+                    selectView(1)
+                    for _,locked in ipairs({true, false}) do
+                        combat=locked
+                        openMenu(w.newsView)
+                        click(w.CloseButton)
+                        assert(not NS.IsOpen() and not MenuUtil.current)
+                        NS.Open("news")
+                        -- Escape closes visible frames registered in UISpecialFrames.
+                        for _,name in ipairs(UISpecialFrames) do _G[name]:Hide() end
+                        assert(not NS.IsOpen())
+                        NS.Open("news")
+                        SlashCmdList.ADDONGAZETTE("")
+                        assert(not NS.IsDemo())
+                        SlashCmdList.ADDONGAZETTE("")
+                        assert(not NS.IsOpen())
+                        SlashCmdList.ADDONGAZETTE("demo")
+                        selectView(1)
+                    end
+                """)
+
+    def test_minimap_only_blocks_settings_in_combat_and_never_queues_them(self):
+        for client in CLIENTS:
+            for locale, keyword in (("enUS", "combat"), ("deDE", "Kampf")):
+                with self.subTest(client=client, locale=locale):
+                    lua = session(client, f'function GetLocale() return "{locale}" end')
+                    login(lua)
+                    lua.execute("""
+                        local mini=AddonGazetteMinimapButton
+                        local function press(key) mini.scripts.OnClick(mini,key) end
+                        local hint
+                        function print(line) hint=line end
+                        press("RightButton")
+                        assert(opened==27 and not hint)
+                        opened, combat=nil, true
+                        press("RightButton")
+                        assert(not opened, "requested settings during combat")
+                        assert(hint and hint:find(...))
+                        press("LeftButton")
+                        assert(not NS.IsOpen())
+                        press("MiddleButton")
+                        assert(NS.IsOpen() and NS.UI.state.view=="catalog")
+                        mini.scripts.OnDragStart(mini)
+                        assert(mini.scripts.OnUpdate)
+                        mini.scripts.OnDragStop(mini)
+                        assert(not mini.scripts.OnUpdate)
+                        combat=false
+                        dispatch("PLAYER_REGEN_ENABLED")
+                        flush()
+                        assert(not opened, "opened settings without a new click")
+                        press("RightButton")
+                        assert(opened==27)
+                        Settings.OpenToCategory=nil
+                        press("RightButton")
+                    """, keyword)
+
+    def test_tooltip_cleanup_respects_the_current_owner(self):
+        for client in CLIENTS:
+            for control, event in (("mini", "OnLeave"), ("mini", "OnDragStart"),
+                                   ("star", "OnLeave"), ("star", "OnClick"),
+                                   ("card", "OnClick"), ("tab", "OnLeave")):
+                with self.subTest(client=client, control=control, event=event):
+                    lua = session(client, """
+                        local template=C_XMLUtil.GetTemplateInfo
+                        function C_XMLUtil.GetTemplateInfo(name)
+                            if name~="LargeSideTabButtonTemplate" then return template(name) end
+                        end
+                    """)
+                    login(lua)
+                    lua.execute("""
+                        local control,event=...
+                        local other=CreateFrame("Frame")
+                        for _,replaced in ipairs({true,false}) do
+                            selectView(2)
+                            local card=w.content.cards[1]
+                            local controls={mini=AddonGazetteMinimapButton, tab=NS.UI.tabs[1].frame,
+                                card=card, star=card.star}
+                            local owner=controls[control]
+                            owner.scripts.OnEnter(owner)
+                            assert(GameTooltip:IsOwned(owner))
+                            if replaced then GameTooltip:SetOwner(other,"ANCHOR_LEFT") end
+                            owner.scripts[event](owner,"LeftButton")
+                            assert(not GameTooltip:IsOwned(owner), "own tooltip left behind")
+                            assert(GameTooltip:IsOwned(other)==replaced, "hid a replacement tooltip")
+                            if event=="OnDragStart" then owner.scripts.OnDragStop(owner) end
+                        end
+                    """, control, event)
+
+    def test_card_leave_preserves_the_star_tooltip_until_the_card_is_hidden(self):
+        lua = session("Retail")
+        login(lua)
+        lua.execute("""
+            selectView(2)
+            local card=w.content.cards[1]
+            card.scripts.OnEnter(card)
+            card.star.scripts.OnEnter(card.star)
+            card.scripts.OnLeave(card)
+            assert(GameTooltip:IsOwned(card.star))
+            card:Hide()
+            assert(not GameTooltip:IsOwned(card.star))
+        """)
+
     def test_options_tooltips_wrap_titles_and_keep_the_archive_detail(self):
         self.check_shared_clients("""
             panel.scripts.OnShow(panel)
@@ -102,6 +212,111 @@ class ClientTests(unittest.TestCase):
             selectView(1)
             assert(not w.catalogEdge:IsShown())
         """, 'AddonGazetteDB={catalogTheme="parchment"}')
+
+    def test_forever_input_switch_retires_mouse_actions_before_the_next_menu_update(self):
+        lua = session("Forever", """
+            InputUtil={IsGamepadUIEnabled=function() return gamepad end}
+            combat=true
+        """)
+        login(lua)
+        lua.execute("""
+            SlashCmdList.ADDONGAZETTE("demo")
+            selectView(1)
+            local stale=openMenu(w.content.folds[1].more)[1]
+            local native=MenuUtil.menu
+            function native:Close() error("explicit native close in gamepad mode") end
+            gamepad=true
+            dispatch("INPUT_DEVICE_INTERFACE_TRANSITION")
+            stale.action()
+            assert(NS.NewsCount()==30, "old mouse action ran after switching to gamepad")
+            -- A new action menu can open before Blizzard retires its old proxy.
+            click(w.newsView)
+            native:update()
+            local popup=w.gazettePopup
+            assert(not native:IsShown() and popup:IsShown())
+            click(popup.buttons[2])
+            assert(NS.UI.state.news.mode=="all")
+            click(w.content.folds[1].more)
+            local old=popup.buttons[1]
+            gamepad=false
+            dispatch("INPUT_DEVICE_INTERFACE_TRANSITION")
+            old.scripts.OnClick(old)
+            assert(not popup:IsShown() and NS.NewsCount()==30)
+            assert(not events.GLOBAL_MOUSE_DOWN and not events.INPUT_DEVICE_INTERFACE_TRANSITION)
+            -- Switching alone must dismiss a native menu, even if the user
+            -- never clicks or scrolls again.
+            openMenu(w.newsView)
+            gamepad=true
+            dispatch("INPUT_DEVICE_INTERFACE_TRANSITION")
+            MenuUtil.menu:update()
+            assert(not MenuUtil.current and w.newsView:IsShown())
+            assert(not events.INPUT_DEVICE_INTERFACE_TRANSITION)
+            gamepad=false
+            local entries=openMenu(w.newsView)
+            entries[3].action()
+            assert(NS.UI.state.news.mode=="collapsed")
+        """)
+
+    def test_forever_reader_cleanup_after_switch_without_transition_event(self):
+        for cleanup in ("NS.Refresh()", "w.scroll:SetVerticalScroll(450)", "click(w.CloseButton)"):
+            with self.subTest(cleanup=cleanup):
+                lua = session("Forever", """
+                    InputUtil={IsGamepadUIEnabled=function() return gamepad end}
+                    C_EventUtils={IsEventValid=function() return false end}
+                    combat=true
+                """)
+                login(lua)
+                lua.execute("""
+                    SlashCmdList.ADDONGAZETTE("demo")
+                    selectView(1)
+                    stale=openMenu(w.content.folds[1].more)[1]
+                    assert(not events.INPUT_DEVICE_INTERFACE_TRANSITION)
+                    function MenuUtil.menu:Close() error("explicit native close in gamepad mode") end
+                    gamepad=true
+                """)
+                lua.execute(cleanup)
+                lua.execute("""
+                    MenuUtil.menu:update()
+                    assert(not MenuUtil.current)
+                    stale.action()
+                    assert(NS.NewsCount()==30)
+                """)
+
+    def test_forever_reader_cleanup_leaves_reassigned_menu_alone(self):
+        lua = session("Forever", "InputUtil={IsGamepadUIEnabled=function() return false end}")
+        login(lua)
+        lua.execute("""
+            SlashCmdList.ADDONGAZETTE("demo")
+            selectView(1)
+            local stale=openMenu(w.content.folds[1].more)[1]
+            local other=CreateFrame("Button")
+            function MenuUtil.menu:GetOwnerRegion() return other end
+            stale.action()
+            assert(NS.NewsCount()==30, "a different menu owns the proxy")
+            NS.Refresh()
+            MenuUtil.menu:update()
+            stale.action()
+            assert(MenuUtil.menu:IsShown() and NS.NewsCount()==30)
+        """)
+
+    def test_forever_first_mouse_click_reopens_after_a_missed_gamepad_transition(self):
+        lua = session("Forever", """
+            InputUtil={IsGamepadUIEnabled=function() return gamepad end}
+            C_EventUtils={IsEventValid=function() return false end}
+        """)
+        login(lua)
+        lua.execute("""
+            SlashCmdList.ADDONGAZETTE("demo")
+            selectView(1)
+            gamepad=true
+            local owner=w.content.folds[1].more
+            click(owner)
+            gamepad=false
+            click(w.gazettePopup.buttons[1])
+            assert(NS.NewsCount()==30)
+            openMenu(owner)
+            assert(not w.gazettePopup:IsShown())
+        """)
 
     def test_forever_gamepad_reader_actions_avoid_blizzard_menu_focus(self):
         lua = session("Forever", """
@@ -396,6 +611,50 @@ class ClientTests(unittest.TestCase):
             click(w.content.buttons[1])
             click(w.back)
             assert(NS.UI.state.view=="search" and not MenuUtil.current)
+        """)
+
+    def test_forever_opening_gazette_leaves_blizzard_tab_spacing_alone(self):
+        lua = session("Forever", """
+            local create = CreateFrame
+            function CreateFrame(...)
+                local frame = create(...)
+                if frame.template == "TabSystemTopButtonTemplate" then
+                    -- Both branches write the upvalue used by Blizzard's UpdateTabWidth.
+                    function frame:SetSquareMode()
+                        error("Gazette changed Blizzard's shared tab spacing")
+                    end
+                end
+                return frame
+            end
+        """)
+        login(lua)  # Daily News already constructs the hidden catalog.
+        lua.execute("""
+            selectView(2)
+            local all, quests = w.catalogTabs[2], w.catalogTabs[3]
+            for _, tab in ipairs(w.catalogTabs) do
+                for _, strip in ipairs(tab.RotatedTextures) do assert(not strip:IsShown()) end
+                assert(tab.SquareBackground.atlas == "spellbook-Tab-Frame-C60")
+                assert(tab.SquareBackgroundActive.atlas == "spellbook-Tab-Frame-Glow-C60")
+                assert(tab.SquareBackgroundActiveGlow.atlas == "spellbook-Tab-Frame-glow-gradient-C60")
+            end
+            assert(all.SquareBackgroundActive:IsShown() and quests.SquareBackground:IsShown())
+            click(quests)
+            assert(all.SquareBackground:IsShown() and not all.SquareBackgroundActive:IsShown())
+            assert(quests.SquareBackgroundActiveGlow:IsShown() and not quests.SquareBackground:IsShown())
+            assert(w.catalogHeading:GetText() == "Quests & Leveling")
+        """)
+
+    def test_forever_catalog_still_filters_when_square_art_is_missing(self):
+        lua = session("Forever", """
+            function C_Texture.GetAtlasInfo(name)
+                if name ~= "spellbook-Tab-Frame-glow-gradient-C60" then return {} end
+            end
+        """)
+        login(lua)
+        lua.execute("""
+            SlashCmdList.ADDONGAZETTE("demo")
+            click(w.catalogTabs[3])
+            assert(w.catalogHeading:GetText() == "Quests & Leveling" and w.content.cardCount == 4)
         """)
 
     def test_forever_keeps_the_spellbook_catalog(self):
@@ -718,12 +977,23 @@ class ClientTests(unittest.TestCase):
                             end,
                         }
                         assert(AddonGazette.Register("Compass",provider))
+                        -- Keep the wrapping and row positions independent of Gazette's own releases.
+                        local prior={id=1,version="1.0",headline="Saved routes",lines={"Previous"}}
+                        local latest={id=2,version="2.0",date="2026-12-16",headline="Route planning",
+                            changes={
+                                {type="fixed",text=string.rep("Route ",20)},
+                                {type="added",text=string.rep("Tracker ",16)},
+                            }}
+                        assert(AddonGazette.Register("Atlas",{
+                            schemaVersion=1.1, currentVersion=latest.version, currentReleaseId=latest.id,
+                            profile={title="Atlas Guide", locale=GetLocale(), logo="Media/Atlas.tga"},
+                            getReleases=function() return {latest,prior} end,
+                        }))
                         NS.SetSubscribed("Compass",true)
-                        NS.SetSubscribed("AddonGazette",true)
+                        NS.SetSubscribed("Atlas",true)
                         NS.SetUnread("Compass",2,true)
                         NS.SetUnread("Compass",1,true)
-                        local prior=NS.Releases("AddonGazette")[2]
-                        NS.SetUnread("AddonGazette",prior.id,true)
+                        NS.SetUnread("Atlas",prior.id,true)
                         flush()
                         NS.Open("news")
                         local c=w.content
@@ -753,9 +1023,9 @@ class ClientTests(unittest.TestCase):
                         assert(c.labels[4].text==prior.headline and NS.NewsCount()==5)
                         local menu=openMenu(c.folds[2].more)
                         assert(menu[1].text:find(prior.version,1,true))
-                        assert(menu[2].text:find("Addon Gazette") and menu[2].text:find("2"))
+                        assert(menu[2].text:find("Atlas Guide") and menu[2].text:find("2"))
                         menu[1].action()
-                        assert(NS.UnreadCount("AddonGazette")==1 and c.folds[2].key=="Compass")
+                        assert(NS.UnreadCount("Atlas")==1 and c.folds[2].key=="Compass")
                         click(w.undo)
                         assert(c.labels[4].text==prior.headline and NS.NewsCount()==5)
                         openMenu(w.newsView)[1].action()

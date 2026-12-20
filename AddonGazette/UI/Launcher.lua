@@ -80,9 +80,9 @@ local function createMinimapButton(openSettings)
         end
         GameTooltip:Show()
     end)
-    button:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    button:SetScript("OnLeave", UI.hideTooltip)
     button:SetScript("OnDragStart", function(self)
-        GameTooltip:Hide()
+        UI.hideTooltip(self)
         self:SetScript("OnUpdate", function()
             local cx, cy = Minimap:GetCenter()
             if not cx or not cy then return end
@@ -116,9 +116,12 @@ function NS.SetupLauncher()
     local category = NS.SetupSettings()
     if Minimap then
         launcher = createMinimapButton(function()
-            if category and category.GetID and Settings and Settings.OpenToCategory then
-                Settings.OpenToCategory(category:GetID())
+            if not (category and category.GetID and Settings and Settings.OpenToCategory) then return end
+            if InCombatLockdown() then
+                print("|cffffd100Addon Gazette|r · " .. L("Right-click again after combat to open options."))
+                return
             end
+            Settings.OpenToCategory(category:GetID())
         end)
         NS.UpdateLauncher()
     end

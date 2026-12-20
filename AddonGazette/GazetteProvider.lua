@@ -12,6 +12,51 @@ function NS.RegisterGazette()
     -- Add new releases first. Keep published IDs and translations together.
     local releases = {
         {
+            id=1004002, version="1.4.2", date="2026-12-17",
+            headline=german and "Patchnotes mit eigenen Überschriften" or "Patch notes with custom headings",
+            changes={
+                change("changed",
+                    "Addon authors can now mix plain notes and categories. Custom headings stay visible in the original order.",
+                    "Addon-Autoren können jetzt freie Notizen und Kategorien kombinieren. Eigene Überschriften bleiben in der ursprünglichen Reihenfolge sichtbar."),
+                change("changed",
+                    "Keep a Changelog is optional in Provider Studio, the command line and GitHub Actions. Your saved notes and settings stay the same.",
+                    "Keep a Changelog ist im Provider Studio, auf der Kommandozeile und in GitHub Actions optional. Deine gespeicherten Patchnotes und Einstellungen bleiben erhalten."),
+            },
+        },
+        {
+            id=1004001, version="1.4.1", date="2026-12-17",
+            headline=german and "Gazette im Kampf und mit Gamepad" or "Gazette in combat and with a gamepad",
+            changes={
+                change("fixed",
+                    "In WoW Forever, opening Gazette leaves the tab spacing in Talents and the Spellbook unchanged.",
+                    "In WoW Forever bleiben die Abstände der Reiter in den Talenten und im Zauberbuch beim Öffnen von Gazette unverändert."),
+                change("fixed",
+                    "The X closes Gazette directly in combat. To open options, right-click the minimap icon again after combat.",
+                    "Das X schließt Gazette auch im Kampf direkt. Klicke nach dem Kampf erneut mit der rechten Maustaste auf das Minimap-Symbol, um die Optionen zu öffnen."),
+                change("fixed",
+                    "The minimap icon, catalog and tabs now leave other controls' tooltips visible.",
+                    "Minimap-Symbol, Katalog und Reiter lassen die Tooltips anderer Bedienelemente sichtbar."),
+                change("fixed",
+                    "In WoW Forever, switching between mouse and gamepad cancels old menu actions so updates stay unread.",
+                    "In WoW Forever verwirft Gazette beim Wechsel zwischen Maus und Gamepad alte Menüaktionen. So bleiben ungelesene Updates erhalten."),
+            },
+        },
+        {
+            id=1004000, version="1.4.0", date="2026-12-16",
+            headline=german and "Patchnotes mit BigWigs veröffentlichen" or "Publish notes with BigWigs",
+            changes={
+                change("added",
+                    "Addon authors can use BigWigs Packager in Provider Studio to share patch notes across game clients.",
+                    "Addon-Autoren können im Provider Studio mit dem BigWigs Packager Patchnotes für mehrere Spielclients bereitstellen."),
+                change("changed",
+                    "BigWigs builds can now list Gazette as an optional download on CurseForge by default.",
+                    "BigWigs-Builds können Gazette auf CurseForge jetzt standardmäßig als optionalen Download aufführen."),
+                change("fixed",
+                    "The addon directory now recognizes WoW Forever support in a separate Camelot manifest.",
+                    "Das Addon-Verzeichnis erkennt die Unterstützung für WoW Forever jetzt auch in einer separaten Camelot-TOC."),
+            },
+        },
+        {
             id=1003001, version="1.3.1", date="2026-12-16",
             headline=german and "Gamepad-Menüs in WoW Forever" or "Gamepad menus in WoW Forever",
             changes={

@@ -7,6 +7,11 @@ code as the addon. It never writes to the game or SavedVariables.
 To turn Markdown or release messages into a checked provider, see
 [automatic generation](GENERATION.md). Generation, preview and migration also need Node.js.
 
+For [BigWigs projects](BIGWIGS.md), `validate --packager bigwigs` also
+prepares the checkout for packaging. For a read-only check on a built ZIP,
+use `verify-zip --packager bigwigs` against a trusted source provider.
+This mode needs Lupa. Regular `verify-zip` compares staged bytes only.
+
 ## Local check
 
 From a checkout of [Addon Gazette](https://github.com/simonjacknine/addongazette),
@@ -59,15 +64,15 @@ modules or the WoW UI needs a self-contained fixture or the
 Copy [provider-check.yml](provider-check.yml) to
 `.github/workflows/provider-check.yml` in your addon repository. Change
 `MyAddon.toc` and the provider path to match your checkout. The sample
-runs on pushes to main, version tags and manual triggers. It pins the
-validator to a tested commit. It uses a Linux runner with Python 3.12,
+runs on pushes to main, version tags and manual triggers. It uses the
+[stable Gazette Action](GENERATION.md#choose-an-action-version), a Linux runner with Python 3.12,
 read-only repository access and no secrets.
 
 Already have a release workflow? Add this step after checkout and Python
 setup, before building or uploading the addon. A failed check stops the job.
 
 ```yaml
-- uses: simonjacknine/addongazette@66d47ca7fdfa7018fd8f6d12f82c2a7e8090f971
+- uses: simonjacknine/addongazette@stable
   with:
     provider: GazetteProvider.lua
     toc: MyAddon.toc

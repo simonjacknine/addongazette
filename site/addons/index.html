@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Find WoW Forever addons that share patch notes with Addon Gazette. See which version we first verified and download the current release from CurseForge.">
+<meta name="description" content="Find verified addons for your WoW client, install Addon Gazette and read their patch notes in game.">
 <link rel="icon" href="data:,">
 <title>Addon directory · Addon Gazette</title>
 <script src="theme.js"></script>
@@ -15,23 +15,24 @@ $icons
 <main class="wrap">
     <div class="intro">
         <div>
-            <p class="flavor"><svg aria-hidden="true"><use href="#star"/></svg>WoW Forever</p>
+            <p class="flavor"><svg aria-hidden="true"><use href="#star"/></svg>World of Warcraft</p>
             <div class="heading">
                 <h1>Addon directory</h1>
-                <div class="totals">
-                    <span class="metric supported"><svg aria-hidden="true"><use href="#tiles"/></svg><span><strong>$count</strong> supported addon$plural</span></span>
-                    <span class="metric downloads"><svg aria-hidden="true"><use href="#download-icon"/></svg>$downloads</span>
-                </div>
+                <span class="metric"><svg aria-hidden="true"><use href="#tiles"/></svg><span><strong>$count</strong> supported addon$plural</span></span>
             </div>
-            <p>“Verified since” marks the first version we checked for Gazette support. Downloads come from CurseForge.</p>
+            <p>Find addons for your WoW client and read their patch notes in game.</p>
         </div>
-        <a class="submit" href="$form"><svg aria-hidden="true"><use href="#plus"/></svg>List your addon</a>
+        <div class="actions">
+            $install
+            <a class="submit" href="$form"><svg aria-hidden="true"><use href="#plus"/></svg>List your addon</a>
+        </div>
     </div>
     <div class="filters" role="search" hidden>
         <div class="search">
             <svg aria-hidden="true"><use href="#search-icon"/></svg>
-            <input id="query" type="search" aria-label="Search addons" placeholder="Search by name, feature or folder">
+            <input id="query" type="search" aria-label="Search addons" placeholder="Search name, feature or folder">
         </div>
+        <select id="client" aria-label="WoW client"><option value="">All WoW clients</option>$clients</select>
         <select id="category" aria-label="Category"><option value="">All categories</option>$categories</select>
         <select id="state" aria-label="Listing status" $statusHidden>
             <option value="verified">Verified only</option>
@@ -39,7 +40,10 @@ $icons
             <option value="archived">Archived</option>
             <option value="">All statuses</option>
         </select>
-        <p id="count" role="status"></p>
+        <div class="results" hidden>
+            <p id="count" role="status"></p>
+            <button id="reset" type="button">Reset filters</button>
+        </div>
     </div>
     <section class="cards" aria-label="Listed addons">
         $cards
@@ -49,19 +53,23 @@ $icons
     </dialog>
     <section id="empty" hidden>
         <h2>No matching addons</h2>
-        <p>Try a different name or category.</p>
-        <button id="reset" type="button">Reset filters</button>
+        <p>Try a different name, WoW client or category, or reset the filters.</p>
     </section>
     <section class="guide">
         <svg aria-hidden="true"><use href="#book"/></svg>
         <div><h2>Follow an addon in game</h2>
         <p>Enable both addons, open <code>/gazette</code> and select the star next to the addon in the catalog.
         New patch notes appear in <strong>Daily News</strong>.</p></div>
-        <a href="https://github.com/simonjacknine/addongazette#install">Install Gazette <svg aria-hidden="true"><use href="#external"/></svg></a>
+        <a href="https://github.com/simonjacknine/addongazette#install">Installation guide <svg aria-hidden="true"><use href="#external"/></svg></a>
+    </section>
+    <section class="numbers">
+        <h2>About these numbers</h2>
+        <p>“Verified since” marks the first release we checked for the project. Open Details for each client's version and date.</p>
+        <p>$downloads</p>
     </section>
     <footer>
         <a href="https://github.com/simonjacknine/addongazette/blob/main/docs/DIRECTORY.md#verification">How we verify integrations</a>
-        <span>Addon Gazette 1.3.1 · API v1.1</span>
+        <span>Addon Gazette 1.4.2 · API v1.1</span>
         <a href="addons.json" download>Directory data</a>
     </footer>
 </main>

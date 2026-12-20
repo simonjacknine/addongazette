@@ -63,7 +63,6 @@ end
 
 function GetLocale() return "enUS" end
 function IsLoggedIn() return false end
-function InCombatLockdown() return false end
 Settings={
     RegisterCanvasLayoutCategory=function(frame)
         panel=frame

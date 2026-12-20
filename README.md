@@ -15,11 +15,11 @@ Building an addon? [Share your patch notes with Gazette](#for-addon-developers).
 
 ## Install
 
-[**Download Addon Gazette 1.3.1 (ZIP)**](https://github.com/simonjacknine/addongazette/releases/download/v1.3.1/AddonGazette-1.3.1.zip)
+[**Download the latest Addon Gazette release**](https://github.com/simonjacknine/addongazette/releases/latest)
 for Retail, Classic Era (including Hardcore), Burning Crusade Classic Anniversary,
 Mists of Pandaria Classic or WoW Forever.
 
-1. Close WoW and extract the ZIP into your client's `Interface/AddOns/` folder.
+1. Download the `AddonGazette-*.zip` asset. Close WoW and extract it into your client's `Interface/AddOns/` folder.
 2. Start WoW, enable **Addon Gazette** and type `/gazette`.
 3. Open the **Addon Catalog** and select the star next to an addon to follow it in **Daily News**.
 
@@ -74,7 +74,7 @@ Search for `yanked` to find withdrawn versions. **Back** returns to your results
 | --- | --- |
 | `/gazette` | Toggle the window or leave the demo. |
 | `/gazette check AddonGazette` | Check Gazette's registration without changing the archive. |
-| Minimap icon | Left-click to toggle, middle-click for the catalog, right-click for settings. Drag to move. |
+| Minimap icon | Left-click to toggle, middle-click for the catalog, right-click outside combat for settings. Drag to move. |
 
 </details>
 
@@ -129,8 +129,19 @@ Players can use your addon with or without Gazette.
 | Your goal | Start in [Provider Studio](https://simonjacknine.github.io/addongazette/) |
 | --- | --- |
 | Write notes by hand | [Start fresh](https://simonjacknine.github.io/addongazette/#write) with a version and one change. |
-| Reuse `CHANGELOG.md` | [Import Markdown](https://simonjacknine.github.io/addongazette/#import) and review your release history. |
+| Reuse `CHANGELOG.md` | [Import Markdown](https://simonjacknine.github.io/addongazette/#import) with simple lists, categories or both. |
+| Use BigWigs Packager | [Build a workflow](https://simonjacknine.github.io/addongazette/#bigwigs) or [add Gazette to your existing job](docs/BIGWIGS.md). |
 | Automate releases | [Set up GitHub Actions](https://simonjacknine.github.io/addongazette/#workflow) for a changelog, annotated tag or GitHub release. |
+
+**GitHub Actions** · New workflows use `simonjacknine/addongazette@stable`.
+Your next build picks up tested releases automatically. Existing workflows
+can keep their version or commit SHA. To opt in, [change only the Gazette
+references](docs/GENERATION.md#choose-an-action-version) once. Your own release
+tags and provider IDs stay the same.
+
+**Already using BigWigs?** [Keep `@project-version@` in your TOC](docs/BIGWIGS.md). Gazette prepares the Lua file and
+adds an optional CurseForge relation by default. Choose
+`optional-dependency: 'false'` to keep your current relations unchanged.
 
 <details>
 <summary>Install and test your provider</summary>
@@ -169,6 +180,11 @@ Replace the Lua file and save your project again. The TOC stays the same.
 <summary>Lua examples, API and build tools</summary>
 
 ### Start with a changelog
+
+Keep a Changelog is optional. Start each release with `## 1.2.3` and add a note.
+The [flexible importer](docs/GENERATION.md#changelog-format) keeps custom headings
+visible and groups opening notes under Changed when a release also uses categories.
+Choose [strict checks](docs/GENERATION.md#check-the-format) to stop on formatting warnings.
 
 The [Keep a Changelog template](examples/CHANGELOG.md) uses Added, Changed,
 Deprecated, Removed, Fixed and Security. Players can filter by these categories
@@ -209,11 +225,14 @@ Give me the exact /gazette check command for my addon. Leave publishing to me.
 
 </details>
 
-## WoW Forever directory
+<a id="wow-forever-directory"></a>
 
-[Browse participating addons](https://simonjacknine.github.io/addongazette/addons/) or
-[list your addon](docs/DIRECTORY.md#list-your-addon) after publishing.
-**Verified since** marks the first version we checked. CurseForge supplies the current download.
+## Addon directory
+
+[Browse participating addons](https://simonjacknine.github.io/addongazette/addons/) and select your WoW client.
+**Install Addon Gazette** opens the reader on CurseForge. The download icon on each card downloads that addon.
+Open **Details** for the first version checked on each client.
+Authors can [list an addon](docs/DIRECTORY.md#list-your-addon) after publishing.
 
 ## License
 

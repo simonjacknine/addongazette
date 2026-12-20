@@ -36,13 +36,15 @@ const GazetteChangelog = (() => {
     const wrapper=/^(?:what['’]?s (?:new|changed)|release notes|changes|changelog|highlights|neuigkeiten|was ist neu|änderungen)$/i;
 
     // A standalone release body (GitHub or annotated tag) already has a version.
-    function parse(source, {file="CHANGELOG.md", bodyVersion="", github=false, numeric=true, tagSuffix="", warnings=null, document=null}={}) {
+    function parse(source, {file="CHANGELOG.md", bodyVersion="", github=false, numeric=true,
+        tagSuffix="", warnings=null, strict=false, document=null}={}) {
         const releases = [], seen = new Set();
+        const diagnostics=warnings || (strict ? [] : null);
         let row, section, pending, fence, comment=false, skipLevel=0;
         function fail(line, reason) { throw Error(file+":"+line+" · "+reason); }
         let unreleased=false, lastDate, lastId, intro=false;
         function warn(line, reason) {
-            if (warnings && !bodyVersion) warnings.push(file+":"+line+" · "+reason);
+            if (diagnostics && !bodyVersion) diagnostics.push(file+":"+line+" · "+reason);
         }
         function endSection() {
             flush();
@@ -60,6 +62,13 @@ const GazetteChangelog = (() => {
             if (size(change)>2048) fail(at, "change exceeds 2048 UTF-8 bytes");
             if (/[\x00-\x1f\x7f]/.test(change)) fail(at, "control character in change");
             if (github && row.changes && !section) section={kind:"important"};
+            // Wait for the first actual section item. An empty heading must
+            // not change a previously valid plain release or its stored hash.
+            if (!bodyVersion && row.lines && section) {
+                warn(section.line,"Mixed lists. Put the opening notes under ### Changed.");
+                row.changes=row.lines.map(text=>({type:"changed",text}));
+                delete row.lines;
+            }
             const key=section ? "changes" : "lines";
             if ((row.lines && section) || (row.changes && !section))
                 fail(at, "use either a plain list or change categories in this release");
@@ -158,8 +167,13 @@ const GazetteChangelog = (() => {
                     continue;
                 }
                 const kind=categories.get(label.toLowerCase());
-                if (!kind && !github) fail(line,"unknown change category "+title+
-                    ". Try Added, Changed, Deprecated, Removed, Fixed or Security.");
+                if (!kind && !github) {
+                    if (bodyVersion) fail(line,"unknown change category "+title+
+                        ". Try Added, Changed, Deprecated, Removed, Fixed or Security.");
+                    warn(line,"Custom section “"+title+"” maps to Changed. Use a standard heading for strict checks.");
+                    section={kind:"changed",prefix:inline(title),line};
+                    continue;
+                }
                 if (bodyVersion && intro && row.lines?.length===1 && !row.headline && size(row.lines[0])<=240) {
                     row.headline=row.lines[0];
                     delete row.lines;
@@ -193,6 +207,7 @@ const GazetteChangelog = (() => {
         finish();
         if (!unreleased) warn(1,"Add ## [Unreleased] above the latest release.");
         if (!releases.length && !(warnings && unreleased)) fail(1,"no published releases found");
+        if (strict && diagnostics.length) throw Error(diagnostics.slice(0,30).join("\n"));
         return releases;
     }
 
@@ -333,12 +348,8 @@ if (typeof module!=="undefined") {
                 if (opts.exportRows) return GazetteChangelog.toMarkdown(opts.exportRows,"",opts.migration);
                 if (opts.notes) return GazetteChangelog.releaseNotes(source,opts);
                 const warnings=opts.check && opts.check!=="off" ? [] : null;
-                const rows=GazetteChangelog.parse(source,{...opts,warnings});
-                if (warnings?.length) {
-                    const report=warnings.slice(0,30).join("\n");
-                    if (opts.check==="strict") throw Error(report);
-                    process.stderr.write(report+"\n");
-                }
+                const rows=GazetteChangelog.parse(source,{...opts,warnings,strict:opts.check==="strict"});
+                if (warnings?.length) process.stderr.write(warnings.slice(0,30).join("\n")+"\n");
                 if (opts.lint) return [];
                 if (!rows.length) throw Error(opts.file+":1 · no published releases found");
                 if (opts.target && !rows.some(row=>row.version===opts.target))

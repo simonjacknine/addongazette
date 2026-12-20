@@ -19,8 +19,11 @@ def read_source(path):
     return path.read_text(encoding="utf-8-sig")
 
 
-def check_toc(path, provider):
-    entries = read_source(path).splitlines()
+def check_toc(path, provider, entries=None):
+    if entries is None:
+        entries = read_source(path).splitlines()
+    else:
+        entries = list(entries)
     files = [
         line.strip().replace("\\", "/")
         for line in entries
@@ -39,10 +42,10 @@ def check_toc(path, provider):
     return versions[0] if versions else None
 
 
-def validate(args):
+def validate(args, manifest=check_toc):
     from lupa.lua51 import LuaError, LuaRuntime
 
-    version = check_toc(args.toc, args.provider) if args.toc else None
+    version = manifest(args.toc, args.provider) if args.toc else None
     name = args.name or (args.toc.stem if args.toc else "MyAddon")
     if not re.fullmatch("[a-z]{2}[A-Z]{2}", args.locale):
         raise ValueError("Invalid locale. Use enUS, deDE or another WoW locale.")
@@ -94,7 +97,9 @@ def main():
     export.add_argument("--locale", default="enUS")
     export.add_argument("--output", type=Path, help="new Markdown file, defaults to stdout")
     check = sub.add_parser("validate", help="test a trusted, standalone Lua provider")
-    check.add_argument("provider", type=Path)
+    generate.packaging_arguments(check)
+    check.add_argument("--tag", help="BigWigs release tag for @project-version@")
+    check.add_argument("provider", nargs="?", type=Path)
     check.add_argument(
         "--toc", type=Path, help="check the provider entry and version in this manifest"
     )
@@ -131,10 +136,21 @@ def main():
             return
         if args.command == "migrate":
             return migrate.migrate(args, check_toc)
+        if args.packager == "bigwigs":
+            from bigwigs import run
+            return run(args, read_source, check_toc, validate)
+        if args.pkgmeta or args.no_optional_dependency or getattr(args, "require_folder", None):
+            parser.error("BigWigs inputs require --packager bigwigs")
         if args.command == "verify-zip":
+            if not args.toc:
+                parser.error("--toc is required without --packager bigwigs")
+            if args.tag or args.locale:
+                parser.error("--tag and --locale on verify-zip require --packager bigwigs")
             return generate.verify_zip(args, check_toc)
         if args.command != "validate":
             return generate.generate(args, read_source, check_toc)
+        if not args.provider or args.tag:
+            parser.error("validate requires a provider path and accepts --tag only with --packager bigwigs")
         result = validate(args)
         print(result if args.snapshot else "OK · " + result)
     except ImportError:

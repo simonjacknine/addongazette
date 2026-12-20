@@ -1,7 +1,7 @@
 # Publish your first update
 
 You can add patch notes to an existing WoW addon without making
-Gazette a dependency. Players who use Gazette get a searchable history and
+Gazette a required dependency. Players who use Gazette get a searchable history and
 can opt into Daily News.
 
 Check the [client list and install paths](../README.md#install). Keep the
@@ -15,7 +15,8 @@ Choose one path in [Provider Studio](https://simonjacknine.github.io/addongazett
 | Start here | What to do |
 | --- | --- |
 | [Start fresh](https://simonjacknine.github.io/addongazette/#write) | Enter a version and one note. Studio assigns release ID 1 and starts with plain text. To group changes, choose a note type and use **Add category** for each additional type. |
-| [Import changelog](https://simonjacknine.github.io/addongazette/#import) | Paste Markdown or open a file with at least one published `X.Y.Z` release. Try **Use template** for a [Keep a Changelog example](../examples/CHANGELOG.md). **Check format** shows warnings before you import. |
+| [Import changelog](https://simonjacknine.github.io/addongazette/#import) | Start a release with `## 1.2.3`. Paste notes with [plain lists, categories or both](GENERATION.md#changelog-format). **Check format** shows warnings. Strict checks are optional. |
+| [BigWigs Packager](https://simonjacknine.github.io/addongazette/#bigwigs) | Keep your TOC token and [integrate with your existing release job](BIGWIGS.md). |
 | [GitHub workflow](https://simonjacknine.github.io/addongazette/#workflow) | Skip the editor. Choose your release source and download the workflow YAML. After the [one-time setup](GENERATION.md#set-up-once), GitHub Actions generates the Lua file for each release. |
 
 **Already shipped a provider?** [Preserve your release IDs](GENERATION.md#migrate-a-provider)

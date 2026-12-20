@@ -15,6 +15,11 @@ function UI.hasAtlas(name)
     return C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(name)
 end
 
+-- A late leave, click or drag can run after another control claimed the tooltip.
+function UI.hideTooltip(owner)
+    if GameTooltip:IsOwned(owner) then GameTooltip:Hide() end
+end
+
 -- Use the same click targets, tooltip text and selection feedback without
 -- depending on tab textures from another game client.
 local function iconTab(parent, icon, label, size)
@@ -34,10 +39,8 @@ local function iconTab(parent, icon, label, size)
         GameTooltip:SetText(label)
         GameTooltip:Show()
     end)
-    tab:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    tab:SetScript("OnHide", function(self)
-        if GameTooltip:IsOwned(self) then GameTooltip:Hide() end
-    end)
+    tab:SetScript("OnLeave", UI.hideTooltip)
+    tab:SetScript("OnHide", UI.hideTooltip)
     function tab:SetGazetteSelected(selected)
         if selected then base:SetColorTexture(1, 0.81, 0.38, 1)
         else base:SetColorTexture(0.09, 0.13, 0.15, 1) end
@@ -148,19 +151,37 @@ local function sharedCategoryTab(parent, icon, label, height)
     return tab
 end
 
+-- Forever's SetSquareMode writes TabSideExtraSpacing shared with
+-- PlayerSpellsFrame (#9). Only configure this button's artwork.
+local squareArt = {
+    SquareBackground = "spellbook-Tab-Frame-C60",
+    SquareBackgroundActive = "spellbook-Tab-Frame-Glow-C60",
+    SquareBackgroundActiveGlow = "spellbook-Tab-Frame-glow-gradient-C60",
+}
+
+local function setupSquareTab(tab)
+    if not (tab.Icon and tab.IconMask and tab.RotatedTextures
+        and tab.SetTooltipText and tab.SetTabSelected) then return false end
+    for region, atlas in pairs(squareArt) do
+        if not tab[region] or not UI.hasAtlas(atlas) then return false end
+        tab[region]:SetAtlas(atlas, true)
+    end
+    for _, texture in ipairs(tab.RotatedTextures) do texture:Hide() end
+    tab.squareMode = true
+    tab:SetTabSelected(false)
+    return true
+end
+
 function UI.categoryTab(parent, icon, label, height)
     if UI.sharedCatalog then return sharedCategoryTab(parent, icon, label, height) end
     local template = "TabSystemTopButtonTemplate"
     if not parent.simpleCategoryTabs and UI.hasTemplate(template) then
         local tab = CreateFrame("Button", nil, parent, template)
-        if tab.Icon and tab.IconMask and tab.SetSquareMode and tab.HandleRotation
-            and tab.SetTooltipText and tab.SetTabSelected then
+        if setupSquareTab(tab) then
             tab:SetSize(44, height)
-            tab:HandleRotation()
             tab.Icon:SetTexture(icon)
             tab.Icon:Show()
             tab.IconMask:Show()
-            tab:SetSquareMode(true)
             tab:SetTooltipText(label)
             tab.SetGazetteSelected = tab.SetTabSelected
             return tab
@@ -185,6 +206,25 @@ function UI.useGamepadMenu()
     return forever and InputUtil and InputUtil.IsGamepadUIEnabled and InputUtil.IsGamepadUIEnabled()
 end
 
+-- Forever's menu manager dismisses a mouse menu when its owner becomes
+-- invisible. Give it a child we can hide without hiding or rebinding the row.
+function UI.readerMenuAnchor(owner)
+    if not forever then return end
+    local anchor = owner.gazetteMenuAnchor
+    if not anchor then
+        anchor = CreateFrame("Frame", nil, owner)
+        anchor:SetAllPoints(owner)
+        if transitionEvent then
+            anchor:SetScript("OnEvent", function(self) self:Hide() end)
+            anchor:SetScript("OnHide", function(self) self:UnregisterEvent(transitionEvent) end)
+        end
+        owner.gazetteMenuAnchor = anchor
+    end
+    if transitionEvent then anchor:RegisterEvent(transitionEvent) end
+    anchor:Show()
+    return anchor
+end
+
 -- The reader, search and settings share a small subset of the menu API.
 -- Collect choices afresh on each open. Keep only one page of real buttons.
 local pageSize = 8
@@ -206,10 +246,6 @@ local function collectChoices(owner, generate)
     end
     generate(owner, root)
     return items, math.ceil(selected / pageSize)
-end
-
-local function hideTooltip(button)
-    if GameTooltip:IsOwned(button) then GameTooltip:Hide() end
 end
 
 local function choiceButton(popup)
@@ -237,8 +273,8 @@ local function choiceButton(popup)
         if item.tooltip then item.tooltip(GameTooltip) else GameTooltip:SetText(item.caption) end
         GameTooltip:Show()
     end)
-    button:SetScript("OnLeave", hideTooltip)
-    button:SetScript("OnHide", hideTooltip)
+    button:SetScript("OnLeave", UI.hideTooltip)
+    button:SetScript("OnHide", UI.hideTooltip)
     -- A press can span a page change, a scroll or a different menu.
     button:SetScript("OnMouseDown", function(self) self.press = popup.revision end)
     button:SetScript("OnClick", function(self)
@@ -256,7 +292,7 @@ end
 
 local function clearChoices(popup)
     for _, button in ipairs(popup.buttons) do
-        hideTooltip(button)
+        UI.hideTooltip(button)
         button.item = nil
         button:Hide()
     end
@@ -359,7 +395,7 @@ function UI.openGamepadMenu(parent, owner, generate, closed)
     local dismiss = popup.owner == owner
     popup:Hide()
     if dismiss then return end
-    hideTooltip(owner)
+    UI.hideTooltip(owner)
     popup.owner, popup.closed = owner, closed
     popup.items, popup.page = collectChoices(owner, generate)
     showPage(popup, popup.page)

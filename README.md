@@ -8,8 +8,8 @@ or keyword without leaving World of Warcraft.
 [![Browse the directory](docs/images/browse-directory.svg)](https://simonjacknine.github.io/addongazette/addons/)
 [![Open Provider Studio](docs/images/open-studio.svg)](https://simonjacknine.github.io/addongazette/)
 
-Building an addon? [Automate releases](https://simonjacknine.github.io/addongazette/#workflow)
-with GitHub Actions or [see all integration options](#for-addon-developers).
+**Keep your GitHub Actions workflow.** [Add in-game patch notes in two steps](https://simonjacknine.github.io/addongazette/#existing)
+or [choose your setup](#for-addon-developers).
 
 ## Install
 
@@ -125,30 +125,72 @@ Gazette can recover its notes as read. See [retention details](docs/API.md#readi
 
 ## For addon developers
 
-Ship searchable patch notes with your addon. Gazette stays optional for players.
+**Already building a ZIP with GitHub Actions? Add just two steps.**
+Keep your release job and give players a searchable changelog in WoW.
+Addon Gazette stays optional for players.
 
-[![Automate releases](docs/images/automate-releases.svg)](https://simonjacknine.github.io/addongazette/#workflow)
+[![Get the two steps](docs/images/automate-releases.svg)](https://simonjacknine.github.io/addongazette/#existing)
 
-Use GitHub Actions to generate `GazetteProvider.lua` from your changelog,
-an annotated tag or a GitHub release.
-Choose [Standard ZIP](https://simonjacknine.github.io/addongazette/#workflow)
-or [BigWigs Packager](https://simonjacknine.github.io/addongazette/#bigwigs).
+1. **Before packaging** · Generate `GazetteProvider.lua` from your changelog beside the staged TOC.
+2. **Before upload** · Check the provider and TOC inside the finished ZIP. Publish the exact ZIP that passed.
 
-Prefer a manual build? [Import changelog](https://simonjacknine.github.io/addongazette/#import)
-or [Write notes](https://simonjacknine.github.io/addongazette/#write) and download the Lua file.
+List `GazetteProvider.lua` once in each applicable TOC. Enter your addon folder
+and paths in Studio, then paste both steps into the same job.
 
-1. Load `GazetteProvider.lua` once in each applicable TOC.
-2. [Check the ZIP](https://simonjacknine.github.io/addongazette/#check) locally and confirm your version in WoW.
-3. Publish your release and [add the player link](https://simonjacknine.github.io/addongazette/#publish) to your CurseForge page or GitHub README.
+<details>
+<summary>See both YAML steps for an existing workflow</summary>
 
+Check out a trusted tag like `v1.2.3` with a matching `## 1.2.3` changelog entry.
+Use Linux with Python 3.12 and Node.js 24. Replace the sample paths or
+[customize both steps in Studio](https://simonjacknine.github.io/addongazette/#existing).
+
+**1.** Stage your addon with its final TOC version, then generate the provider.
+
+```yaml
+- name: Generate and validate patch notes
+  uses: simonjacknine/addongazette@stable
+  with:
+    mode: generate
+    source: changelog
+    changelog: 'CHANGELOG.md'
+    toc: 'dist/MyAddon/MyAddon.toc'
+    content-locale: enUS
+```
+
+**2.** Let your existing ZIP step include the new file, then verify the archive.
+
+```yaml
+- name: Verify the provider and TOC in the ZIP
+  id: gazette_check
+  uses: simonjacknine/addongazette@stable
+  with:
+    mode: verify-zip
+    toc: 'dist/MyAddon/MyAddon.toc'
+    archive: 'dist/MyAddon.zip'
+```
+
+Test once with uploads off. Keep the upload after the check.
+[Integration guide](docs/GENERATION.md#add-to-an-existing-build) · [Preserve existing provider IDs](docs/GENERATION.md#migrate-a-provider)
+
+</details>
+
+**[BigWigs Packager](https://simonjacknine.github.io/addongazette/#bigwigs)** · Get the two BigWigs steps.
+Build with `-d` to skip automatic uploads. After all ZIPs pass, including NoLib,
+publish the verified files separately. [BigWigs setup](docs/BIGWIGS.md)
+
+**[New workflow](https://simonjacknine.github.io/addongazette/#workflow)** · Download a complete GitHub Actions workflow.
+Build a standard ZIP from a changelog, an annotated tag or a published GitHub release. The ZIP is saved as a run artifact.
+
+Packaging by hand? [Import a changelog](https://simonjacknine.github.io/addongazette/#import)
+or [write notes](https://simonjacknine.github.io/addongazette/#write) and download the Lua file.
+
+**Before publishing**, [check the ZIP](https://simonjacknine.github.io/addongazette/#check) and confirm your version in WoW.
+Then [add the player link or badge](https://simonjacknine.github.io/addongazette/#publish) to your CurseForge page or README.
 [List your addon](docs/DIRECTORY.md#list-your-addon) once to get a directory entry
 and a **Provider Verified** badge after review.
 
 <details>
 <summary>Existing integrations, automatic updates and optional dependencies</summary>
-
-Already have a release job? [Add Gazette to that job](docs/GENERATION.md#add-to-an-existing-build)
-or follow the [BigWigs guide](docs/BIGWIGS.md).
 
 New workflows use `simonjacknine/addongazette@stable`. Your next build picks up
 tested releases automatically. Existing workflows can keep their version or commit SHA.

@@ -4,9 +4,12 @@ The [structured provider](../examples/Structured/GazetteProvider.lua) follows
 [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/). Each standard
 heading becomes a [lowercase Lua change type](API.md#structured-changes).
 These categories are optional. A plain provider can supply a list of strings in `lines`.
-If you maintain a `CHANGELOG.md`, [automate releases](https://simonjacknine.github.io/addongazette/#workflow)
-or [import the file once](https://simonjacknine.github.io/addongazette/#import) in Provider Studio.
-You can also [write notes directly](https://simonjacknine.github.io/addongazette/#write).
+
+With a `CHANGELOG.md`, [add two steps to an existing GitHub Actions workflow](https://simonjacknine.github.io/addongazette/#existing),
+use [BigWigs Packager](https://simonjacknine.github.io/addongazette/#bigwigs)
+or [create a new workflow](https://simonjacknine.github.io/addongazette/#workflow).
+For manual builds, [import the file](https://simonjacknine.github.io/addongazette/#import)
+or [write notes directly](https://simonjacknine.github.io/addongazette/#write).
 
 [Download all five runnable projects](https://raw.githubusercontent.com/simonjacknine/addongazette/main/examples/GazetteExamples.zip) or copy just the Lua file you need. The ZIP contains five separate
 addon folders. Extract them into `Interface/AddOns` in your

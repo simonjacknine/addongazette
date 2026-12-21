@@ -1,10 +1,13 @@
 # Use Addon Gazette with BigWigs Packager
 
-[Configure in Provider Studio](https://simonjacknine.github.io/addongazette/#bigwigs) · [Download the workflow](provider-bigwigs.yml) · [Action inputs](../action.yml) · [Provider API v1.1](API.md)
+[Get the two BigWigs steps](https://simonjacknine.github.io/addongazette/#bigwigs) · [Download the full workflow](provider-bigwigs.yml) · [Action inputs](../action.yml) · [Provider API v1.1](API.md)
 
-Keep your existing BigWigs project, release tags and upload destinations.
-Gazette prepares the patch notes in the checkout and checks the final ZIPs.
-Players can use your addon with or without Gazette.
+**Add two Gazette steps to your existing BigWigs job.** Prepare the provider
+before packaging, then verify every ZIP before upload. Run BigWigs with
+`-d` so it builds without publishing. Gazette is optional for players.
+
+Packaging a standard ZIP instead? [Extend an existing workflow](https://simonjacknine.github.io/addongazette/#existing)
+or [create a new workflow](https://simonjacknine.github.io/addongazette/#workflow).
 
 The examples use `simonjacknine/addongazette@stable` and pin BigWigs Packager
 **2.7.0** separately. If your project already uses `BigWigsMods/packager@v2`,
@@ -17,11 +20,12 @@ pins keep working. Switching to automatic updates is optional.
 1. List the provider **once** in each supported source TOC. Keep the current
    version field. A minimal example using the BigWigs token is shown below.
 2. Check out the exact release tag in a fresh, trusted Git workspace.
-   Use `fetch-depth: 0` for tag history. Run from the repository root.
+   Use `fetch-depth: 0` for tag history. Run from the repository root
+   on Linux with Python 3.12 and Node.js 24 for generation.
 3. Choose **generate** for a new provider or **validate** for a provider
    you already maintain. Put this step before your BigWigs build.
-4. Test with BigWigs `-d` (no publishing) and verify the resulting files
-   before enabling any upload. The [full example](provider-bigwigs.yml)
+4. Add [the ZIP check](#build-and-verify) after BigWigs. [Upload only verified ZIPs](#choose-when-to-publish)
+   through your separate uploader. The [full example](provider-bigwigs.yml)
    saves the checked ZIPs and release notes as GitHub Actions artifacts.
 
 ```toc
@@ -47,13 +51,16 @@ the same version and an unconditional provider line in their final TOCs.
 ### Generate from a changelog
 
 ```yaml
-- uses: simonjacknine/addongazette@stable
+- name: Generate and validate patch notes
+  uses: simonjacknine/addongazette@stable
   with:
     mode: generate
-    packager: bigwigs
-    addon-name: MyAddon
     source: changelog
-    changelog: CHANGELOG.md
+    changelog: 'CHANGELOG.md'
+    packager: bigwigs
+    addon-name: 'MyAddon'
+    optional-dependency: 'true'
+    content-locale: enUS
 ```
 
 The [Keep a Changelog 1.1.0 template](../examples/CHANGELOG.md) is optional.
@@ -91,12 +98,15 @@ before your first automated release.
 - uses: BigWigsMods/packager@01e8631a69c69d7654c788d152630d5fed9e3812 # v2.7.0
   with:
     args: -d
-- uses: simonjacknine/addongazette@stable
-  id: verified
+- name: Verify the provider and TOC in the ZIP
+  id: gazette_check
+  uses: simonjacknine/addongazette@stable
   with:
     mode: verify-zip
     packager: bigwigs
-    addon-name: MyAddon
+    addon-name: 'MyAddon'
+    optional-dependency: 'true'
+    locale: enUS
     archive: '.release/*.zip'
 ```
 

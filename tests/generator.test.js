@@ -477,3 +477,59 @@ test("existing-job steps require valid settings without extra triggers, prebuild
     assert.throws(() => workflow.steps({...options, changelog:"../private.md"}));
     assert.throws(() => workflow.steps({...options, actionRef:"main"}));
 });
+
+test("the public author guides link all three Studio routes and show the generated steps", () => {
+    const read = path => require("node:fs").readFileSync(path, "utf8");
+    const workflow = require("../site/workflow.js");
+    const options = {addon:"MyAddon", locale:"enUS", changelog:"CHANGELOG.md", source:"changelog"};
+    for (const file of ["README.md", "docs/CURSEFORGE.md", "docs/QUICKSTART.md", "docs/GENERATION.md", "docs/BIGWIGS.md"]) {
+        const markdown = read(file);
+        for (const route of ["existing","bigwigs","workflow"])
+            assert.ok(markdown.includes("https://simonjacknine.github.io/addongazette/#"+route), file+" #"+route);
+        if (["README.md","docs/GENERATION.md","docs/BIGWIGS.md"].includes(file)) {
+            const packager = file==="docs/BIGWIGS.md" ? "bigwigs" : "standalone";
+            const {before,after} = workflow.steps({...options, packager});
+            assert.ok(markdown.includes(before+"\n"), file+" preparation");
+            assert.ok(markdown.includes(after+"\n"), file+" verification");
+        }
+    }
+});
+
+test("custom build paths apply only to the two existing-job steps", () => {
+    const workflow = require("../site/workflow.js");
+    const options = {addon:"!Atlas", locale:"enUS", changelog:"CHANGELOG.md", source:"changelog"};
+    for (const packager of ["standalone", "bigwigs"]) {
+        const defaults = {...options, packager};
+        assert.deepEqual(workflow.steps({...defaults, stagedToc:"", archivePath:""}), workflow.steps(defaults));
+        const stagedToc = "./build/retail/!Atlas/!Atlas.toc";
+        const archivePath = "packages/!Atlas-1.2.3.zip";
+        const custom = {...defaults, stagedToc, archivePath};
+        const {before, after} = workflow.steps(custom);
+        for (const step of [before, after]) {
+            assert.equal(step.includes("toc: '"+stagedToc+"'"), packager==="standalone");
+        }
+        assert.ok(after.includes("archive: '"+archivePath+"'"));
+        assert.equal(workflow.build(custom), workflow.build(defaults));
+    }
+    for (const archivePath of ["packages/*.zip", ".release/!Atlas-*.zip", "Atlas.zip"]) {
+        const {after} = workflow.steps({...options, packager:"bigwigs", archivePath});
+        assert.ok(after.includes("archive: '"+archivePath+"'"));
+    }
+});
+
+test("existing-job paths reject unsafe YAML, mismatched manifests and ambiguous ZIPs", () => {
+    const workflow = require("../site/workflow.js");
+    const options = {addon:"Atlas", locale:"enUS", changelog:"CHANGELOG.md", source:"changelog"};
+    for (const prefix of ["../", "build/../", "/", "build//", "C:/", "out\\", "tag'/", "build\n/", "${{ github.ref }}/", "*/"]) {
+        assert.throws(() => workflow.steps({...options, stagedToc:prefix+"Atlas.toc"}));
+        for (const packager of ["standalone", "bigwigs"]) {
+            assert.throws(() => workflow.steps({...options, packager, archivePath:prefix+"Atlas.zip"}));
+        }
+    }
+    for (const stagedToc of ["atlas.toc", "OtherAtlas.toc", "Atlas.toc\n", "Atlas.lua", ["Atlas.toc"]]) {
+        assert.throws(() => workflow.steps({...options, stagedToc}));
+    }
+    for (const archivePath of ["dist/*.zip", "build/Atlas.tar", "a.zip\n", ".zip", "out/${{github.ref}}.zip", ["Atlas.zip"]]) {
+        assert.throws(() => workflow.steps({...options, archivePath}));
+    }
+});

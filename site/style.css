@@ -758,9 +758,25 @@ option { background: var(--panel); }
 #home,
 .textAction,
 #trail a { display: inline-flex; align-items: center; justify-content: center; }
-#lead .actions { gap: clamp(16px, 1.9vw, 36px); row-gap: 16px; }
+#lead .actions { gap: clamp(16px, 1.6vw, 32px); row-gap: 16px; }
 #lead .textAction { gap: 7px; white-space: nowrap; }
+#lead .actions .textAction svg { width: 16px; }
 #lead .primary { padding-left: 25px; padding-right: 25px; }
+.manualBuild {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 20px;
+    width: fit-content;
+    border-top: var(--thin);
+    padding-top: 16px;
+    margin-top: 25px;
+    color: var(--muted);
+}
+.manualBuild > span { font: 500 11px var(--mono); text-transform: uppercase; letter-spacing: .12em; }
+#lead .manualBuild .textAction { font-size: 15px; color: var(--muted); font-weight: 500; }
+#lead .manualBuild .textAction:hover { color: var(--ink); }
+.manualBuild svg { width: 16px; }
 .headright button { gap: 9px; }
 .subtle { display: inline-block; }
 .caption { bottom: -2%; }
@@ -803,16 +819,19 @@ summary:hover { color: var(--gold); }
 #trail a[aria-current]:before { bottom: 0; top: auto; width: 100%; }
 #write .actions button:not(.primary) { font-size: 15px; }
 input[type="checkbox"] { accent-color: var(--brass); }
-@media (max-width: 1250px) {
+@media (max-width: 1330px) {
     #lead .actions { display: grid; grid-template-columns: max-content max-content; column-gap: 30px; width: max-content; }
     #lead .primary { grid-column: span 2; justify-self: start; }
 }
 @media (max-width: 900px) {
+    .manualBuild { column-gap: 14px; }
     .reader { top: 12px; }
     .caption { bottom: -6%; }
 }
 @media (max-width: 740px) {
     #lead .actions { margin: 23px auto 0; }
+    .manualBuild { margin: 19px auto 0; padding-top: 13px; justify-content: center; }
+    .manualBuild > span { display: none; }
     #lead .primary { justify-self: center; }
     #lead .textAction svg { display: inline; width: 17px; }
     #tools span { display: none; }
@@ -833,5 +852,6 @@ input[type="checkbox"] { accent-color: var(--brass); }
 @media (max-width: 380px) {
     .headright { gap: 9px; }
     #lead .actions { column-gap: 15px; }
+    #lead .actions .textAction svg { display: none; }
     #open { font-size: 13px; }
 }

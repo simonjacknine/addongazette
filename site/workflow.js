@@ -9,8 +9,16 @@ const GazetteWorkflow = (() => {
         const ref = migrated && typeof module!=="undefined" && process.env.GAZETTE_ACTION_REF;
         return validRef(ref) ? ref : "stable";
     }
+    // Keep staging paths relative to the checkout. Only the ZIP filename may be a glob.
+    function jobFilename(path) {
+        if (typeof path!=="string") return "";
+        const parts=path.replace(/^\.\//,"").split("/");
+        const file=parts.pop();
+        return parts.every(part=>part!=="." && part!==".." && /^[\w.!-]+$/.test(part)) ? file : "";
+    }
     const packagerAction="BigWigsMods/packager@01e8631a69c69d7654c788d152630d5fed9e3812 # v2.7.0";
     function render({addon,source,changelog="",locale,projectId="",tagSuffix="",formatCheck="off",migrated=false,translations={},aliases={},
+                    stagedToc="",archivePath="",
                     packager="standalone",actionRef=defaultRef(migrated),optionalDependency=true,idStrategy="numeric",initState=false}, existingJob) {
         const bigwigs=packager==="bigwigs";
         const sequence=idStrategy==="sequence";
@@ -61,6 +69,18 @@ const GazetteWorkflow = (() => {
         mappings("locale-aliases",aliases,(_,target)=>languages.has(target));
         if (projectId && !/^[1-9][0-9]{0,9}$/.test(projectId))
             throw Error("Use the numeric CurseForge project ID of your addon.");
+        if (existingJob) {
+            // These sources or ID strategies need extra workflow configuration.
+            if (migrated || sequence || tagSuffix || (!checkedIn && source!=="changelog")) return null;
+            if (!bigwigs && stagedToc!=="" && jobFilename(stagedToc)!==addon+".toc")
+                throw Error("Use a relative path ending in "+addon+".toc.");
+            if (archivePath!=="") {
+                const file=jobFilename(archivePath);
+                if (!/^[\w!*-][\w.!*-]*\.zip$/i.test(file) || (!bigwigs && file.includes("*")))
+                    throw Error(bigwigs ? "Use a relative ZIP path or pattern such as .release/*.zip."
+                        : "Use the relative path to one ZIP, such as dist/"+addon+".zip.");
+            }
+        }
         const tags=!bigwigs ? "['v*']" : sequence || checkedIn ? "['*']" : "['v[0-9]+.[0-9]+.[0-9]+', '[0-9]+.[0-9]+.[0-9]+']";
         const trigger=source==="github" ? "  release:\n    types: [published]" : "  push:\n    tags: "+tags;
         const input={
@@ -82,8 +102,8 @@ const GazetteWorkflow = (() => {
           path: ${"${{ steps.notes.outputs.release-notes-path }}"}
           if-no-files-found: error` : "";
         const stage=existingJob ? "dist/" : "${{ runner.temp }}/gazette-build/";
-        const toc=stage+addon+"/"+addon+".toc";
-        const archive=bigwigs ? ".release/*.zip" : stage+addon+".zip";
+        const toc=existingJob && stagedToc ? stagedToc : stage+addon+"/"+addon+".toc";
+        const archive=existingJob && archivePath ? archivePath : bigwigs ? ".release/*.zip" : stage+addon+".zip";
         const location=bigwigs ? `packager: bigwigs
           addon-name: '${addon}'
           optional-dependency: '${optionalDependency}'` : "toc: '"+toc+"'";
@@ -109,9 +129,6 @@ const GazetteWorkflow = (() => {
           ${location}${bigwigs ? "\n          locale: "+locale : ""}
           archive: '${archive}'`;
         if (existingJob) {
-            // The other sources require specific triggers or an additional build.
-            // A sequence ledger needs its own permissions and write safeguards.
-            if (migrated || sequence || tagSuffix || (!checkedIn && source!=="changelog")) return null;
             const unindent=step => step.slice(1).replace(/^      /gm,"");
             return {before:unindent(before), after:unindent(after)};
         }

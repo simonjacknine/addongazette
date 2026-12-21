@@ -1,19 +1,30 @@
 "use strict";
 
 const GazetteAutomation = ({el, download, copy, feedback}) => {
-    const buttons = el("workflow").querySelectorAll("[data-packager]");
-    const packagerSelect = el("workflowPackager");
-    let previousPlan, bigwigsSource;
+    let previousPlan, bigwigsSource, route;
     const sourceSelect = el("workflowSource");
 
-    function selectPackager(name) {
-        packagerSelect.value = name;
-        const hash = name === "bigwigs" ? "#bigwigs" : "#workflow";
+    function selectRoute(key) {
+        route = key;
+        const hash = "#" + key;
+        const bigwigs = key === "bigwigs";
+        const existing = key === "existing";
+        const [title, accent] = existing ? ["Add", "two steps."] :
+            bigwigs ? ["BigWigs", "Packager."] : ["New", "workflow."];
+        el("workflowTitle").textContent = title;
+        el("workflowAccent").textContent = accent;
         for (const link of document.querySelectorAll("#buildStep, [data-automate]")) link.href = hash;
-        for (const button of buttons) {
-            button.setAttribute("aria-pressed", String(button.dataset.packager === name));
+        for (const link of el("workflowPackager").querySelectorAll("a")) {
+            if (link.hash === hash) link.setAttribute("aria-current", "page");
+            else link.removeAttribute("aria-current");
         }
-        const bigwigs = name === "bigwigs";
+        // The new-workflow preview and the inline editing paths share the same copy controls.
+        el(key === "workflow" ? "jobDialogSlot" : "inlineSteps").append(el("jobGuide"));
+        el("reviewSteps").hidden = key !== "workflow";
+        el("workflowDownloads").hidden = el("sourceSetting").hidden = existing;
+        el("standardPaths").hidden = bigwigs;
+        el("bigwigsPaths").hidden = !bigwigs;
+        if (existing) return; // A tagged changelog, independent of the last full workflow source.
         for (const id of ["bigwigsLog", "bigwigsProvider"]) el(id).hidden = el(id).disabled = !bigwigs;
         if (sourceSelect.selectedOptions[0].disabled) {
             bigwigsSource = sourceSelect.value;
@@ -54,21 +65,39 @@ const GazetteAutomation = ({el, download, copy, feedback}) => {
         });
     }
 
-    function showJobSteps(steps, valid, bigwigs) {
+    function showJobSteps(steps, addon, bigwigs, checkedIn) {
+        // null means a full workflow is needed. Leave path controls available during input errors.
+        const inline = route !== "workflow" && steps !== null;
+        el("workflow").classList.toggle("inlineJob", inline);
+        el("workflowPaths").hidden = el("relationHint").hidden = !inline;
+        el("planTitle").hidden = el("workflowPlan").hidden = el("workflowInstall").hidden = inline;
+        el("bigwigsAlternative").hidden = !(inline && bigwigs);
+        const setup = el("tocSetup");
+        if (inline && setup.parentElement !== el("jobSetup")) el("jobSetup").append(setup);
+        if (!inline && setup.parentElement !== el("workflowInstall")) el("workflowTip").before(setup);
+        el("jobRequirements").hidden = !inline;
+        el("jobRequirements").textContent = "Use a clean Linux job with Python 3.12 and Node 24. " +
+            (checkedIn ? "Match the packaged version to your provider." :
+                "Match a trusted tag like v1.2.3 to a changelog heading like ## 1.2.3.");
+        el("copyWorkflowBefore").disabled = el("copyWorkflowAfter").disabled = !steps || !addon;
+        el("jumpToSteps").hidden = !inline || !steps || !addon;
         el("workflowSnippets").hidden = !steps;
         el("workflowBefore").textContent = steps?.before || "";
         el("workflowAfter").textContent = steps?.after || "";
-        el("workflowJobHint").textContent = !valid
-            ? "Enter a valid addon folder and workflow settings to get the steps for your job."
-            : !steps
-            ? "These settings need additional workflow configuration. Use the complete YAML preview and the integration guide."
-            : "Check out the trusted release tag in a clean Linux job with Python 3.12 and Node 24.";
+        el("workflowJobHint").textContent = steps === null
+            ? "These settings need more than two steps. Use the complete workflow."
+            : !steps ? "Check your settings to preview the two steps."
+            : !addon ? "Example for MyAddon. Enter your addon folder to copy both steps."
+            : "Align both blocks with the other steps in your release job.";
         el("workflowStage").textContent = bigwigs
-            ? "Fetch the full history. Use the package root and the default .pkgmeta."
-            : "Stage your addon with its final TOC version. Adjust dist/ to match your paths in both steps.";
+            ? "Check out with fetch-depth: 0. Run in the package root with .pkgmeta."
+            : "Stage your addon with the final version in its TOC.";
         el("workflowPackage").textContent = bigwigs
-            ? "Package with -d. Match the archive glob to every ZIP you ship, including NoLib."
-            : "Package the staged folder, including GazetteProvider.lua. Match the archive path to your ZIP.";
+            ? "BigWigs Packager · args: -d to skip uploads"
+            : "Your ZIP step · Include GazetteProvider.lua";
+        el("workflowUpload").textContent = bigwigs
+            ? "Keep -d enabled. Use a separate uploader for the ZIPs that passed."
+            : "Test with uploads off. Then publish the exact ZIP that passed.";
     }
 
     function workflow() {
@@ -82,9 +111,10 @@ const GazetteAutomation = ({el, download, copy, feedback}) => {
             }
             return result;
         }
-        const packager=packagerSelect.value;
-        const bigwigs=packager==="bigwigs";
-        const source=sourceSelect.value;
+        const bigwigs=route==="bigwigs";
+        const existing=route==="existing";
+        const packager=bigwigs ? "bigwigs" : "standalone";
+        const source=existing ? "changelog" : sourceSelect.value;
         const checkedIn=source==="provider";
         const idStrategy=bigwigs && !checkedIn ? el("workflowIds").value : "numeric";
         const sequence=idStrategy==="sequence";
@@ -95,7 +125,7 @@ const GazetteAutomation = ({el, download, copy, feedback}) => {
         el("workflowMetadata").textContent="plain-copy:\n  - GazetteProvider.lua"+
             (optionalDependency ? "\noptional-dependencies:\n  - addon-gazette" : "");
         el("sequenceSettings").hidden=el("sequenceWarning").hidden=!sequence;
-        el("suffixSetting").hidden=el("suffixTitle").hidden=bigwigs;
+        el("suffixSetting").hidden=el("suffixTitle").hidden=route!=="workflow";
         el("folderHint").textContent=bigwigs
             ? "Match your .pkgmeta package name."
             : "Match the top-level folder and its TOC filename.";
@@ -111,7 +141,7 @@ const GazetteAutomation = ({el, download, copy, feedback}) => {
             : source === "bigwigs"
                 ? "Use commit titles or supply an existing BigWigs changelog."
                 : "Each build includes one release. Use a changelog for history.";
-        const suffix = bigwigs ? "" : el("workflowSuffix").value.trim();
+        const suffix = route==="workflow" ? el("workflowSuffix").value.trim() : "";
         const channel=el("workflowChannel").value;
         const fixed=channel==="fixed";
         const actionRef=fixed ? el("workflowPin").value.trim() : channel;
@@ -121,23 +151,30 @@ const GazetteAutomation = ({el, download, copy, feedback}) => {
             ? "Only a full commit SHA guarantees an immutable version. Check that the release supports your selected options."
             : channel==="v1" ? "Get compatible 1.x updates on the next build. Switch major versions manually."
             : "Get tested stable releases on your next build. Your addon version and release tags stay yours.";
+        const stagedToc = existing ? el("workflowStagedToc").value : "";
+        const archivePath = bigwigs ? el("workflowBigWigsZip").value : existing ? el("workflowZip").value : "";
+        const previewFolder = addon || "MyAddon";
+        el("workflowStagedToc").placeholder = "dist/"+previewFolder+"/"+previewFolder+".toc";
+        el("workflowZip").placeholder = "dist/"+previewFolder+".zip";
+        el("pathSummary").textContent = stagedToc || archivePath ? "Custom" : bigwigs ? ".release/*.zip" : "dist/";
         let yaml = "", steps;
         try {
             if (fixed && !GazetteWorkflow.isFixedRef(actionRef)) throw Error("Enter a Gazette Action tag like v1.4.2 or a full commit SHA.");
-            const settings = {addon,source,locale,changelog,packager,idStrategy,actionRef,
+            const settings = {addon:previewFolder,source,locale,changelog,packager,idStrategy,actionRef,
                 optionalDependency,initState:sequence && el("workflowInit").checked,
                 formatCheck:source==="changelog" ? el("workflowCheck").value : "off",projectId:el("workflowProject").value.trim(),
                 tagSuffix:suffix,translations:checkedIn ? {} : mappings("workflowTranslations"),
                 aliases:checkedIn ? {} : mappings("workflowAliases")};
-            steps = GazetteWorkflow.steps(settings);
-            yaml = GazetteWorkflow.build(settings);
+            steps = GazetteWorkflow.steps({...settings, stagedToc, archivePath});
+            if (!existing && addon) yaml = GazetteWorkflow.build(settings);
             feedback("workflowStatus","");
             el("workflowStatus").classList.remove("err");
         } catch (error) {
-            feedback("workflowStatus",addon ? error.message : "");
+            steps = undefined;
+            feedback("workflowStatus",error.message);
             el("workflowStatus").classList.add("err");
         }
-        const folder = yaml ? addon : "MyAddon";
+        const folder = addon && (yaml || steps) ? addon : "MyAddon";
         const tag = sequence ? "release" : "vX.Y.Z" + (yaml ? suffix : "");
         el("workflowPath").textContent=".github/workflows/"+workflowFile();
         el("tocHint").textContent=bigwigs ? "each TOC, e.g." : "";
@@ -157,28 +194,15 @@ const GazetteAutomation = ({el, download, copy, feedback}) => {
                     : "Push a " + tag + " tag matching a changelog entry.";
         updatePlan({bigwigs, source, checkedIn, changelog, tag, folder, sequence,
             channel: el("workflowChannelLabel").textContent, locale, optionalDependency});
-        showJobSteps(steps, !!yaml, bigwigs);
+        showJobSteps(steps, addon, bigwigs, checkedIn);
         el("yaml").textContent = yaml;
         el("workflowDetails").hidden = el("workflowSave").disabled = el("workflowCopy").disabled = !yaml;
     }
     function workflowFile() {
-        return packagerSelect.value==="bigwigs" ? "provider-bigwigs.yml" : "provider-generate.yml";
+        return route==="bigwigs" ? "provider-bigwigs.yml" : "provider-generate.yml";
     }
 
-    function changePackager(name) {
-        selectPackager(name);
-        const hash = name === "bigwigs" ? "#bigwigs" : "#workflow";
-        try {
-            history.replaceState(null, "", hash);
-        } catch {
-            // Some local preview contexts cannot replace their current URL.
-            location.hash = hash;
-        }
-        workflow();
-    }
-    for (const button of buttons) button.onclick = () => changePackager(button.dataset.packager);
     el("workflow").oninput = event => {
-        if (event.target === packagerSelect) return changePackager(packagerSelect.value);
         if (event.target === sourceSelect) bigwigsSource = "";
         workflow();
     };
@@ -188,17 +212,22 @@ const GazetteAutomation = ({el, download, copy, feedback}) => {
     };
     el("workflowCopy").onclick = () => copy(el("yaml"), msg => feedback("workflowStatus", msg));
     el("copyWorkflowLine").onclick = () => copy(el("workflowLine"));
+    el("jumpToSteps").onclick = () => {
+        el("copyWorkflowBefore").focus({preventScroll:true});
+        el("jobGuide").scrollIntoView({block:"start"});
+    };
     for (const id of ["Before", "After"]) {
         const button = el("copyWorkflow" + id);
-        const label = button.textContent;
-        button.onclick = () => copy(el("workflow" + id), message => {
-            button.textContent = message;
-            setTimeout(() => button.textContent = label, 1600);
+        const label = button.querySelector("span");
+        const original = label.textContent;
+        button.onclick = () => copy(el("workflow" + id), () => {
+            label.textContent = "Copied";
+            setTimeout(() => label.textContent = original, 1600);
         });
     }
     return {
-        enter(bigwigs) {
-            selectPackager(bigwigs ? "bigwigs" : "standalone");
+        enter(key) {
+            selectRoute(key);
             workflow();
         }
     };

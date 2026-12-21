@@ -1,21 +1,17 @@
 <section id="workflow" class="view chapter desk" hidden>
     <div class="copy">
         <div class="eyebrow"><span class="starline"></span> GitHub Actions</div>
-        <h1 tabindex="-1">Automate <em>releases.</em></h1>
-
-        <div class="method" role="group" aria-label="Packaging tool">
-            <button data-packager="standalone" aria-pressed="true">Standard ZIP</button>
-            <button data-packager="bigwigs" aria-pressed="false">BigWigs Packager</button>
+        <h1 tabindex="-1"><span id="workflowTitle"></span> <em id="workflowAccent"></em></h1>
+        <div class="method" id="workflowPackager" role="navigation" aria-label="Release workflow">
+            <a href="#existing">Existing workflow</a>
+            <a href="#bigwigs">BigWigs</a>
+            <a href="#workflow">New workflow</a>
         </div>
-        <select id="workflowPackager" hidden aria-label="Packaging tool">
-            <option value="standalone">Standalone ZIP</option>
-            <option value="bigwigs">BigWigs Packager</option>
-        </select>
         <label>Addon folder
             <input id="workflowAddon" placeholder="MyAddon" required spellcheck="false" autocomplete="off" aria-describedby="folderHint">
         </label>
         <p class="micro" id="folderHint"></p>
-        <label>Release source
+        <label id="sourceSetting">Release source
             <select id="workflowSource" aria-describedby="sourceHint">
                 <option value="changelog">Changelog on a version tag</option>
                 <option value="provider" id="bigwigsProvider" hidden disabled>Checked-in GazetteProvider.lua</option>
@@ -34,7 +30,21 @@
         <label id="commitSetting" hidden>BigWigs Markdown file · optional
             <input id="workflowCommitFile" placeholder="Generate from commits" spellcheck="false">
         </label>
-
+        <details id="workflowPaths" hidden>
+            <summary>Package paths <span id="pathSummary"></span></summary>
+            <p class="micro">Use paths relative to the checkout. Leave blank for the defaults shown.</p>
+            <div id="standardPaths">
+                <label>Staged TOC
+                    <input id="workflowStagedToc" spellcheck="false" autocomplete="off">
+                </label>
+                <label>ZIP to upload
+                    <input id="workflowZip" spellcheck="false" autocomplete="off">
+                </label>
+            </div>
+            <label id="bigwigsPaths">ZIPs to check, including NoLib
+                <input id="workflowBigWigsZip" placeholder=".release/*.zip" spellcheck="false" autocomplete="off">
+            </label>
+        </details>
         <details id="workflowAdvanced">
             <summary>Advanced settings <span id="workflowSummary"></span></summary>
             <label><span id="workflowLocaleLabel">Content language</span>
@@ -94,7 +104,15 @@
 
         <p class="micro err" id="sequenceWarning" hidden></p>
         <p id="workflowStatus" class="micro" role="status" hidden></p>
-        <div class="actions">
+        <div id="jobSetup"></div>
+        <button id="jumpToSteps" class="textAction" aria-controls="workflowSnippets" hidden>
+            View both steps <svg aria-hidden="true"><use href="#arrow"/></svg>
+        </button>
+        <div id="bigwigsAlternative" hidden>
+            <div class="kicker">Or get a complete workflow</div>
+            <p class="micro">Save as <code>.github/workflows/provider-bigwigs.yml</code>. This template always checks <code>.release/*.zip</code> and saves the ZIPs as artifacts.</p>
+        </div>
+        <div class="actions" id="workflowDownloads">
             <button class="primary" id="workflowSave" disabled><svg aria-hidden="true" class="down"><use href="#uploadIcon"/></svg>Download workflow</button>
             <button class="textAction" id="workflowCopy" disabled>Copy YAML</button>
         </div>
@@ -103,31 +121,35 @@
             <pre id="yaml" tabindex="0"></pre>
         </details>
         <div class="subrow">
-            <button data-dialog="workflowJob" aria-haspopup="dialog">Existing release job</button>
+            <button id="reviewSteps" data-dialog="workflowJob" aria-haspopup="dialog">Preview two steps</button>
             <a href="https://github.com/simonjacknine/addongazette/blob/main/docs/GENERATION.md#migrate-a-provider" target="_blank" rel="noopener">Keep existing IDs <svg aria-hidden="true"><use href="#external"/></svg></a>
             <a href="https://github.com/simonjacknine/addongazette/blob/main/docs/GENERATION.md" target="_blank" rel="noopener">Setup guide <svg aria-hidden="true"><use href="#external"/></svg></a>
         </div>
     </div>
 
     <div class="bench">
-        <div class="kicker">Release plan</div>
+        <div id="inlineSteps"></div>
+        <div class="kicker" id="planTitle">Release plan</div>
         <ol id="workflowPlan">
             <li><svg aria-hidden="true"><use href="#feather"/></svg><span id="workflowInput"></span><small id="workflowTrigger"></small></li>
             <li><svg aria-hidden="true"><use href="#parcel"/></svg><span>GazetteProvider.lua</span><small id="workflowOperation"></small></li>
             <li><svg aria-hidden="true"><use href="#glass"/></svg><span id="workflowArchive"></span><small id="workflowVerify"></small></li>
         </ol>
-        <div class="install">
+        <div class="install" id="workflowInstall">
             <p>Save the workflow as</p>
             <code id="workflowPath"></code>
-            <p>List once in <span id="tocHint"></span> <code id="workflowToc"></code></p>
-            <button id="copyWorkflowLine" aria-label="Copy GazetteProvider.lua TOC line">
-                <code id="workflowLine">GazetteProvider.lua</code><svg aria-hidden="true"><use href="#copyIcon"/></svg>
-            </button>
+            <div class="install" id="tocSetup">
+                <p>List once in <span id="tocHint"></span> <code id="workflowToc"></code></p>
+                <button id="copyWorkflowLine" aria-label="Copy GazetteProvider.lua TOC line">
+                    <code id="workflowLine">GazetteProvider.lua</code><svg aria-hidden="true"><use href="#copyIcon"/></svg>
+                </button>
+                <p class="micro" id="jobRequirements"></p>
+            </div>
             <p id="workflowTip"></p>
             <p>Download verified ZIPs from the run artifacts. This workflow does not publish.</p>
         </div>
         <details>
-            <summary>TOC and publishing</summary>
+            <summary>TOC, testing and publishing</summary>
             <p>Keep your Interface fields. Use <code>@project-version@</code> or the final version. The <code>## X-AddonGazette: 1</code> marker is optional.</p>
             <div id="bigwigsGuide" hidden>
                 <p>Keep the provider outside no-lib-strip blocks. The build uses <code>-d</code> and checks every ZIP, including NoLib. For CI-only generation, replace the plain source line with this block to keep development installs loadable.</p>
@@ -138,7 +160,7 @@
                 <pre tabindex="0" id="workflowMetadata"></pre>
                 <a href="https://github.com/simonjacknine/addongazette/blob/main/docs/BIGWIGS.md" target="_blank" rel="noopener">BigWigs setup guide <svg aria-hidden="true"><use href="#external"/></svg></a>
             </div>
-            <p>Use a single publisher after all ZIPs pass verification. For custom CurseForge uploads, merge the <a href="https://github.com/simonjacknine/addongazette/blob/main/docs/DIRECTORY.md#optional-curseforge-dependency" target="_blank" rel="noopener">optional dependency output</a> into the file metadata.</p>
+            <p>Upload only the checked ZIPs. For custom CurseForge uploads, merge the <a href="https://github.com/simonjacknine/addongazette/blob/main/docs/DIRECTORY.md#optional-curseforge-dependency" target="_blank" rel="noopener">optional dependency output</a> into the file metadata.<span id="relationHint"> Use <code>steps.gazette_check.outputs.curseforge-relation</code> when present.</span></p>
             <p>Install both addons and run <code id="workflowCommand"></code> in WoW.</p>
         </details>
         <a class="textAction" href="#check">Check a ZIP <svg aria-hidden="true"><use href="#arrow"/></svg></a>
@@ -147,20 +169,26 @@
 
 <dialog id="workflowJob">
     <h2>Existing release job</h2>
-    <p>Keep your triggers and pins. Test in isolation with all upload steps disabled.</p>
-    <p id="workflowJobHint"></p>
-    <div id="workflowSnippets" hidden>
-        <h3>Before packaging</h3>
-        <p id="workflowStage"></p>
-        <pre id="workflowBefore" tabindex="0"></pre>
-        <button id="copyWorkflowBefore">Copy preparation step</button>
-        <h3>Before uploading</h3>
-        <p id="workflowPackage"></p>
-        <pre id="workflowAfter" tabindex="0"></pre>
-        <button id="copyWorkflowAfter">Copy ZIP check</button>
-        <p>Upload only the checked ZIPs. For custom CurseForge jobs, merge the
-            <a href="https://github.com/simonjacknine/addongazette/blob/main/docs/DIRECTORY.md#optional-curseforge-dependency">optional relation</a> from
-            <code>steps.gazette_check.outputs.curseforge-relation</code> when present.</p>
+    <p>For a tagged changelog build, <a href="#existing">customize both steps</a> in your existing job.</p>
+    <div id="jobDialogSlot">
+        <div id="jobGuide">
+            <p id="workflowJobHint" class="micro"></p>
+            <div id="workflowSnippets" hidden>
+                <div class="stepTitle">
+                    <h3><span>01</span> Before packaging</h3>
+                    <button id="copyWorkflowBefore"><svg aria-hidden="true"><use href="#copyIcon"/></svg><span>Copy step 1</span></button>
+                </div>
+                <p id="workflowStage" class="micro"></p>
+                <pre id="workflowBefore" tabindex="0" aria-label="Preparation step"></pre>
+                <div class="packageStep"><svg aria-hidden="true"><use href="#parcel"/></svg><span id="workflowPackage"></span></div>
+                <div class="stepTitle">
+                    <h3><span>02</span> Before upload</h3>
+                    <button id="copyWorkflowAfter"><svg aria-hidden="true"><use href="#copyIcon"/></svg><span>Copy step 2</span></button>
+                </div>
+                <pre id="workflowAfter" tabindex="0" aria-label="ZIP verification step"></pre>
+                <p id="workflowUpload" class="micro"></p>
+            </div>
+            <a id="workflowExisting" href="https://github.com/simonjacknine/addongazette/blob/main/docs/GENERATION.md#add-to-an-existing-build">Read the integration guide <svg aria-hidden="true"><use href="#external"/></svg></a>
+        </div>
     </div>
-    <a id="workflowExisting" href="https://github.com/simonjacknine/addongazette/blob/main/docs/GENERATION.md#add-to-an-existing-build">Read the integration guide <svg aria-hidden="true"><use href="#external"/></svg></a>
 </dialog>

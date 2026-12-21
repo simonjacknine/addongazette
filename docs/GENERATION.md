@@ -1,6 +1,12 @@
 # Generate patch notes at release time
 
-**Reader 1.5.0 · Provider API v1.1** · [Automate releases in Provider Studio](https://simonjacknine.github.io/addongazette/#workflow) · [Ready-to-use workflow](provider-generate.yml) · [Action inputs](../action.yml)
+**Reader 1.5.0 · Provider API v1.1** · [Action inputs](../action.yml)
+
+**[Existing workflow](https://simonjacknine.github.io/addongazette/#existing) · Add two steps**
+to your GitHub Actions release job. [Generate before packaging and verify before upload](#add-to-an-existing-build).
+
+- [BigWigs Packager](https://simonjacknine.github.io/addongazette/#bigwigs) · Keep your version token and [check normal and NoLib ZIPs before publishing](BIGWIGS.md).
+- [New workflow](https://simonjacknine.github.io/addongazette/#workflow) builds a standard ZIP. [Set it up once](#set-up-once) or [download the template](provider-generate.yml).
 
 The Markdown importer accepts simple lists, categories and a mix of both.
 [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) is an optional
@@ -17,11 +23,6 @@ Gazette remains optional for players. The generator runs outside WoW.
 Changing the ID of an old release can duplicate it or hide a later update.
 
 [Format checks](#check-the-format) · [Release notes](#generate-github-release-notes) · [Export](#export-markdown) · [Regional aliases](#regional-aliases) · [Drafts and hotfix tags](#drafts-and-hotfix-tags) · [Release and CurseForge workflows](#release-and-curseforge-workflows)
-
-**Already using BigWigs Packager?** [Open the BigWigs preset](https://simonjacknine.github.io/addongazette/#bigwigs)
-or [extend an existing job](BIGWIGS.md).
-The preset keeps your version token, prepares the checkout and verifies normal and
-NoLib packages. The standalone workflow below creates its own ZIP.
 
 ## Choose an Action version
 
@@ -71,7 +72,7 @@ addon profile. These steps use `CHANGELOG.md`. You can also use
    belong in this folder.
 2. List `GazetteProvider.lua` once in `MyAddon/MyAddon.toc`. Use a final version
    or the token shown below. Leave the Lua file for the build to create.
-3. In **Automate releases**, enter your addon folder and the changelog path
+3. In [New workflow](https://simonjacknine.github.io/addongazette/#workflow), enter your addon folder and the changelog path
    relative to the repository root. Change the content language under **Advanced settings** if needed.
    Choose **Download workflow** to get the YAML file.
    Save it as `.github/workflows/provider-generate.yml`. The [default file](provider-generate.yml)
@@ -121,31 +122,49 @@ Git files may skip the generated provider. Run the ZIP check before upload.
 
 ## Add to an existing build
 
-With Python 3.12 and Node.js 24 available on a Linux runner, run this step
-after preparing the final TOC and before packaging. Use your staging paths.
-The target defaults to the triggering Git tag, then the TOC version, then
-the newest entry. On branch builds you can supply `tag` explicitly.
+[Get both steps for your addon](https://simonjacknine.github.io/addongazette/#existing).
+Keep your trigger, packager and uploader. In the same GitHub Actions job, check
+out a trusted version tag with a matching changelog entry. Use a Linux runner
+with Python 3.12 and Node.js 24. List `GazetteProvider.lua` once in the TOC.
+
+**1. Generate before packaging.** Once your build has staged the final TOC
+with its version filled in, add this step under `steps`. Use your own paths
+relative to the repository root.
 
 ```yaml
-- name: Generate the patch notes
-  id: gazette
+- name: Generate and validate patch notes
   uses: simonjacknine/addongazette@stable
   with:
     mode: generate
-    changelog: CHANGELOG.md
-    toc: dist/MyAddon/MyAddon.toc
+    source: changelog
+    changelog: 'CHANGELOG.md'
+    toc: 'dist/MyAddon/MyAddon.toc'
     content-locale: enUS
 ```
 
-After your packaging step, compare the exact TOC and Lua bytes in the ZIP.
+**2. Verify before uploading.** Let your existing packager include the generated
+`GazetteProvider.lua` beside the TOC. Insert this step after packaging to
+compare both files in the ZIP byte for byte with the staged copies.
 
 ```yaml
-- uses: simonjacknine/addongazette@stable
+- name: Verify the provider and TOC in the ZIP
+  id: gazette_check
+  uses: simonjacknine/addongazette@stable
   with:
     mode: verify-zip
-    archive: dist/MyAddon.zip
-    toc: dist/MyAddon/MyAddon.toc
+    toc: 'dist/MyAddon/MyAddon.toc'
+    archive: 'dist/MyAddon.zip'
 ```
+
+Test with uploads disabled first. Publish only the ZIP that passed verification.
+Custom CurseForge uploaders can use [the optional relation](DIRECTORY.md#optional-curseforge-dependency)
+from `${{ steps.gazette_check.outputs.curseforge-relation }}`.
+
+The target defaults to the triggering Git tag, then the TOC version, then
+the newest entry. On branch builds you can supply `tag` explicitly. For
+annotated tags or published GitHub releases as the source, use the
+[full workflow](https://simonjacknine.github.io/addongazette/#workflow)
+to include the required checkout or event settings.
 
 | Mode | Result |
 | --- | --- |
@@ -158,9 +177,10 @@ After your packaging step, compare the exact TOC and Lua bytes in the ZIP.
 | `verify-zip` | Require one exact copy of each staged file at the expected game path. Run after generation or validation. |
 
 The generation modes export `release-id`, `version`, `release-count` and
-`provider-path`. The path is empty in preview. For example, read the installed
-ID from `${{ steps.gazette.outputs.release-id }}`. Override `provider` for a
-nested file and `addon-name` if the folder differs from the TOC stem.
+`provider-path`. The path is empty in preview. Add `id: gazette` to the generation
+step to read the installed ID from `${{ steps.gazette.outputs.release-id }}`.
+Override `provider` for a nested file and `addon-name` if the folder differs
+from the TOC stem.
 The same overrides apply during ZIP verification. Pass untrusted values
 through step environment variables and quote them in shell commands.
 
@@ -557,7 +577,7 @@ Repeat the options for additional mappings. Destinations must be supplied
 languages. Duplicate clients, aliases that replace actual translations and
 alias chains fail. The generator checks both load orders for each alias.
 Aliases leave the ledger language set and IDs unchanged. Keep supplying
-them on each build. Find these fields in **Automate releases → Advanced settings**.
+them on each build. Find these fields under **Advanced settings** in Provider Studio.
 
 If a client would miss a regional translation and receive an unrelated
 default, Gazette suggests a mapping for the Spanish, Portuguese and English

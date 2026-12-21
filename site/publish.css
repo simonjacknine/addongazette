@@ -4,13 +4,18 @@
 #publish .fileTop { flex-wrap: wrap; }
 #publish .inplace input { min-width: min(185px, 100%); }
 #publish .subrow > * { min-height: 32px; }
+#publish .examplePage .subrow button { gap: 6px; }
+#publish .examplePage .subrow svg { width: 16px; height: 16px; }
 #openVerified { gap: 6px; }
-#publishStatus, #verifiedStatus { color: var(--sea); }
-#publishStatus:empty, #verifiedStatus:empty { display: none; }
-#snippet { margin: 32px 0; min-height: 175px; }
+#publishStatus, #verifiedStatus { color: var(--sea); min-height: 1.36em; margin: 3px 0 0; }
+#snippet { margin: 32px 0 16px; }
 #snippet p { font-size: 19px; color: var(--muted); margin: 17px 0; }
 #snippet a { color: var(--sea); }
-#proofLink { display: block; width: fit-content; margin-top: 20px; }
+#readerLink { white-space: nowrap; }
+.artPreview { min-height: 76px; }
+#previewLink, #proofLink { display: block; width: fit-content; max-width: 100%; }
+#picture, #verifiedBadge { display: block; }
+#proofLink { margin-top: 20px; }
 #scope { white-space: pre-line; }
 #record .resources > * { overflow-wrap: anywhere; min-width: 0; }
 #project { max-width: 100%; text-overflow: ellipsis; }

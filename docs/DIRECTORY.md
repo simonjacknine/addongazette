@@ -17,8 +17,9 @@ enable both addons, type `/gazette` and select the star next to Next! in the cat
 1. Publish a build that includes your [provider](QUICKSTART.md). Enable both addons in game and run `/gazette check MyAddon` with the actual folder name. Look for `ready` and your version.
 2. [Submit two public links](https://github.com/simonjacknine/addongazette/issues/new?template=directory.yml) for the CurseForge project and a release that includes the integration. A CurseForge file or a GitHub release with a game ZIP works. Mention the clients to check, any separate files per client and any custom provider path in the notes. One shared ZIP is enough if it contains the integration for all requested clients.
 3. After review, open [Provider Studio → Provider Verified badge](https://simonjacknine.github.io/addongazette/#publish).
-   Select your listed project. Link the PNG to your directory record and include the checked
-   versions and clients. The record URL stays the same when your project name changes.
+   Select your project. Use **Copy PNG URL** to insert the image, **Copy record link**
+   to link it to your Directory entry and **Copy checked versions** to show the builds covered.
+   **Copy README Markdown** includes all three. The record URL stays the same when your project name changes.
    For a smaller badge, use **Details → Copy README badge** on your directory card.
 
 To send players directly to Addon Gazette on CurseForge, [copy the player link or banner](https://simonjacknine.github.io/addongazette/#publish).

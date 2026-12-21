@@ -20,6 +20,7 @@ except ImportError:
 @unittest.skipUnless(sync_playwright, "Install Playwright and Chromium for the Studio browser tests")
 class StudioBrowser(unittest.TestCase):
     url = "http://localhost/addongazette/"
+    png_base = "https://raw.githubusercontent.com/simonjacknine/addongazette/main/site/badges/"
 
     @classmethod
     def setUpClass(cls):
@@ -49,7 +50,7 @@ class StudioBrowser(unittest.TestCase):
         self.addCleanup(self.page.close)
         self.page.set_default_timeout(5000)
         self.page.on("pageerror", lambda error: issues.append(str(error)))
-        self.page.add_init_script("Object.defineProperty(navigator, 'clipboard', {value: undefined})")
+        self.page.add_init_script("Object.defineProperty(navigator, 'clipboard', {value: undefined, configurable: true})")
 
         def serve(route):
             if route.request.is_navigation_request() and route.request.url.split("?")[0] == self.url:
@@ -197,31 +198,94 @@ class StudioBrowser(unittest.TestCase):
         self.assertTrue(page.get_attribute("#proofLink", "href").endswith("/addons/#addon-11"))
         for part in ("Retail", "1.2.0", "WoW Forever", "1.1.3"):
             self.assertIn(part, page.inner_text("#scope"))
-        page.click("#copyVerified")
-        copied = page.input_value("#publishClipboard")
-        self.assertIn("#addon-11", copied)
-        self.assertIn("provider-verified.png", copied)
+        png = self.png_base + "provider-verified.png"
+        record = directory.PUBLIC + "#addon-11"
+        self.assertEqual(self.copy_selection("#copyVerifiedImage"), png)
+        self.assertEqual(self.copy_selection("#copyRecord"), record)
+        copied = self.copy_selection("#copyVerified")
+        self.assertIn(f"]({png})]({record})", copied)
+        self.assertIn("WoW Forever · 1.1.3", copied)
         page.goto(self.url + "?project=12#publish")
         page.click("#openVerified")
         self.assertTrue(page.is_hidden("#record"))
+        self.assertTrue(page.is_hidden("#copyVerifiedImage"))
 
-    def test_public_banner_links_to_gazette_and_keeps_user_text_inert(self):
+    def copy_selection(self, button):
+        self.page.click(button)
+        text = self.page.input_value("#publishClipboard")
+        self.page.click("#publishCopy .close")
+        return text
+
+    def test_hosted_artwork_and_markdown_follow_the_selection(self):
         page = self.page
         page.goto(self.url + "#publish")
         page.fill("#display", "<b>Quest Atlas</b>")
         self.assertEqual(page.locator("#message b").count(), 0)
         self.assertIn("<b>Quest Atlas</b>", page.inner_text("#message"))
         self.assertEqual(page.get_attribute("#previewLink", "href"), directory.READER)
-        page.click("[data-channel=gh]")
-        page.click("[data-art=long]")
-        with page.expect_download() as download:
-            page.click("#downloadImage")
-        self.assertEqual(download.value.path().read_bytes(), (build.ROOT / "site/badges/feature.png").read_bytes())
-        page.click("#copyMessage")
-        copied = page.input_value("#publishClipboard")
-        self.assertIn(download.value.suggested_filename, copied)
-        self.assertIn(directory.READER, copied)
-        self.assertNotIn("<b>", copied)
+        self.assertEqual(page.locator("#publish [download], #verified [download]").count(), 0)
+        self.assertEqual(self.copy_selection("#copyReaderLink"), directory.READER)
+        self.assertEqual(self.copy_selection("#copyMessage").splitlines()[1:],
+                         [directory.READER, self.png_base + "read-in-wow.png"])
+        for art, name in (("short", "read-in-wow"), ("long", "feature"), ("short", "read-in-wow")):
+            page.click(f"[data-art={art}]")
+            png = self.png_base + name + ".png"
+            self.assertEqual(self.copy_selection("#copyImageUrl"), png)
+            page.click("[data-channel=gh]")
+            copied = self.copy_selection("#copyMessage")
+            self.assertIn(f"]({png})]({directory.READER})", copied)
+            self.assertNotIn("<b>", copied)
+            self.assertNotIn("data:", copied)
+        page.click("[data-art=none]")
+        self.assertTrue(page.is_hidden("#copyImageUrl"))
+        self.assertTrue(page.is_hidden("#previewLink"))
+        self.assertNotIn(".png", self.copy_selection("#copyMessage"))
+
+    def test_curseforge_clipboard_contains_linked_public_png_and_plain_text(self):
+        page = self.page
+        page.goto(self.url + "#publish")
+        page.evaluate("""() => Object.defineProperty(navigator, 'clipboard', {value: {
+            async write([item]) {
+                window.copied = {
+                    html: await (await item.getType('text/html')).text(),
+                    text: await (await item.getType('text/plain')).text()
+                };
+            }
+        }})""")
+        page.fill("#display", "<b>Quest</b>")
+        for art, name, width in (("short", "read-in-wow", 268), ("long", "feature", 540), ("none", None, None)):
+            with self.subTest(art=art):
+                page.click(f"[data-art={art}]")
+                position = page.locator("#copyReaderLink").bounding_box()
+                page.click("#copyMessage")
+                page.wait_for_function("document.getElementById('publishStatus').textContent.includes('Copied')")
+                self.assertEqual(position, page.locator("#copyReaderLink").bounding_box())
+                copied = page.evaluate("window.copied")
+                self.assertIn("&lt;b&gt;Quest&lt;/b&gt;", copied["html"])
+                self.assertIn(f'href="{directory.READER}">Addon Gazette</a>', copied["html"])
+                self.assertNotIn("data:", copied["html"])
+                urls = [directory.READER]
+                if name:
+                    urls.append(self.png_base + name + ".png")
+                    self.assertIn(f'<a href="{directory.READER}"><img src="{urls[-1]}"', copied["html"])
+                    self.assertIn(f'width="{width}"></a>', copied["html"])
+                else:
+                    self.assertNotIn("<img", copied["html"])
+                self.assertEqual(copied["text"].splitlines()[1:], urls)
+
+    def test_publish_preview_links_and_copy_controls_align_on_mobile_and_desktop(self):
+        page = self.page
+        page.goto(self.url + "#publish")
+        for width in (320, 1440):
+            page.set_viewport_size({"width": width, "height": 940})
+            for art in ("short", "long"):
+                with self.subTest(width=width, art=art):
+                    page.click(f"[data-art={art}]")
+                    self.assertEqual(page.locator("#previewLink").bounding_box(),
+                                     page.locator("#picture").bounding_box())
+                    self.assertEqual(page.locator("#copyImageUrl").bounding_box()["y"],
+                                     page.locator("#copyReaderLink").bounding_box()["y"])
+                    self.assertFalse(page.evaluate("document.documentElement.scrollWidth > innerWidth"))
 
     def test_import_maps_formatted_changes_to_source_and_retains_history(self):
         page = self.page

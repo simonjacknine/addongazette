@@ -11,7 +11,7 @@
             <button data-channel="gh" aria-pressed="false">GitHub README</button>
         </div>
         <div class="actions" id="publishActions">
-            <button class="primary" id="copyMessage">Copy linked text</button>
+            <button class="primary" id="copyMessage">Copy for CurseForge</button>
             <button class="textAction" id="openListing" data-dialog="listing">List your addon <svg aria-hidden="true"><use href="#arrow"/></svg></button>
         </div>
         <div class="subrow" id="publishOptions">
@@ -24,9 +24,11 @@
         <div id="snippet">
             <h2 id="projectTitle">MyAddon</h2>
             <p id="message"><span id="publishLead"></span><a id="readerLink" href="https://www.curseforge.com/wow/addons/addon-gazette" target="_blank" rel="noopener">Addon Gazette</a>.</p>
-            <a id="previewLink" href="https://www.curseforge.com/wow/addons/addon-gazette" target="_blank" rel="noopener">
-                <img id="picture" alt="Read patch notes in WoW with Addon Gazette" src="@@asset:badges/read-in-wow.png@@" data-banner="@@asset:badges/feature.png@@" width="268">
-            </a>
+            <div class="artPreview">
+                <a id="previewLink" href="https://www.curseforge.com/wow/addons/addon-gazette" target="_blank" rel="noopener">
+                    <img id="picture" alt="Read patch notes in WoW with Addon Gazette" src="@@asset:badges/read-in-wow.png@@" data-banner="@@asset:badges/feature.png@@" width="268">
+                </a>
+            </div>
         </div>
         <div class="artSelect" role="group" aria-label="Artwork">
             <button data-art="none" aria-pressed="false">Text</button>
@@ -34,8 +36,8 @@
             <button data-art="long" aria-pressed="false">Banner</button>
         </div>
         <div class="subrow">
-            <button id="copyReaderLink">Copy link URL</button>
-            <a id="downloadImage" href="#publish" download="read-in-wow.png">Download PNG</a>
+            <button id="copyImageUrl"><svg aria-hidden="true"><use href="#copyIcon"/></svg>Copy PNG URL</button>
+            <button id="copyReaderLink"><svg aria-hidden="true"><use href="#copyIcon"/></svg>Copy CurseForge URL</button>
         </div>
         <p class="micro" id="imageHint"></p>
         <p class="micro" role="status" id="publishStatus"></p>
@@ -66,11 +68,11 @@ addon-gazette</pre>
             <img id="verifiedBadge" width="268" alt="Addon Gazette · Provider verified · Open Directory record" src="@@asset:badges/provider-verified.png@@">
         </a>
         <p id="scope" aria-live="polite"></p>
-        <p>Link the PNG to your record and include the checked versions. For GitHub, save it beside your README.</p>
+        <p>Insert the PNG by URL. Link it to your Directory record and include the checked versions.</p>
         <div class="resources">
-            <a href="#publish" id="downloadVerified" download="provider-verified.png">Download verified PNG</a>
-            <button id="copyVerified">Copy README Markdown</button>
+            <button id="copyVerifiedImage">Copy PNG URL</button>
             <button id="copyRecord">Copy record link</button>
+            <button id="copyVerified">Copy README Markdown</button>
             <button id="copyScope">Copy checked versions</button>
         </div>
         <p class="micro" id="verifiedStatus" role="status"></p>

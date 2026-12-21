@@ -73,7 +73,7 @@
     const automation = GazetteAutomation({el,download,copy,feedback});
     const inspector = GazetteCheck({el,notice,copy,download,useFolder});
     el("workflowAddon").addEventListener("input", inspector.clear);
-    const publish = GazettePublish({el,popup});
+    const publish = GazettePublish({el});
     function go(name) {
         if (location.hash === "#" + name) navigate();
         else location.hash = name;

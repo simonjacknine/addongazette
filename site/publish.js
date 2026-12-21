@@ -1,30 +1,48 @@
 "use strict";
 
-const GazettePublish = ({el, popup}) => {
+const GazettePublish = ({el}) => {
     const projects = GAZETTE_PROJECTS.filter(item => item.status === "verified");
     const directory = el("directoryLink").href;
     const reader = el("readerLink").href;
     const picture = el("picture");
     const badge = picture.src;
+    // Keep previews embedded offline. Share the public PNGs even in a local copy of Studio.
+    const pngBase = "https://raw.githubusercontent.com/simonjacknine/addongazette/main/site/badges/";
+    const verifiedPng = pngBase + "provider-verified.png";
     const display = el("display");
     const project = el("project");
     let channel = "cf", art = "short";
     let lastFolder, lastTitle, lastId;
+    const imageUrl = () => pngBase + (art === "long" ? "feature.png" : "read-in-wow.png");
 
-    // A linked CurseForge description is rich text. Include the URL in the
-    // plain-text alternative for editors that strip HTML from the clipboard.
+    // Build clipboard HTML in an inert document so copying never fetches a remote image.
+    function description() {
+        const doc = document.implementation.createHTMLDocument();
+        const paragraph = doc.createElement("p");
+        const link = doc.createElement("a");
+        link.href = reader;
+        link.textContent = "Addon Gazette";
+        paragraph.append(el("publishLead").textContent, link, ".");
+        doc.body.append(paragraph);
+        if (art !== "none") {
+            const imageLink = link.cloneNode(false);
+            const image = doc.createElement("img");
+            image.src = imageUrl();
+            image.alt = picture.alt;
+            image.width = Number(picture.getAttribute("width"));
+            imageLink.append(image);
+            doc.body.append(imageLink);
+        }
+        return doc.body.innerHTML;
+    }
+
     async function put(text, linked = false, status = "publishStatus") {
         el(status).textContent = "";
         try {
             if (linked && window.ClipboardItem && navigator.clipboard?.write) {
-                const paragraph = document.createElement("p");
-                const link = document.createElement("a");
-                link.href = reader;
-                link.textContent = "Addon Gazette";
-                paragraph.append(el("publishLead").textContent, link, ".");
                 await navigator.clipboard.write([new ClipboardItem({
                     "text/plain": new Blob([text], {type:"text/plain"}),
-                    "text/html": new Blob([paragraph.outerHTML], {type:"text/html"})
+                    "text/html": new Blob([description()], {type:"text/html"})
                 })]);
             } else {
                 await navigator.clipboard.writeText(text);
@@ -33,7 +51,7 @@ const GazettePublish = ({el, popup}) => {
         } catch {
             // Local files and private browsing can lack clipboard permissions.
             el("publishClipboard").value = text;
-            popup("publishCopy");
+            el("publishCopy").showModal();
             el("publishClipboard").select();
         }
     }
@@ -51,15 +69,14 @@ const GazettePublish = ({el, popup}) => {
         el("projectTitle").textContent = name || "Your addon";
         el("publishLead").textContent = "Read " + (name || "our") + " patch notes in WoW with ";
         el("platform").textContent = github ? "GitHub README" : "CurseForge";
-        el("copyMessage").textContent = github ? "Copy Markdown" : "Copy linked text";
-        el("previewLink").hidden = el("downloadImage").hidden = art === "none";
+        el("copyMessage").textContent = github ? "Copy Markdown" : "Copy for CurseForge";
+        el("previewLink").hidden = el("copyImageUrl").hidden = art === "none";
         picture.width = banner ? 540 : 268;
-        picture.src = el("downloadImage").href = banner ? picture.dataset.banner : badge;
-        el("downloadImage").download = banner ? "feature.png" : "read-in-wow.png";
+        picture.src = banner ? picture.dataset.banner : badge;
         el("imageHint").textContent = art === "none"
             ? "The link opens Addon Gazette on CurseForge."
-            : github ? "Save the PNG beside your README."
-            : "Upload the PNG, then link it to Addon Gazette on CurseForge.";
+            : github ? "The Markdown links the PNG to CurseForge."
+            : "Insert the PNG by URL and link it to CurseForge.";
     }
 
     for (const key of ["channel","art"]) {
@@ -74,17 +91,20 @@ const GazettePublish = ({el, popup}) => {
         }
     }
     el("copyReaderLink").onclick = () => put(reader);
+    el("copyImageUrl").onclick = () => put(imageUrl());
     el("copyMessage").onclick = () => {
-        if (channel === "cf") return put(el("message").textContent + "\n" + reader, true);
+        if (channel === "cf") {
+            const image = art === "none" ? "" : "\n" + imageUrl();
+            return put(el("message").textContent + "\n" + reader + image, true);
+        }
         let text = markdown(el("publishLead").textContent) + "[Addon Gazette](" + reader + ").";
         if (art !== "none") {
-            text += "\n\n[![" + picture.alt + "](./" + el("downloadImage").download + ")](" + reader + ")";
+            text += "\n\n[![" + picture.alt + "](" + imageUrl() + ")](" + reader + ")";
         }
         return put(text);
     };
 
     for (const item of projects) project.add(new Option(item.name + " · " + item.projectId, item.projectId));
-    el("downloadVerified").href = el("verifiedBadge").src;
     function select(item) {
         project.value = item ? String(item.projectId) : "";
         el("verifiedStatus").textContent = "";
@@ -111,9 +131,10 @@ const GazettePublish = ({el, popup}) => {
         render();
     };
     el("copyRecord").onclick = () => put(el("proofLink").href, false, "verifiedStatus");
+    el("copyVerifiedImage").onclick = () => put(verifiedPng, false, "verifiedStatus");
     el("copyScope").onclick = () => put(el("scope").textContent, false, "verifiedStatus");
     el("copyVerified").onclick = () => {
-        const image = "[![Addon Gazette · Provider verified](./" + el("downloadVerified").download + ")]";
+        const image = "[![Addon Gazette · Provider verified](" + verifiedPng + ")]";
         const scope = markdown(el("scope").textContent).replace(/\n/g, "  \n");
         put(image + "(" + el("proofLink").href + ")\n\n" + scope, false, "verifiedStatus");
     };

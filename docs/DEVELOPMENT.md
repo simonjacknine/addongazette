@@ -174,6 +174,8 @@ reads TOCs and ZIP metadata locally. Run the CLI for provider validation,
 then confirm registration in WoW. The `#publish` view reads the verified
 records from the same build as the Directory. Use `?project=ID#publish` for a
 specific public record. The Studio does not publish on the author's behalf.
+Keep the PNG filenames under `site/badges/` stable. Studio embeds previews
+for offline use, while copied links point to the public PNGs on `main`.
 
 The cover uses PNG copies of the addon artwork in `site/art/` and reads the
 quill poses from `AddonGazette/UI/Opening.lua` at build time. Keep both in

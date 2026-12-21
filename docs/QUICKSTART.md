@@ -56,8 +56,10 @@ For all five clients, use the [current example ZIP](../examples/GazetteExamples.
 
 ## Share your release
 
-Publish the tested ZIP, then [prepare a link or banner](https://simonjacknine.github.io/addongazette/#publish)
-for CurseForge or GitHub. It takes players to Addon Gazette on CurseForge.
+Publish the tested ZIP, then [choose a badge or banner](https://simonjacknine.github.io/addongazette/#publish).
+On CurseForge, use **Copy PNG URL** for the image source and **Copy CurseForge URL**
+for its link. For GitHub, choose **GitHub README → Copy Markdown** to copy both at once.
+
 [Submit your project and release links](DIRECTORY.md#list-your-addon) once.
 After review, use **Provider Verified** to link to the checked version and
 client in the directory.

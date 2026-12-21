@@ -123,6 +123,35 @@ class StudioBrowser(unittest.TestCase):
         self.assertNotIn("format-check", generate)
         self.assertTrue(verify["archive"].endswith("/QuestAtlas.zip"))
 
+    def test_copy_fallback_returns_to_the_existing_release_job(self):
+        page = self.page
+        page.goto(self.url + "#workflow")
+        page.fill("#workflowAddon", "QuestAtlas")
+        page.click('[data-dialog="workflowJob"]')
+        for step in ("Before", "After"):
+            button = "#copyWorkflow" + step
+            page.click(button)
+            selected = page.eval_on_selector("#clipboard", "e=>e.value.slice(e.selectionStart,e.selectionEnd)")
+            self.assertEqual(selected, page.text_content("#workflow" + step))
+            if step == "Before":
+                page.click("#selection .close")
+            else:
+                page.mouse.click(1, 1)  # Dismiss via the backdrop.
+            self.assertTrue(page.is_hidden("#selection"))
+            self.assertTrue(page.is_visible("#workflowJob"))
+            self.assertTrue(page.locator(button).evaluate("e=>e===document.activeElement"))
+
+    def test_navigation_dismisses_the_copy_fallback_and_its_parent(self):
+        page = self.page
+        page.goto(self.url + "#workflow")
+        page.fill("#workflowAddon", "QuestAtlas")
+        page.click('[data-dialog="workflowJob"]')
+        page.click("#copyWorkflowBefore")
+        page.locator("#selection").wait_for()
+        page.evaluate("location.hash = 'check'")
+        page.locator("#check").wait_for()
+        self.assertEqual(page.locator("dialog[open]").count(), 0)
+
     def test_advanced_options_cannot_leave_a_stale_download(self):
         page = self.page
         page.goto(self.url + "#workflow")

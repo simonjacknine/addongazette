@@ -20,28 +20,30 @@
         el("notice").textContent = message;
         timer = setTimeout(() => el("notice").textContent = "", 4400);
     }
-    function closePopup() {
-        document.querySelector("dialog[open]")?.close();
+    function closePopups() {
+        for (const dlg of all("dialog[open]")) dlg.close();
     }
     function popup(id) {
-        closePopup();
+        closePopups();
         el(id).showModal();
         el(id).scrollTop = 0;
     }
     for (const dlg of all("dialog")) {
+        // The manual copy dialog can sit above another dialog. Keep its caller open.
+        const dismiss = () => dlg.close();
         const close = document.createElement("button");
         close.className = "close";
         close.setAttribute("aria-label","Close");
         close.innerHTML = '<svg aria-hidden="true"><use href="#cross"/></svg>';
-        close.onclick = closePopup;
+        close.onclick = dismiss;
         dlg.append(close);
         dlg.setAttribute("aria-label",dlg.querySelector("h2").textContent);
         dlg.addEventListener("click", event => {
             const r = dlg.getBoundingClientRect();
             if (event.target === dlg && (event.clientX < r.left || event.clientX > r.right ||
-                event.clientY < r.top || event.clientY > r.bottom)) closePopup();
+                event.clientY < r.top || event.clientY > r.bottom)) dismiss();
         });
-        for (const a of dlg.querySelectorAll('a[href^="#"]')) a.onclick = closePopup;
+        for (const a of dlg.querySelectorAll('a[href^="#"]')) a.onclick = dismiss;
     }
     for (const link of all('a[href^="https://"]')) {
         link.target = "_blank";
@@ -106,7 +108,7 @@
     }
     // Only switch views. Keep each project's draft, imports and workflow fields in memory.
     function navigate() {
-        closePopup();
+        closePopups();
         clearTimeout(parseTimer);
         const key = location.hash.slice(1);
         route = key === "bigwigs" ? "workflow" :
@@ -499,7 +501,7 @@
     async function readFile(file) {
         if (!file) return;
         const token = ++loading;
-        closePopup();
+        closePopups();
         if (/\.(zip|toc)$/i.test(file.name)) {
             const context = inspectContext();
             inspector.enter(context);

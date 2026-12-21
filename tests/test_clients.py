@@ -107,9 +107,16 @@ class ClientTests(unittest.TestCase):
                         assert(AddonGazetteDB.fontSize==size and AddonGazetteDB.scale==percent/100)
                         assert(font.value:GetText():find(tostring(size),1,true))
                         assert(scale.value:GetText()==percent.."%" and w:GetScale()==percent/100)
-                        assert(font.minus:IsEnabled()==(size>14) and font.plus:IsEnabled()==(size<18))
+                        assert(font.minus:IsEnabled()==(size>10) and font.plus:IsEnabled()==(size<18))
                         assert(scale.minus:IsEnabled()==(percent>80) and scale.plus:IsEnabled()==(percent<120))
                     end
+                    expect(14,100)
+                    click(font.minus)
+                    expect(12,100)
+                    click(font.minus)
+                    click(font.minus)
+                    expect(10,100)
+                    click(font.value)
                     expect(14,100)
                     combat=true
                     click(font.plus)
@@ -628,6 +635,16 @@ class ClientTests(unittest.TestCase):
                 assert(not popup:IsShown() and not GameTooltip:IsOwned(b))
                 assert(NS.DB.newsLayout==mode and layout:GetText()==b:GetText())
             end
+            local animation=panel.openingAnimation
+            for i,label in ipairs({"Nie","Bei Login","Jedes Mal"}) do
+                animation:OpenMenu()
+                assert(not animation.nativeOpens and popup:IsShown())
+                local b=popup.buttons[i]
+                b.scripts.OnEnter(b)
+                assert(GameTooltip.title==label and #GameTooltip.description>0)
+                click(b)
+                assert(not popup:IsShown() and animation:GetText()==label)
+            end
             layout:OpenMenu()
             panel:Hide()
             assert(not popup:IsShown() and not events.GLOBAL_MOUSE_DOWN)
@@ -643,6 +660,8 @@ class ClientTests(unittest.TestCase):
             end
             panel.newsLayout:OpenMenu()
             assert(panel.newsLayout.nativeOpens==1 and not panel.newsLayout.scrollHeight)
+            panel.openingAnimation:OpenMenu()
+            assert(panel.openingAnimation.nativeOpens==1)
         """, "InputUtil={IsGamepadUIEnabled=function() return true end}")
 
     def test_forever_gamepad_menu_still_works_without_optional_transition_event(self):
@@ -949,10 +968,81 @@ class ClientTests(unittest.TestCase):
             assert(not NS.IsSubscribed("AddonGazette"))
         """)
 
-    def test_quill_leaves_the_inkwell_and_spills_twice_before_writing(self):
+    def test_first_open_is_consumed_even_when_interrupted_and_survives_reload(self):
         for client in CLIENTS:
             with self.subTest(client=client):
                 lua = session(client)
+                login(lua)
+                lua.execute("""
+                    assert(w.opening and w.opening:IsShown())
+                    dispatch("GLOBAL_MOUSE_DOWN")
+                    assert(w:GetAlpha()==1 and not w.opening:IsShown())
+                    NS.Toggle()
+                    mockTime=mockTime+10
+                    click(AddonGazetteMinimapButton)
+                    assert(w:IsShown() and not w.opening:IsShown(), "intro played twice")
+                    panel.scripts.OnShow(panel)
+                    assert(panel.openingAnimation:GetText()=="Never")
+                """)
+                reloaded = session(client, "AddonGazetteDB={}")
+                for key, value in lua.globals().AddonGazetteDB.items():
+                    if isinstance(value, (str, bool, int, float)):
+                        reloaded.globals().AddonGazetteDB[key] = value
+                login(reloaded, reload=True)
+                reloaded.execute("assert(not w.opening and w:GetAlpha()==1)")
+
+    def test_existing_profiles_and_explicit_never_skip_the_intro(self):
+        for saved in ("{dbVersion=1}", "{skipOpeningAnimation=true}", "{openingAnimation='never'}",
+                      "{openingAnimation='invalid'}", "{welcomed=true}"):
+            with self.subTest(saved=saved):
+                lua = session("Retail", "AddonGazetteDB="+saved)
+                login(lua)
+                lua.execute("""
+                    assert(not w.opening and w:GetAlpha()==1, "an update replayed the intro")
+                    panel.scripts.OnShow(panel)
+                    assert(panel.openingAnimation:GetText()=="Never")
+                """)
+
+    def test_selecting_never_before_first_open_cancels_the_intro(self):
+        lua = session("Forever")
+        lua.execute("""
+            dispatch("ADDON_LOADED","AddonGazette")
+            panel.scripts.OnShow(panel)
+            assert(panel.openingAnimation, "missing animation menu")
+            choose(panel.openingAnimation,"Never")
+            dispatch("PLAYER_ENTERING_WORLD",true,false)
+            flush()
+            SlashCmdList.ADDONGAZETTE("")
+            assert(not AddonGazetteWindow.opening and AddonGazetteWindow:GetAlpha()==1)
+        """)
+
+    def test_login_animation_waits_for_first_open_and_ignores_reload_and_zone_changes(self):
+        for client in CLIENTS:
+            with self.subTest(client=client):
+                setup = 'AddonGazetteDB={openingAnimation="login"}'
+                lua = session(client, setup)
+                lua.execute("""
+                    dispatch("ADDON_LOADED","AddonGazette")
+                    dispatch("PLAYER_ENTERING_WORLD",true,false)
+                    flush()
+                    assert(not NS.IsOpen(), "animation forced the window open")
+                    click(AddonGazetteMinimapButton)
+                    local w=AddonGazetteWindow
+                    assert(w.opening and w.opening:IsShown())
+                    w:Hide()
+                    mockTime=mockTime+10
+                    dispatch("PLAYER_ENTERING_WORLD",false,false)
+                    SlashCmdList.ADDONGAZETTE("")
+                    assert(w:IsShown() and not w.opening:IsShown(), "login animation repeated")
+                """)
+                reloaded = session(client, setup)
+                login(reloaded, reload=True)
+                reloaded.execute("assert(not w.opening and w:GetAlpha()==1)")
+
+    def test_quill_leaves_the_inkwell_and_spills_twice_before_writing(self):
+        for client in CLIENTS:
+            with self.subTest(client=client):
+                lua = session(client, "AddonGazetteDB={openingAnimation='always'}")
                 login(lua)
                 lua.execute("""
                     local p=w.opening
@@ -1086,7 +1176,7 @@ class ClientTests(unittest.TestCase):
     def test_paper_moves_around_a_fixed_spine_without_scaling_window_children(self):
         for client in CLIENTS:
             with self.subTest(client=client):
-                lua = session(client, "AddonGazetteDB={scale=0.8,windowX=0.04,windowY=-0.08}")
+                lua = session(client, "AddonGazetteDB={openingAnimation='always',scale=0.8,windowX=0.04,windowY=-0.08}")
                 login(lua)
                 lua.execute("""
                     local p=assert(w.opening)
@@ -1129,7 +1219,7 @@ class ClientTests(unittest.TestCase):
                     assert(not p:IsShown())
                     NS.Toggle()
                     click(AddonGazetteMinimapButton)
-                    assert(not p:IsShown() and w:GetAlpha()==1, "immediate reopen")
+                    assert(p:IsShown() and w:GetAlpha()==0, "every time includes immediate reopen")
                     NS.Toggle()
                     mockTime=mockTime+1
                     click(AddonGazetteMinimapButton)
@@ -1150,9 +1240,9 @@ class ClientTests(unittest.TestCase):
                         if event=="drag" then w.scripts.OnDragStart(w); w.scripts.OnDragStop(w)
                         elseif event=="scroll" then w.scroll.scripts.OnMouseWheel(w.scroll,-1)
                         elseif event=="disable" then
-                            NS.DB.skipOpeningAnimation=true
-                            p.scripts.OnUpdate(p)
-                            NS.DB.skipOpeningAnimation=false
+                            choose(panel.openingAnimation,"Never")
+                            assert(not p:IsShown())
+                            choose(panel.openingAnimation,"Every time")
                         else w:Hide() end
                         assert(not p:IsShown() and w:GetAlpha()==1 and not events.GLOBAL_MOUSE_DOWN)
                     end
@@ -1266,7 +1356,7 @@ class ClientTests(unittest.TestCase):
                         flush()
                         NS.Open("news")
                         local c=w.content
-                        for _,size in ipairs({14,16,18}) do
+                        for _,size in ipairs({10,12,14,16,18}) do
                             NS.SetOption("fontSize",size)
                             assert(not hasPanelButton(c) and w.approve.template==nil)
                             assert(w.headline.text==NS.NewsCaption(5,2))
@@ -1342,7 +1432,7 @@ class ClientTests(unittest.TestCase):
                         openMenu(w.subscribe)[1].action()
                         assert(not NS.IsMuted("Compass"))
                         local first=c.folds[1]
-                        for _,size in ipairs({14,16,18}) do
+                        for _,size in ipairs({10,12,14,16,18}) do
                             NS.SetOption("fontSize",size)
                             assert(c.logos[1].width==30 and c.labels[1].text=="Compass")
                             assert(c.labels[2].text:find("Ada") and c.labels[2].text:find("7"))

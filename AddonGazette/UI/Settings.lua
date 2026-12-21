@@ -19,6 +19,17 @@ local function describe(button, entry, number, detail)
     UI.setHelp(button, title, entry.tip, detail)
 end
 
+local function animationChoice(root, mode)
+    local entry = text[mode]
+    local radio = root:CreateRadio(entry.label, function()
+        return not NS.DB.firstOpeningPending and NS.DB.openingAnimation == mode
+    end, function()
+        NS.SetOption("openingAnimation", mode)
+        if mode == "never" and UI.window and UI.window.stopOpening then UI.window.stopOpening() end
+    end)
+    radio:SetTooltip(function(tooltip) UI.fillHelp(tooltip, entry.label, entry.tip) end)
+end
+
 function NS.SetupSettings()
     if not Settings or not Settings.RegisterCanvasLayoutCategory or not Settings.RegisterAddOnCategory then return end
     local panel = CreateFrame("Frame")
@@ -41,7 +52,7 @@ function NS.SetupSettings()
     end
     local function option(key, width, left)
         local button = UI.button(panel, width, function() NS.CycleOption(key) end)
-        button:SetPoint("TOPLEFT", left, -224)
+        button:SetPoint("TOPLEFT", left, -246)
         return button
     end
     local gazette = NS.Status("AddonGazette")
@@ -52,6 +63,7 @@ function NS.SetupSettings()
     toggle("hideGlow", 12, 110, true)
     toggle("chat", 12, 143)
     toggle("sound", 12, 176)
+    toggle("forgetPosition", 12, 209, true)
     toggle("autoOpen", 290, 44)
     heading(text.newsLayout.label, 82, 298)
     local layout = UI.dropdown(panel, 260, nil, function(_, root)
@@ -63,8 +75,15 @@ function NS.SetupSettings()
     panel.newsLayout = layout
     layout:SetPoint("TOPLEFT", 296, -104)
     UI.setHelp(layout, text.newsLayout.label, text.newsLayout.tip)
-    toggle("skipOpeningAnimation", 290, 143, true)
-    toggle("forgetPosition", 290, 176, true)
+    heading(text.openingAnimation.label, 148, 298)
+    local animation = UI.dropdown(panel, 260, text.firstOpening, function(_, root)
+        animationChoice(root, "never")
+        animationChoice(root, "login")
+        animationChoice(root, "always")
+    end)
+    panel.openingAnimation = animation
+    animation:SetPoint("TOPLEFT", 296, -170)
+    UI.setHelp(animation, text.openingAnimation.label, text.openingAnimation.tip)
     local center = UI.button(panel, 220, NS.CenterWindow)
     describe(center, text.center)
     center:SetPoint("TOPLEFT", 336, -12)
@@ -72,12 +91,12 @@ function NS.SetupSettings()
     local scale = option("scale", 148, 153)
     local page = option("pageSize", 248, 308)
 
-    heading(text.archive, 280)
-    local autoClean = toggle("autoClean", 12, 306)
+    heading(text.archive, 290)
+    local autoClean = toggle("autoClean", 12, 316)
     autoClean:SetMotionScriptsWhileDisabled(true)
     local info = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
     info:SetWidth(510)
-    info:SetPoint("TOPLEFT", 18, -348)
+    info:SetPoint("TOPLEFT", 18, -358)
     info:SetJustifyH("LEFT")
     info:SetText(text.retention)
     local message = panel:CreateFontString(nil, "ARTWORK", "GameFontNormal")
@@ -129,6 +148,7 @@ function NS.SetupSettings()
         describe(scale, text.scale, math.floor(NS.DB.scale * 100 + 0.5))
         describe(page, text.pageSize, NS.DB.pageSize)
         layout:GenerateMenu()
+        animation:GenerateMenu()
         reset()
     end
     panel:SetScript("OnShow", NS.RefreshSettings)

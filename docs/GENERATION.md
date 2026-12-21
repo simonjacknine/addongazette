@@ -1,6 +1,6 @@
 # Generate patch notes at release time
 
-**Reader 1.5.0 · Provider API v1.1** · [Action inputs](../action.yml)
+**Reader 1.5.1 · Provider API v1.1** · [Action inputs](../action.yml)
 
 **[Existing workflow](https://simonjacknine.github.io/addongazette/#existing) · Add two steps**
 to your GitHub Actions release job. [Generate before packaging and verify before upload](#add-to-an-existing-build).

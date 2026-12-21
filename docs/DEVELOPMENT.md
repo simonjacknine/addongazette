@@ -366,7 +366,7 @@ beta clients are out of scope.
   in Settings and confirm the header follows. Repeat with a gamepad on Forever.
   Use **…** beside a single older version
   and verify it opens the correct menu. Scroll until the row is reused and
-  check the old action cannot run. Try both languages and all three text sizes.
+  check the old action cannot run. Try both languages and all five text sizes.
   When testing with Gazette and Next!, check that both latest releases and
   the two earlier-update links fit in the default window.
 - On WoW Forever, start with only Gazette enabled and `/reload`. Open
@@ -402,7 +402,12 @@ beta clients are out of scope.
   See [WoWUIBugs #896](https://github.com/Stanzilla/WoWUIBugs/issues/896).
 - Return with `/gazette` and check that demo actions left live data alone.
   Verify minimap clicks, drag, settings, combat deferral and a late import.
-- Open via the minimap, `/gazette` and login. The quill rests in the
+- With a new account archive, open Gazette once, skip the animation and reopen.
+  Verify **Never** is selected and the introduction stays off after a reload.
+  An existing archive should open without the introduction. Select **At login**
+  and check the first manual or automatic open after logging in, then try
+  again after zoning and after `/reload`. Neither should replay it.
+- Select **Every time**. Open via the minimap, `/gazette` and login. The quill rests in the
   lower-left inkwell for half a second, then dips twice before leaving
   at 1.25 seconds. Two drops fall on the way up and spread into rounded
   splashes. The quill starts writing **Addon Gazette** at 2.48 seconds.
@@ -416,8 +421,8 @@ beta clients are out of scope.
   If it fails to load, the quill should still write the title. If the
   ink or quill texture is missing, the page should still turn.
   Click, scroll, drag or close during either phase and verify
-  that the window keeps its position and opacity. Reopen immediately, then
-  try disabling **Opening animation**. Both should skip the effect.
+  that the window keeps its position and opacity. Reopen immediately and
+  check the animation starts again. Switch to **Never** to skip it.
 - Hover over checkboxes and labels, the four Daily News layouts and the
   archive controls. Check that the cleanup tooltip changes on preview
   without moving the cursor and explains disabled controls during the demo.

@@ -89,6 +89,8 @@ frame:SetScript("OnEvent", function(self, event, first, isReloadingUi)
         self:UnregisterEvent("PLAYER_ENTERING_WORLD")
         ready = true
         canAutoOpen = isInitialLogin == true and not isReloadingUi
+        -- The first manual open also counts, independently of unread alerts.
+        NS.loginOpeningPending = canAutoOpen
         NS.OnArchiveChanged()
     elseif event == "PLAYER_REGEN_ENABLED" then
         announce()

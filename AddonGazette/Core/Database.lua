@@ -39,6 +39,9 @@ local function repairArchive(name, entry, validRelease)
 end
 
 function NS.PrepareDatabase(db, validName, validRelease, validProfile)
+    -- Only a fresh account archive gets the introduction. Keep it pending
+    -- across logouts until the player actually opens the window.
+    if not next(db) then db.firstOpeningPending = true end
     for name, entry in pairs(ensureTable(db, "addons")) do
         if not validName(name) or not repairArchive(name, entry, validRelease) then db.addons[name] = nil end
     end
@@ -55,16 +58,17 @@ end
 
 local switches = {
     hideMinimap=true, hideCount=true, hideGlow=true, autoOpen=true, chat=true,
-    sound=true, forgetPosition=true, skipOpeningAnimation=true,
+    sound=true, forgetPosition=true, firstOpeningPending=true,
     autoClean=true, welcomed=true,
 }
 local choices = {
     newsLayout = {"automatic", "latest", "collapsed", "all"},
+    openingAnimation = {"never", "login", "always"},
     pageSize = {1, 3, 5, 10},
-    fontSize = {14, 16, 18},
+    fontSize = {10, 12, 14, 16, 18},
     scale = {0.8, 0.9, 1, 1.1, 1.2},
 }
-local defaults = {newsLayout="automatic", pageSize=5, fontSize=14, scale=1}
+local defaults = {newsLayout="automatic", openingAnimation="never", pageSize=5, fontSize=14, scale=1}
 
 local function optionValue(key, value)
     if switches[key] then return value == true or nil end
@@ -80,6 +84,7 @@ function NS.PrepareOptions(db)
     if db.newsLayout == nil and db.collapse == true then db.newsLayout = "collapsed" end
     db.collapse, db.latestOnly = nil, nil
     db.catalogTheme = nil -- retired Retail preview option
+    db.skipOpeningAnimation = nil -- existing profiles default to no animation
     for key in pairs(switches) do db[key] = optionValue(key, db[key]) end
     for key in pairs(choices) do db[key] = optionValue(key, db[key]) end
     for _, key in ipairs({"windowX", "windowY"}) do
@@ -91,6 +96,7 @@ function NS.SetOption(key, value)
     if not switches[key] and not choices[key] then return end
     local db = NS.DB
     db[key] = optionValue(key, value)
+    if key == "openingAnimation" then db.firstOpeningPending = nil end
     if db.forgetPosition then db.windowX, db.windowY = nil, nil end
     if NS.UpdateLauncher then NS.UpdateLauncher() end
     if NS.RefreshSettings then NS.RefreshSettings() end

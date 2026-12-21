@@ -7,9 +7,16 @@ Addon versions use three numeric components. The provider API has its own versio
 
 ## [Unreleased]
 
+## [1.5.1] - 2026-12-21
+
 ### Added
 
 - Adjust text size and window scale in the title bar on any tab. Click a value to reset it to its default.
+
+### Changed
+
+- You can now reduce patch note text to size 10.
+- The opening animation plays once after installation. Choose Never, At login or Every time in settings.
 
 ## [1.5.0] - 2026-12-20
 

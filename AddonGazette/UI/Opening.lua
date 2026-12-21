@@ -8,7 +8,7 @@ local cover, spread = UI.media .. "TravelCover.tga", UI.media .. "TravelSpread.t
 local restTime, dipTime, flightTime = 0.5, 0.375, 1.23
 local launchTime = restTime + 2 * dipTime
 local strokeTime, liftTime = 2.12, 0.15
-local pageDuration, reopenDelay = 2.0, 0.65
+local pageDuration = 2.0
 -- Scale the original keyframes together so the window fades in as the page settles.
 local timelineLength = 0.44
 local playbackRate = timelineLength / pageDuration
@@ -391,7 +391,7 @@ local function turn(p, t)
 end
 
 function UI.attachOpening(window)
-    local lastClosed, started, opacity
+    local started, opacity
     local function finish()
         if not started then return end
         started = nil
@@ -403,7 +403,7 @@ function UI.attachOpening(window)
     end
     local function update(p)
         local elapsed = GetTime() - started
-        if elapsed >= p.duration or NS.DB.skipOpeningAnimation then return finish() end
+        if elapsed >= p.duration then return finish() end
         local t = (elapsed - p.prelude) * playbackRate
         p:SetAlpha(progress(elapsed * playbackRate, 0, 0.060) * (1 - progress(t, 0.355, timelineLength)))
         if t < 0 then
@@ -418,14 +418,16 @@ function UI.attachOpening(window)
     local function restoreIfOverdue()
         if started and GetTime() - started >= window.opening.duration then finish() end
     end
-    window:HookScript("OnHide", function()
-        lastClosed = GetTime()
-        finish()
-    end)
+    window.stopOpening = finish
+    window:HookScript("OnHide", finish)
     window:HookScript("OnDragStart", finish)
     window.scroll:HookScript("OnMouseWheel", finish)
     window.playOpening = function()
-        if NS.DB.skipOpeningAnimation or (lastClosed and GetTime() - lastClosed < reopenDelay) then return end
+        local mode = NS.DB.openingAnimation
+        local play = NS.DB.firstOpeningPending or mode == "always" or (mode == "login" and NS.loginOpeningPending)
+        -- Consume on open, even if the player skips the intro or art is unavailable.
+        NS.DB.firstOpeningPending, NS.loginOpeningPending = nil, nil
+        if not play then return end
         if window.opening == nil then window.opening = createPaper(window) end
         local p = window.opening
         if not p then return end

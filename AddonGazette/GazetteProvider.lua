@@ -12,6 +12,21 @@ function NS.RegisterGazette()
     -- Add new releases first. Keep published IDs and translations together.
     local releases = {
         {
+            id=1005001, version="1.5.1", date="2026-12-21",
+            headline=german and "Schriftgröße, Fenstergröße und Öffnungsanimation" or "Text size, window scale and opening animation",
+            changes={
+                change("added",
+                    "Adjust text size and window scale in the title bar on any tab. Click a value to reset it to its default.",
+                    "Schriftgröße und Fenstergröße lassen sich jetzt direkt in der Titelleiste anpassen. Ein Klick auf den jeweiligen Wert setzt ihn auf die Standardgröße zurück."),
+                change("changed",
+                    "You can now reduce patch note text to size 10.",
+                    "Die Schriftgröße der Patch Notes kann jetzt bis auf 10 reduziert werden."),
+                change("changed",
+                    "The opening animation plays once after installation. Choose Never, At login or Every time in settings.",
+                    "Die Öffnungsanimation erscheint standardmäßig nur einmal nach der Installation. In den Optionen kannst du zwischen „Nie“, „Bei Login“ und „Jedes Mal“ wählen."),
+            },
+        },
+        {
             id=1005000, version="1.5.0", date="2026-12-20",
             headline=german and "Neue Öffnungsanimation und gespeicherte Ansicht" or "New opening animation and saved view",
             changes={

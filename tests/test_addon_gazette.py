@@ -414,27 +414,33 @@ class GazetteTests(unittest.TestCase):
                         if label.text==heading then found=true end
                     end
                     assert(found,locale.." archive heading")
-                    local described,checks,choices,animation={},0,0
+                    local described,checks,choices={},0,0
                     for _,button in ipairs(panel.children) do
                         local text=hover(button)
                         assert(not described[text], "duplicate explanation")
                         described[text]=true
                         if button.label then
                             checks=checks+1
-                            if button.label.text==NS.SettingsText.skipOpeningAnimation.label then
-                                animation=button
-                            end
                             assert(button.hitInsets and button.hitInsets[2]<-5,"label cannot be hovered")
                         end
                     end
-                    assert(#panel.children==16 and checks==9)
-                    assert(animation:GetChecked())
-                    animation:SetChecked(false)
-                    click(animation)
-                    assert(NS.DB.skipOpeningAnimation)
-                    animation:SetChecked(true)
-                    click(animation)
-                    assert(not NS.DB.skipOpeningAnimation)
+                    assert(#panel.children==16 and checks==8)
+                    local animation=assert(panel.openingAnimation)
+                    local modes=0
+                    for label in pairs(animation.options) do
+                        animation.tooltips[label](GameTooltip)
+                        assert(GameTooltip.title==label and #GameTooltip.description>0)
+                        assert(not described[GameTooltip.description])
+                        described[GameTooltip.description]=true
+                        modes=modes+1
+                    end
+                    assert(modes==3)
+                    for _,mode in ipairs({"login","always","never"}) do
+                        local label=NS.SettingsText[mode].label
+                        choose(animation,label)
+                        assert(NS.DB.openingAnimation==mode and animation:GetText()==label)
+                        assert(not NS.DB.autoOpen)
+                    end
                     local archive=hover(panel.clean)
                     assert(archive:find("20",1,true), locale.." manual retention")
                     local automatic=assert(NS.SettingsText.autoClean)
@@ -603,6 +609,7 @@ class GazetteTests(unittest.TestCase):
         self.load_account()
         self.lua.execute("""
             AddonGazetteDB.autoOpen=true
+            AddonGazetteDB.openingAnimation="login"
             AddonGazettePendingV1={{"One",versions(1)}}
             dispatch("ADDON_LOADED","AddonGazette")
             dispatch("PLAYER_LOGIN")
@@ -618,6 +625,9 @@ class GazetteTests(unittest.TestCase):
             assert(AddonGazette.Register("Late",versions(1)))
             flush()
             assert(not NS.IsOpen() and NS.NewsCount()==2)
+            mockTime=mockTime+10
+            NS.Open()
+            assert(not AddonGazetteWindow.opening:IsShown())
         """)
 
     def test_reload_imports_new_releases_without_opening_and_keeps_alerts(self):
@@ -779,9 +789,23 @@ class GazetteTests(unittest.TestCase):
             assert(scale.value:GetText()=="120%" and not scale.plus:IsEnabled())
             click(fontOption)
             click(scaleOption)
-            assert(font.value:GetText()=="Aa 14" and not font.minus:IsEnabled())
+            assert(font.value:GetText()=="Aa 10" and not font.minus:IsEnabled())
+            click(fontOption)
+            assert(font.value:GetText()=="Aa 12" and font.minus:IsEnabled())
+            click(font.value)
+            assert(fontOption:GetText()==text.fontSize.label:format(14))
             assert(scale.value:GetText()=="80%" and not scale.minus:IsEnabled())
             assert(NS.NewsCount()==1 and not NS.CanUndo())
+        """)
+
+    def test_smaller_saved_sizes_survive_load_and_invalid_sizes_reset(self):
+        self.lua.execute("""
+            for _,size in ipairs({10,12}) do
+                start({fontSize=size})
+                assert(NS.DB.fontSize==size)
+            end
+            start({fontSize=8})
+            assert(NS.DB.fontSize==14)
         """)
 
     def test_temporary_position_survives_refresh_until_close_or_center(self):

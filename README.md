@@ -87,14 +87,19 @@ English. The rest of the interface and the demo support English and German.
 Each addon chooses the language of its notes.
 
 Use **−** and **+** beside the close button on any tab. **Aa** adjusts the
-patch note text (14, 16 or 18). The window icon adjusts the whole window
+patch note text (10, 12, 14, 16 or 18). The window icon adjusts the whole window
 from 80% to 120%. Click either value to reset just that setting to 14 or 100%.
 Both controls stay in sync with Settings. If the window has to shrink to fit
 your screen, hover over the percentage to see the actual scale.
 
 Drag the window to move it.
-Turn off **Opening animation** in settings to open Gazette immediately.
 With **Remember window position** off, closing the window resets its position.
+
+The opening animation plays once when you first open a new installation.
+Existing installations default to **Never**. In **Opening animation**, choose
+**At login** to play it the first time you open Gazette after logging in, or
+**Every time** to play it whenever you open the window. A `/reload` does
+not count as a login. **Open at login** controls automatic opening separately.
 Version history shows five releases per page by default.
 
 The **Automatic** layout in **Daily News** depends on how many updates are unread.

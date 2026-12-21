@@ -5,7 +5,7 @@
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta
             name="description"
-            content="Ship searchable patch notes with your WoW addon. Automate your releases, import Markdown or write notes in Addon Gazette Provider Studio."
+            content="Add searchable WoW patch notes to an existing GitHub Actions job in two steps. Use BigWigs Packager or create a new ZIP workflow in Addon Gazette Provider Studio."
         />
         <title>Provider Studio · Addon Gazette</title>
         <link rel="icon" href="data:image/png;base64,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" />
@@ -1183,9 +1183,25 @@ option { background: var(--panel); }
 #home,
 .textAction,
 #trail a { display: inline-flex; align-items: center; justify-content: center; }
-#lead .actions { gap: clamp(16px, 1.9vw, 36px); row-gap: 16px; }
+#lead .actions { gap: clamp(16px, 1.6vw, 32px); row-gap: 16px; }
 #lead .textAction { gap: 7px; white-space: nowrap; }
+#lead .actions .textAction svg { width: 16px; }
 #lead .primary { padding-left: 25px; padding-right: 25px; }
+.manualBuild {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 20px;
+    width: fit-content;
+    border-top: var(--thin);
+    padding-top: 16px;
+    margin-top: 25px;
+    color: var(--muted);
+}
+.manualBuild > span { font: 500 11px var(--mono); text-transform: uppercase; letter-spacing: .12em; }
+#lead .manualBuild .textAction { font-size: 15px; color: var(--muted); font-weight: 500; }
+#lead .manualBuild .textAction:hover { color: var(--ink); }
+.manualBuild svg { width: 16px; }
 .headright button { gap: 9px; }
 .subtle { display: inline-block; }
 .caption { bottom: -2%; }
@@ -1228,16 +1244,19 @@ summary:hover { color: var(--gold); }
 #trail a[aria-current]:before { bottom: 0; top: auto; width: 100%; }
 #write .actions button:not(.primary) { font-size: 15px; }
 input[type="checkbox"] { accent-color: var(--brass); }
-@media (max-width: 1250px) {
+@media (max-width: 1330px) {
     #lead .actions { display: grid; grid-template-columns: max-content max-content; column-gap: 30px; width: max-content; }
     #lead .primary { grid-column: span 2; justify-self: start; }
 }
 @media (max-width: 900px) {
+    .manualBuild { column-gap: 14px; }
     .reader { top: 12px; }
     .caption { bottom: -6%; }
 }
 @media (max-width: 740px) {
     #lead .actions { margin: 23px auto 0; }
+    .manualBuild { margin: 19px auto 0; padding-top: 13px; justify-content: center; }
+    .manualBuild > span { display: none; }
     #lead .primary { justify-self: center; }
     #lead .textAction svg { display: inline; width: 17px; }
     #tools span { display: none; }
@@ -1258,6 +1277,7 @@ input[type="checkbox"] { accent-color: var(--brass); }
 @media (max-width: 380px) {
     .headright { gap: 9px; }
     #lead .actions { column-gap: 15px; }
+    #lead .actions .textAction svg { display: none; }
     #open { font-size: 13px; }
 }
 
@@ -1265,7 +1285,9 @@ input[type="checkbox"] { accent-color: var(--brass); }
 #workflow .copy > label, #workflow details label { display: block; margin-top: 16px }
 #workflow .copy .micro { margin-top: 7px }
 #workflow .method { margin-bottom: 22px }
-#workflow .method button { padding: 10px 0 }
+#workflowPackager a { padding: 10px 0; color: inherit; font-weight: 550; text-decoration: none }
+#workflowPackager a:hover { color: var(--ink) }
+#workflowPackager a[aria-current] { color: var(--gold); box-shadow: 0 2px var(--gold) }
 #workflow select { text-overflow: ellipsis }
 #workflow .opt-in { display: flex; align-items: baseline; gap: 10px; cursor: pointer }
 #workflow .opt-in input { flex: none; width: 15px; height: 15px; margin: 0; accent-color: var(--brass) }
@@ -1273,7 +1295,7 @@ input[type="checkbox"] { accent-color: var(--brass); }
 #workflow details details { border-top: var(--thin); padding-top: 14px }
 #workflow summary { color: var(--gold); cursor: pointer; font-weight: 550 }
 #workflow summary:hover { color: var(--ink) }
-#workflowSummary, #workflowChannelLabel {
+#workflowSummary, #workflowChannelLabel, #pathSummary {
     display: inline-block;
     margin-left: .55em;
     color: var(--muted);
@@ -1284,6 +1306,15 @@ input[type="checkbox"] { accent-color: var(--brass); }
 #workflow .subrow svg, #workflow details svg { width: 14px; height: 14px; margin-left: 3px }
 #workflow #yaml { white-space: pre; overflow-wrap: normal }
 #workflow .bench { position: sticky; top: 24px; align-self: start; margin-top: 20px }
+#workflow.inlineJob {
+    grid-template-columns: minmax(0, .85fr) minmax(0, 1fr);
+    gap: 6%;
+    align-items: start;
+}
+#bigwigsAlternative, #jobSetup:not(:empty) { border-top: var(--thin); margin-top: 21px; padding-top: 10px }
+#bigwigsAlternative { padding-top: 18px }
+#workflow #jobRequirements { margin-top: 10px }
+#jumpToSteps { display: none }
 #workflowPlan {
     padding: 14px 0;
     margin: 5px 0 18px;
@@ -1345,10 +1376,42 @@ input[type="checkbox"] { accent-color: var(--brass); }
     #workflow .bench { position: static; margin-top: 0 }
 }
 #workflowJob { width: min(690px, 92vw) }
-#workflowJob pre { white-space: pre; overflow-wrap: normal }
-#workflowJob button:not(.close) { display: flex; margin-left: auto }
-#workflowJob h3 { margin-top: 21px }
-#workflowJob h3 + p { margin-top: 9px }
+#jobGuide .micro { margin: 0 0 10px }
+#jobGuide pre {
+    white-space: pre;
+    overflow-wrap: normal;
+    background: var(--well);
+    margin: 8px 0;
+    font: 500 13px/1.45 var(--mono);
+    padding: 12px 14px;
+}
+#jobGuide .stepTitle, #jobGuide button, .packageStep { display: flex; align-items: center; gap: 8px }
+#jobGuide .stepTitle { justify-content: space-between; flex-wrap: wrap; margin-bottom: 5px }
+#jobGuide h3 { font: 500 clamp(20px, 1.7vw, 26px)/1.2 var(--serif); margin: 0 }
+#jobGuide h3 span { color: var(--brass); font: 500 15px var(--mono); margin-right: 7px; vertical-align: middle }
+#jobGuide button { font-size: 15px; color: var(--sea); padding: 6px 0; white-space: nowrap }
+#jobGuide button:hover:not(:disabled) { color: var(--gold) }
+#jobGuide button svg { width: 16px; height: 16px }
+.packageStep { color: var(--brass); margin: 15px 0; font-size: 15px; line-height: 1.3 }
+.packageStep::after { content: ""; flex: 1; border-top: var(--thin) }
+#workflowExisting { display: inline-block; font-size: 15px; margin-bottom: 6px }
+#workflowExisting svg { width: 15px; margin-left: 3px }
+@media (max-width: 1030px) {
+    #workflowPackager { gap: 14px; font-size: 15px }
+    #jobGuide pre { padding-inline: 9px; font-size: 12px }
+}
+@media (max-width: 740px) {
+    #workflow.inlineJob { grid-template-columns: minmax(0, 1fr); gap: 24px }
+    #jumpToSteps { display: inline-flex; color: var(--sea); padding-block: 10px; margin-top: 6px }
+    #jumpToSteps svg { transform: rotate(90deg) }
+    #jobGuide { scroll-margin-block-start: 20px }
+}
+@media (max-width: 390px) {
+    #workflowPackager { gap: 10px; font-size: 14px; justify-content: space-between }
+    #jobGuide button { font-size: 14px; gap: 5px }
+    #jobGuide h3 { font-size: 19px }
+    #jobGuide pre { white-space: pre-wrap; overflow-wrap: anywhere }
+}
 
 #check #chooseFolder { display: block; margin-top: 14px; }
 #check .subrow { margin-top: 15px; }
@@ -1483,15 +1546,20 @@ input[type="checkbox"] { accent-color: var(--brass); }
                             <em>belong in WoW.</em>
                         </h1>
                         <p>
-                            Ship your changelog with every release.
+                            Keep your GitHub Actions workflow.
                             <br />
-                            Make it searchable in World of Warcraft.
+                            Ship searchable patch notes in two steps.
                         </p>
                         <div class="actions">
-                            <a href="#workflow" class="primary">
-                                Automate releases
+                            <a href="#existing" class="primary">
+                                Get the two steps
                                 <svg aria-hidden="true"><use href="#arrow" /></svg>
                             </a>
+                            <a href="#bigwigs" class="textAction">BigWigs Packager <svg aria-hidden="true"><use href="#arrow" /></svg></a>
+                            <a href="#workflow" class="textAction">New workflow <svg aria-hidden="true"><use href="#arrow" /></svg></a>
+                        </div>
+                        <div class="manualBuild">
+                            <span>By hand</span>
                             <a href="#import" class="textAction">
                                 <svg aria-hidden="true"><use href="#uploadIcon" /></svg>
                                 Import changelog
@@ -1782,21 +1850,17 @@ input[type="checkbox"] { accent-color: var(--brass); }
                 <section id="workflow" class="view chapter desk" hidden>
     <div class="copy">
         <div class="eyebrow"><span class="starline"></span> GitHub Actions</div>
-        <h1 tabindex="-1">Automate <em>releases.</em></h1>
-
-        <div class="method" role="group" aria-label="Packaging tool">
-            <button data-packager="standalone" aria-pressed="true">Standard ZIP</button>
-            <button data-packager="bigwigs" aria-pressed="false">BigWigs Packager</button>
+        <h1 tabindex="-1"><span id="workflowTitle"></span> <em id="workflowAccent"></em></h1>
+        <div class="method" id="workflowPackager" role="navigation" aria-label="Release workflow">
+            <a href="#existing">Existing workflow</a>
+            <a href="#bigwigs">BigWigs</a>
+            <a href="#workflow">New workflow</a>
         </div>
-        <select id="workflowPackager" hidden aria-label="Packaging tool">
-            <option value="standalone">Standalone ZIP</option>
-            <option value="bigwigs">BigWigs Packager</option>
-        </select>
         <label>Addon folder
             <input id="workflowAddon" placeholder="MyAddon" required spellcheck="false" autocomplete="off" aria-describedby="folderHint">
         </label>
         <p class="micro" id="folderHint"></p>
-        <label>Release source
+        <label id="sourceSetting">Release source
             <select id="workflowSource" aria-describedby="sourceHint">
                 <option value="changelog">Changelog on a version tag</option>
                 <option value="provider" id="bigwigsProvider" hidden disabled>Checked-in GazetteProvider.lua</option>
@@ -1815,7 +1879,21 @@ input[type="checkbox"] { accent-color: var(--brass); }
         <label id="commitSetting" hidden>BigWigs Markdown file · optional
             <input id="workflowCommitFile" placeholder="Generate from commits" spellcheck="false">
         </label>
-
+        <details id="workflowPaths" hidden>
+            <summary>Package paths <span id="pathSummary"></span></summary>
+            <p class="micro">Use paths relative to the checkout. Leave blank for the defaults shown.</p>
+            <div id="standardPaths">
+                <label>Staged TOC
+                    <input id="workflowStagedToc" spellcheck="false" autocomplete="off">
+                </label>
+                <label>ZIP to upload
+                    <input id="workflowZip" spellcheck="false" autocomplete="off">
+                </label>
+            </div>
+            <label id="bigwigsPaths">ZIPs to check, including NoLib
+                <input id="workflowBigWigsZip" placeholder=".release/*.zip" spellcheck="false" autocomplete="off">
+            </label>
+        </details>
         <details id="workflowAdvanced">
             <summary>Advanced settings <span id="workflowSummary"></span></summary>
             <label><span id="workflowLocaleLabel">Content language</span>
@@ -1875,7 +1953,15 @@ input[type="checkbox"] { accent-color: var(--brass); }
 
         <p class="micro err" id="sequenceWarning" hidden></p>
         <p id="workflowStatus" class="micro" role="status" hidden></p>
-        <div class="actions">
+        <div id="jobSetup"></div>
+        <button id="jumpToSteps" class="textAction" aria-controls="workflowSnippets" hidden>
+            View both steps <svg aria-hidden="true"><use href="#arrow"/></svg>
+        </button>
+        <div id="bigwigsAlternative" hidden>
+            <div class="kicker">Or get a complete workflow</div>
+            <p class="micro">Save as <code>.github/workflows/provider-bigwigs.yml</code>. This template always checks <code>.release/*.zip</code> and saves the ZIPs as artifacts.</p>
+        </div>
+        <div class="actions" id="workflowDownloads">
             <button class="primary" id="workflowSave" disabled><svg aria-hidden="true" class="down"><use href="#uploadIcon"/></svg>Download workflow</button>
             <button class="textAction" id="workflowCopy" disabled>Copy YAML</button>
         </div>
@@ -1884,31 +1970,35 @@ input[type="checkbox"] { accent-color: var(--brass); }
             <pre id="yaml" tabindex="0"></pre>
         </details>
         <div class="subrow">
-            <button data-dialog="workflowJob" aria-haspopup="dialog">Existing release job</button>
+            <button id="reviewSteps" data-dialog="workflowJob" aria-haspopup="dialog">Preview two steps</button>
             <a href="https://github.com/simonjacknine/addongazette/blob/main/docs/GENERATION.md#migrate-a-provider" target="_blank" rel="noopener">Keep existing IDs <svg aria-hidden="true"><use href="#external"/></svg></a>
             <a href="https://github.com/simonjacknine/addongazette/blob/main/docs/GENERATION.md" target="_blank" rel="noopener">Setup guide <svg aria-hidden="true"><use href="#external"/></svg></a>
         </div>
     </div>
 
     <div class="bench">
-        <div class="kicker">Release plan</div>
+        <div id="inlineSteps"></div>
+        <div class="kicker" id="planTitle">Release plan</div>
         <ol id="workflowPlan">
             <li><svg aria-hidden="true"><use href="#feather"/></svg><span id="workflowInput"></span><small id="workflowTrigger"></small></li>
             <li><svg aria-hidden="true"><use href="#parcel"/></svg><span>GazetteProvider.lua</span><small id="workflowOperation"></small></li>
             <li><svg aria-hidden="true"><use href="#glass"/></svg><span id="workflowArchive"></span><small id="workflowVerify"></small></li>
         </ol>
-        <div class="install">
+        <div class="install" id="workflowInstall">
             <p>Save the workflow as</p>
             <code id="workflowPath"></code>
-            <p>List once in <span id="tocHint"></span> <code id="workflowToc"></code></p>
-            <button id="copyWorkflowLine" aria-label="Copy GazetteProvider.lua TOC line">
-                <code id="workflowLine">GazetteProvider.lua</code><svg aria-hidden="true"><use href="#copyIcon"/></svg>
-            </button>
+            <div class="install" id="tocSetup">
+                <p>List once in <span id="tocHint"></span> <code id="workflowToc"></code></p>
+                <button id="copyWorkflowLine" aria-label="Copy GazetteProvider.lua TOC line">
+                    <code id="workflowLine">GazetteProvider.lua</code><svg aria-hidden="true"><use href="#copyIcon"/></svg>
+                </button>
+                <p class="micro" id="jobRequirements"></p>
+            </div>
             <p id="workflowTip"></p>
             <p>Download verified ZIPs from the run artifacts. This workflow does not publish.</p>
         </div>
         <details>
-            <summary>TOC and publishing</summary>
+            <summary>TOC, testing and publishing</summary>
             <p>Keep your Interface fields. Use <code>@project-version@</code> or the final version. The <code>## X-AddonGazette: 1</code> marker is optional.</p>
             <div id="bigwigsGuide" hidden>
                 <p>Keep the provider outside no-lib-strip blocks. The build uses <code>-d</code> and checks every ZIP, including NoLib. For CI-only generation, replace the plain source line with this block to keep development installs loadable.</p>
@@ -1919,7 +2009,7 @@ input[type="checkbox"] { accent-color: var(--brass); }
                 <pre tabindex="0" id="workflowMetadata"></pre>
                 <a href="https://github.com/simonjacknine/addongazette/blob/main/docs/BIGWIGS.md" target="_blank" rel="noopener">BigWigs setup guide <svg aria-hidden="true"><use href="#external"/></svg></a>
             </div>
-            <p>Use a single publisher after all ZIPs pass verification. For custom CurseForge uploads, merge the <a href="https://github.com/simonjacknine/addongazette/blob/main/docs/DIRECTORY.md#optional-curseforge-dependency" target="_blank" rel="noopener">optional dependency output</a> into the file metadata.</p>
+            <p>Upload only the checked ZIPs. For custom CurseForge uploads, merge the <a href="https://github.com/simonjacknine/addongazette/blob/main/docs/DIRECTORY.md#optional-curseforge-dependency" target="_blank" rel="noopener">optional dependency output</a> into the file metadata.<span id="relationHint"> Use <code>steps.gazette_check.outputs.curseforge-relation</code> when present.</span></p>
             <p>Install both addons and run <code id="workflowCommand"></code> in WoW.</p>
         </details>
         <a class="textAction" href="#check">Check a ZIP <svg aria-hidden="true"><use href="#arrow"/></svg></a>
@@ -1928,22 +2018,28 @@ input[type="checkbox"] { accent-color: var(--brass); }
 
 <dialog id="workflowJob">
     <h2>Existing release job</h2>
-    <p>Keep your triggers and pins. Test in isolation with all upload steps disabled.</p>
-    <p id="workflowJobHint"></p>
-    <div id="workflowSnippets" hidden>
-        <h3>Before packaging</h3>
-        <p id="workflowStage"></p>
-        <pre id="workflowBefore" tabindex="0"></pre>
-        <button id="copyWorkflowBefore">Copy preparation step</button>
-        <h3>Before uploading</h3>
-        <p id="workflowPackage"></p>
-        <pre id="workflowAfter" tabindex="0"></pre>
-        <button id="copyWorkflowAfter">Copy ZIP check</button>
-        <p>Upload only the checked ZIPs. For custom CurseForge jobs, merge the
-            <a href="https://github.com/simonjacknine/addongazette/blob/main/docs/DIRECTORY.md#optional-curseforge-dependency">optional relation</a> from
-            <code>steps.gazette_check.outputs.curseforge-relation</code> when present.</p>
+    <p>For a tagged changelog build, <a href="#existing">customize both steps</a> in your existing job.</p>
+    <div id="jobDialogSlot">
+        <div id="jobGuide">
+            <p id="workflowJobHint" class="micro"></p>
+            <div id="workflowSnippets" hidden>
+                <div class="stepTitle">
+                    <h3><span>01</span> Before packaging</h3>
+                    <button id="copyWorkflowBefore"><svg aria-hidden="true"><use href="#copyIcon"/></svg><span>Copy step 1</span></button>
+                </div>
+                <p id="workflowStage" class="micro"></p>
+                <pre id="workflowBefore" tabindex="0" aria-label="Preparation step"></pre>
+                <div class="packageStep"><svg aria-hidden="true"><use href="#parcel"/></svg><span id="workflowPackage"></span></div>
+                <div class="stepTitle">
+                    <h3><span>02</span> Before upload</h3>
+                    <button id="copyWorkflowAfter"><svg aria-hidden="true"><use href="#copyIcon"/></svg><span>Copy step 2</span></button>
+                </div>
+                <pre id="workflowAfter" tabindex="0" aria-label="ZIP verification step"></pre>
+                <p id="workflowUpload" class="micro"></p>
+            </div>
+            <a id="workflowExisting" href="https://github.com/simonjacknine/addongazette/blob/main/docs/GENERATION.md#add-to-an-existing-build">Read the integration guide <svg aria-hidden="true"><use href="#external"/></svg></a>
+        </div>
     </div>
-    <a id="workflowExisting" href="https://github.com/simonjacknine/addongazette/blob/main/docs/GENERATION.md#add-to-an-existing-build">Read the integration guide <svg aria-hidden="true"><use href="#external"/></svg></a>
 </dialog>
 
                 <section id="check" class="view chapter desk" hidden>
@@ -2152,7 +2248,9 @@ addon-gazette</pre>
             <div class="resources">
                 <a href="#check">ZIP inspector</a>
                 <a href="#publish">Publish &amp; badges</a>
+                <a href="#existing">Existing workflow · two steps</a>
                 <a href="#bigwigs">BigWigs Packager</a>
+                <a href="#workflow">New ZIP workflow</a>
                 <a href="https://github.com/simonjacknine/addongazette/blob/main/docs/API.md">Provider API v1.1</a>
                 <a href="https://github.com/simonjacknine/addongazette/blob/main/docs/QUICKSTART.md">Quickstart</a>
                 <a href="addons/index.html" target="_blank" rel="noopener">Directory</a>
@@ -2772,8 +2870,16 @@ const GazetteWorkflow = (() => {
         const ref = migrated && typeof module!=="undefined" && process.env.GAZETTE_ACTION_REF;
         return validRef(ref) ? ref : "stable";
     }
+    // Keep staging paths relative to the checkout. Only the ZIP filename may be a glob.
+    function jobFilename(path) {
+        if (typeof path!=="string") return "";
+        const parts=path.replace(/^\.\//,"").split("/");
+        const file=parts.pop();
+        return parts.every(part=>part!=="." && part!==".." && /^[\w.!-]+$/.test(part)) ? file : "";
+    }
     const packagerAction="BigWigsMods/packager@01e8631a69c69d7654c788d152630d5fed9e3812 # v2.7.0";
     function render({addon,source,changelog="",locale,projectId="",tagSuffix="",formatCheck="off",migrated=false,translations={},aliases={},
+                    stagedToc="",archivePath="",
                     packager="standalone",actionRef=defaultRef(migrated),optionalDependency=true,idStrategy="numeric",initState=false}, existingJob) {
         const bigwigs=packager==="bigwigs";
         const sequence=idStrategy==="sequence";
@@ -2824,6 +2930,18 @@ const GazetteWorkflow = (() => {
         mappings("locale-aliases",aliases,(_,target)=>languages.has(target));
         if (projectId && !/^[1-9][0-9]{0,9}$/.test(projectId))
             throw Error("Use the numeric CurseForge project ID of your addon.");
+        if (existingJob) {
+            // These sources or ID strategies need extra workflow configuration.
+            if (migrated || sequence || tagSuffix || (!checkedIn && source!=="changelog")) return null;
+            if (!bigwigs && stagedToc!=="" && jobFilename(stagedToc)!==addon+".toc")
+                throw Error("Use a relative path ending in "+addon+".toc.");
+            if (archivePath!=="") {
+                const file=jobFilename(archivePath);
+                if (!/^[\w!*-][\w.!*-]*\.zip$/i.test(file) || (!bigwigs && file.includes("*")))
+                    throw Error(bigwigs ? "Use a relative ZIP path or pattern such as .release/*.zip."
+                        : "Use the relative path to one ZIP, such as dist/"+addon+".zip.");
+            }
+        }
         const tags=!bigwigs ? "['v*']" : sequence || checkedIn ? "['*']" : "['v[0-9]+.[0-9]+.[0-9]+', '[0-9]+.[0-9]+.[0-9]+']";
         const trigger=source==="github" ? "  release:\n    types: [published]" : "  push:\n    tags: "+tags;
         const input={
@@ -2845,8 +2963,8 @@ const GazetteWorkflow = (() => {
           path: ${"${{ steps.notes.outputs.release-notes-path }}"}
           if-no-files-found: error` : "";
         const stage=existingJob ? "dist/" : "${{ runner.temp }}/gazette-build/";
-        const toc=stage+addon+"/"+addon+".toc";
-        const archive=bigwigs ? ".release/*.zip" : stage+addon+".zip";
+        const toc=existingJob && stagedToc ? stagedToc : stage+addon+"/"+addon+".toc";
+        const archive=existingJob && archivePath ? archivePath : bigwigs ? ".release/*.zip" : stage+addon+".zip";
         const location=bigwigs ? `packager: bigwigs
           addon-name: '${addon}'
           optional-dependency: '${optionalDependency}'` : "toc: '"+toc+"'";
@@ -2872,9 +2990,6 @@ const GazetteWorkflow = (() => {
           ${location}${bigwigs ? "\n          locale: "+locale : ""}
           archive: '${archive}'`;
         if (existingJob) {
-            // The other sources require specific triggers or an additional build.
-            // A sequence ledger needs its own permissions and write safeguards.
-            if (migrated || sequence || tagSuffix || (!checkedIn && source!=="changelog")) return null;
             const unindent=step => step.slice(1).replace(/^      /gm,"");
             return {before:unindent(before), after:unindent(after)};
         }
@@ -3486,19 +3601,30 @@ const GazetteInspect = (() => {
 "use strict";
 
 const GazetteAutomation = ({el, download, copy, feedback}) => {
-    const buttons = el("workflow").querySelectorAll("[data-packager]");
-    const packagerSelect = el("workflowPackager");
-    let previousPlan, bigwigsSource;
+    let previousPlan, bigwigsSource, route;
     const sourceSelect = el("workflowSource");
 
-    function selectPackager(name) {
-        packagerSelect.value = name;
-        const hash = name === "bigwigs" ? "#bigwigs" : "#workflow";
+    function selectRoute(key) {
+        route = key;
+        const hash = "#" + key;
+        const bigwigs = key === "bigwigs";
+        const existing = key === "existing";
+        const [title, accent] = existing ? ["Add", "two steps."] :
+            bigwigs ? ["BigWigs", "Packager."] : ["New", "workflow."];
+        el("workflowTitle").textContent = title;
+        el("workflowAccent").textContent = accent;
         for (const link of document.querySelectorAll("#buildStep, [data-automate]")) link.href = hash;
-        for (const button of buttons) {
-            button.setAttribute("aria-pressed", String(button.dataset.packager === name));
+        for (const link of el("workflowPackager").querySelectorAll("a")) {
+            if (link.hash === hash) link.setAttribute("aria-current", "page");
+            else link.removeAttribute("aria-current");
         }
-        const bigwigs = name === "bigwigs";
+        // The new-workflow preview and the inline editing paths share the same copy controls.
+        el(key === "workflow" ? "jobDialogSlot" : "inlineSteps").append(el("jobGuide"));
+        el("reviewSteps").hidden = key !== "workflow";
+        el("workflowDownloads").hidden = el("sourceSetting").hidden = existing;
+        el("standardPaths").hidden = bigwigs;
+        el("bigwigsPaths").hidden = !bigwigs;
+        if (existing) return; // A tagged changelog, independent of the last full workflow source.
         for (const id of ["bigwigsLog", "bigwigsProvider"]) el(id).hidden = el(id).disabled = !bigwigs;
         if (sourceSelect.selectedOptions[0].disabled) {
             bigwigsSource = sourceSelect.value;
@@ -3539,21 +3665,39 @@ const GazetteAutomation = ({el, download, copy, feedback}) => {
         });
     }
 
-    function showJobSteps(steps, valid, bigwigs) {
+    function showJobSteps(steps, addon, bigwigs, checkedIn) {
+        // null means a full workflow is needed. Leave path controls available during input errors.
+        const inline = route !== "workflow" && steps !== null;
+        el("workflow").classList.toggle("inlineJob", inline);
+        el("workflowPaths").hidden = el("relationHint").hidden = !inline;
+        el("planTitle").hidden = el("workflowPlan").hidden = el("workflowInstall").hidden = inline;
+        el("bigwigsAlternative").hidden = !(inline && bigwigs);
+        const setup = el("tocSetup");
+        if (inline && setup.parentElement !== el("jobSetup")) el("jobSetup").append(setup);
+        if (!inline && setup.parentElement !== el("workflowInstall")) el("workflowTip").before(setup);
+        el("jobRequirements").hidden = !inline;
+        el("jobRequirements").textContent = "Use a clean Linux job with Python 3.12 and Node 24. " +
+            (checkedIn ? "Match the packaged version to your provider." :
+                "Match a trusted tag like v1.2.3 to a changelog heading like ## 1.2.3.");
+        el("copyWorkflowBefore").disabled = el("copyWorkflowAfter").disabled = !steps || !addon;
+        el("jumpToSteps").hidden = !inline || !steps || !addon;
         el("workflowSnippets").hidden = !steps;
         el("workflowBefore").textContent = steps?.before || "";
         el("workflowAfter").textContent = steps?.after || "";
-        el("workflowJobHint").textContent = !valid
-            ? "Enter a valid addon folder and workflow settings to get the steps for your job."
-            : !steps
-            ? "These settings need additional workflow configuration. Use the complete YAML preview and the integration guide."
-            : "Check out the trusted release tag in a clean Linux job with Python 3.12 and Node 24.";
+        el("workflowJobHint").textContent = steps === null
+            ? "These settings need more than two steps. Use the complete workflow."
+            : !steps ? "Check your settings to preview the two steps."
+            : !addon ? "Example for MyAddon. Enter your addon folder to copy both steps."
+            : "Align both blocks with the other steps in your release job.";
         el("workflowStage").textContent = bigwigs
-            ? "Fetch the full history. Use the package root and the default .pkgmeta."
-            : "Stage your addon with its final TOC version. Adjust dist/ to match your paths in both steps.";
+            ? "Check out with fetch-depth: 0. Run in the package root with .pkgmeta."
+            : "Stage your addon with the final version in its TOC.";
         el("workflowPackage").textContent = bigwigs
-            ? "Package with -d. Match the archive glob to every ZIP you ship, including NoLib."
-            : "Package the staged folder, including GazetteProvider.lua. Match the archive path to your ZIP.";
+            ? "BigWigs Packager · args: -d to skip uploads"
+            : "Your ZIP step · Include GazetteProvider.lua";
+        el("workflowUpload").textContent = bigwigs
+            ? "Keep -d enabled. Use a separate uploader for the ZIPs that passed."
+            : "Test with uploads off. Then publish the exact ZIP that passed.";
     }
 
     function workflow() {
@@ -3567,9 +3711,10 @@ const GazetteAutomation = ({el, download, copy, feedback}) => {
             }
             return result;
         }
-        const packager=packagerSelect.value;
-        const bigwigs=packager==="bigwigs";
-        const source=sourceSelect.value;
+        const bigwigs=route==="bigwigs";
+        const existing=route==="existing";
+        const packager=bigwigs ? "bigwigs" : "standalone";
+        const source=existing ? "changelog" : sourceSelect.value;
         const checkedIn=source==="provider";
         const idStrategy=bigwigs && !checkedIn ? el("workflowIds").value : "numeric";
         const sequence=idStrategy==="sequence";
@@ -3580,7 +3725,7 @@ const GazetteAutomation = ({el, download, copy, feedback}) => {
         el("workflowMetadata").textContent="plain-copy:\n  - GazetteProvider.lua"+
             (optionalDependency ? "\noptional-dependencies:\n  - addon-gazette" : "");
         el("sequenceSettings").hidden=el("sequenceWarning").hidden=!sequence;
-        el("suffixSetting").hidden=el("suffixTitle").hidden=bigwigs;
+        el("suffixSetting").hidden=el("suffixTitle").hidden=route!=="workflow";
         el("folderHint").textContent=bigwigs
             ? "Match your .pkgmeta package name."
             : "Match the top-level folder and its TOC filename.";
@@ -3596,7 +3741,7 @@ const GazetteAutomation = ({el, download, copy, feedback}) => {
             : source === "bigwigs"
                 ? "Use commit titles or supply an existing BigWigs changelog."
                 : "Each build includes one release. Use a changelog for history.";
-        const suffix = bigwigs ? "" : el("workflowSuffix").value.trim();
+        const suffix = route==="workflow" ? el("workflowSuffix").value.trim() : "";
         const channel=el("workflowChannel").value;
         const fixed=channel==="fixed";
         const actionRef=fixed ? el("workflowPin").value.trim() : channel;
@@ -3606,23 +3751,30 @@ const GazetteAutomation = ({el, download, copy, feedback}) => {
             ? "Only a full commit SHA guarantees an immutable version. Check that the release supports your selected options."
             : channel==="v1" ? "Get compatible 1.x updates on the next build. Switch major versions manually."
             : "Get tested stable releases on your next build. Your addon version and release tags stay yours.";
+        const stagedToc = existing ? el("workflowStagedToc").value : "";
+        const archivePath = bigwigs ? el("workflowBigWigsZip").value : existing ? el("workflowZip").value : "";
+        const previewFolder = addon || "MyAddon";
+        el("workflowStagedToc").placeholder = "dist/"+previewFolder+"/"+previewFolder+".toc";
+        el("workflowZip").placeholder = "dist/"+previewFolder+".zip";
+        el("pathSummary").textContent = stagedToc || archivePath ? "Custom" : bigwigs ? ".release/*.zip" : "dist/";
         let yaml = "", steps;
         try {
             if (fixed && !GazetteWorkflow.isFixedRef(actionRef)) throw Error("Enter a Gazette Action tag like v1.4.2 or a full commit SHA.");
-            const settings = {addon,source,locale,changelog,packager,idStrategy,actionRef,
+            const settings = {addon:previewFolder,source,locale,changelog,packager,idStrategy,actionRef,
                 optionalDependency,initState:sequence && el("workflowInit").checked,
                 formatCheck:source==="changelog" ? el("workflowCheck").value : "off",projectId:el("workflowProject").value.trim(),
                 tagSuffix:suffix,translations:checkedIn ? {} : mappings("workflowTranslations"),
                 aliases:checkedIn ? {} : mappings("workflowAliases")};
-            steps = GazetteWorkflow.steps(settings);
-            yaml = GazetteWorkflow.build(settings);
+            steps = GazetteWorkflow.steps({...settings, stagedToc, archivePath});
+            if (!existing && addon) yaml = GazetteWorkflow.build(settings);
             feedback("workflowStatus","");
             el("workflowStatus").classList.remove("err");
         } catch (error) {
-            feedback("workflowStatus",addon ? error.message : "");
+            steps = undefined;
+            feedback("workflowStatus",error.message);
             el("workflowStatus").classList.add("err");
         }
-        const folder = yaml ? addon : "MyAddon";
+        const folder = addon && (yaml || steps) ? addon : "MyAddon";
         const tag = sequence ? "release" : "vX.Y.Z" + (yaml ? suffix : "");
         el("workflowPath").textContent=".github/workflows/"+workflowFile();
         el("tocHint").textContent=bigwigs ? "each TOC, e.g." : "";
@@ -3642,28 +3794,15 @@ const GazetteAutomation = ({el, download, copy, feedback}) => {
                     : "Push a " + tag + " tag matching a changelog entry.";
         updatePlan({bigwigs, source, checkedIn, changelog, tag, folder, sequence,
             channel: el("workflowChannelLabel").textContent, locale, optionalDependency});
-        showJobSteps(steps, !!yaml, bigwigs);
+        showJobSteps(steps, addon, bigwigs, checkedIn);
         el("yaml").textContent = yaml;
         el("workflowDetails").hidden = el("workflowSave").disabled = el("workflowCopy").disabled = !yaml;
     }
     function workflowFile() {
-        return packagerSelect.value==="bigwigs" ? "provider-bigwigs.yml" : "provider-generate.yml";
+        return route==="bigwigs" ? "provider-bigwigs.yml" : "provider-generate.yml";
     }
 
-    function changePackager(name) {
-        selectPackager(name);
-        const hash = name === "bigwigs" ? "#bigwigs" : "#workflow";
-        try {
-            history.replaceState(null, "", hash);
-        } catch {
-            // Some local preview contexts cannot replace their current URL.
-            location.hash = hash;
-        }
-        workflow();
-    }
-    for (const button of buttons) button.onclick = () => changePackager(button.dataset.packager);
     el("workflow").oninput = event => {
-        if (event.target === packagerSelect) return changePackager(packagerSelect.value);
         if (event.target === sourceSelect) bigwigsSource = "";
         workflow();
     };
@@ -3673,17 +3812,22 @@ const GazetteAutomation = ({el, download, copy, feedback}) => {
     };
     el("workflowCopy").onclick = () => copy(el("yaml"), msg => feedback("workflowStatus", msg));
     el("copyWorkflowLine").onclick = () => copy(el("workflowLine"));
+    el("jumpToSteps").onclick = () => {
+        el("copyWorkflowBefore").focus({preventScroll:true});
+        el("jobGuide").scrollIntoView({block:"start"});
+    };
     for (const id of ["Before", "After"]) {
         const button = el("copyWorkflow" + id);
-        const label = button.textContent;
-        button.onclick = () => copy(el("workflow" + id), message => {
-            button.textContent = message;
-            setTimeout(() => button.textContent = label, 1600);
+        const label = button.querySelector("span");
+        const original = label.textContent;
+        button.onclick = () => copy(el("workflow" + id), () => {
+            label.textContent = "Copied";
+            setTimeout(() => label.textContent = original, 1600);
         });
     }
     return {
-        enter(bigwigs) {
-            selectPackager(bigwigs ? "bigwigs" : "standalone");
+        enter(key) {
+            selectRoute(key);
             workflow();
         }
     };
@@ -4133,7 +4277,7 @@ const GazettePublish = ({el}) => {
         closePopups();
         clearTimeout(parseTimer);
         const key = location.hash.slice(1);
-        route = key === "bigwigs" ? "workflow" :
+        route = key === "bigwigs" || key === "existing" ? "workflow" :
             ["write","import","workflow","check","publish"].includes(key) ? key : "start";
         document.body.dataset.chapter = route;
         for (const view of all(".view")) view.hidden = view.id !== route;
@@ -4144,7 +4288,7 @@ const GazettePublish = ({el}) => {
             else a.removeAttribute("aria-current");
         }
         el("writeAction").textContent = started ? "Resume editing" : "Write notes";
-        if (route === "workflow") automation.enter(key === "bigwigs");
+        if (route === "workflow") automation.enter(key);
         if (route === "check") inspector.enter(inspectContext());
         if (route === "publish") {
             const current = inspectContext().folder;

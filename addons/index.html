@@ -570,7 +570,7 @@ a { text-underline-offset:4px }
     text-transform:uppercase;
     letter-spacing:.13em;
 }
-.flavor,.actions,.install,.submit,.links,.links>a,.guides a,.status,.identity,.filters,summary,.command,footer {
+.flavor,.actions,.install,.submit,.links>a,.guides a,.status,.identity,.filters,summary,.command,footer {
     display:flex;
     align-items:center;
 }
@@ -630,6 +630,19 @@ h1 em { color:var(--gold) }
 .filters select { border-left:1px solid var(--hair);width:auto;max-width:100%;padding-left:20px }
 .filters select:hover { color:var(--gold);cursor:pointer }
 .filters option { background:var(--panel);color:var(--ink) }
+.sort { display:flex;gap:18px;padding-left:24px;border-left:1px solid var(--hair) }
+.sort button {
+    gap:7px;
+    min-height:44px;
+    padding:0 2px;
+    background:transparent;
+    color:var(--muted);
+    font-size:16px;
+    border:0;
+    border-radius:0;
+}
+.sort button[aria-pressed=true] { color:var(--gold);box-shadow:inset 0 -2px var(--brass) }
+.sort button:hover { color:var(--ink);background:transparent }
 .search { position:relative;flex:1 0 260px;min-width:0 }
 .search input { padding-left:37px }
 .search svg { position:absolute;left:2px;top:14px;width:20px;height:20px;color:var(--brass);pointer-events:none }
@@ -666,7 +679,9 @@ h2 { font:520 clamp(24px,2vw,32px)/1.08 var(--serif);letter-spacing:-.035em }
 .status svg { width:16px;height:16px }
 [data-status=review] .status { color:var(--gold) }
 [data-status=archived] .status { color:var(--muted) }
-.links { gap:12px;flex-wrap:wrap }
+.links { display:grid;grid-template-columns:auto auto auto;align-items:center;justify-content:start;column-gap:12px }
+.download-count { grid-column:1/-1;color:var(--muted);font-size:14px }
+.download-count data { font-variant-numeric:tabular-nums;font-weight:600;color:var(--gold) }
 .links>a,summary { color:var(--ink);font-size:15px;gap:4px }
 .links svg,.guides a svg { width:16px;height:16px;color:var(--brass) }
 .links .download { width:34px;min-height:34px;color:var(--teal) }
@@ -677,7 +692,7 @@ summary::-webkit-details-marker { display:none }
 summary svg { transform:rotate(-90deg) }
 details[open] summary svg { transform:none }
 article:has(details[open]) .links { grid-column:1/-1 }
-details[open] { flex-basis:100% }
+details[open] { grid-column:1/-1 }
 details[open] summary { justify-content:flex-start }
 
 dialog {
@@ -719,18 +734,22 @@ footer { gap:16px;font-size:14px;justify-content:center;padding:24px 0;border-to
     dialog[open] { animation:unfold .25s ease-out }
     @keyframes unfold { from { opacity:0;transform:translateY(12px) } }
 }
+@media(max-width:1360px) {
+    .filters:has(#state:not([hidden])) .search { flex-basis:100% }
+}
 @media(max-width:1180px) {
     .wrap { width:92% }
-    .filters:has(#state:not([hidden])) .search { flex-basis:100% }
+    .filters { column-gap:12px }
+    .sort { padding-left:12px }
     .identity { gap:12px }
     .identity img { width:46px;height:46px }
     article { gap:2% }
-    .links { gap:7px }
+    .links { column-gap:7px }
 }
 @media(max-width:1050px) {
     article { grid-template-columns:1fr .73fr;gap:10px 8% }
     .description,.reader { grid-column:1;grid-row:2 }
-    .links { gap:14px }
+    .links { column-gap:14px }
     .actions { flex-direction:column;align-items:stretch;gap:6px }
     .intro { padding-inline:1% }
     .compass { left:58% }
@@ -746,6 +765,8 @@ footer { gap:16px;font-size:14px;justify-content:center;padding:24px 0;border-to
     nav a,#themeSwitch { font-size:14px }
     .filters { gap:6px }
     .filters select { padding-left:8px }
+    .sort { gap:12px }
+    .filters:has(#state:not([hidden])) .sort { flex-basis:100%;border:0;border-top:1px solid var(--hair);padding:0 }
 }
 @media(max-width:680px) {
     .wrap { width:min(91%,560px) }
@@ -766,7 +787,7 @@ footer { gap:16px;font-size:14px;justify-content:center;padding:24px 0;border-to
     .identity img { width:50px;height:50px }
     .identity h2 { font-size:26px }
     .meta { font-size:14px }
-    .links { gap:16px }
+    .links { grid-template-columns:auto auto 1fr;column-gap:16px }
     details { margin-left:auto }
     details[open] { margin-left:0 }
     .guides { flex-direction:column;gap:24px;padding:32px 0 }
@@ -793,6 +814,8 @@ footer { gap:16px;font-size:14px;justify-content:center;padding:24px 0;border-to
     .submit svg { width:16px }
 }
 @media(max-width:350px) {
+    .sort { gap:8px;padding-left:8px }
+    .sort button { font-size:14px }
     nav .cross-link { max-width:60px;text-align:center;line-height:1.2 }
     .intro .install { gap:4px;padding-inline:9px }
     .submit svg { display:none }
@@ -865,244 +888,47 @@ footer { gap:16px;font-size:14px;justify-content:center;padding:24px 0;border-to
             <option value="archived">Archived</option>
             <option value="">All statuses</option>
         </select>
+        <div class="sort" role="group" aria-label="Sort addons by">
+            <button type="button" data-sort="downloads" aria-pressed="true" aria-label="Downloads, highest first">
+                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 4v16l-3-3m3 3 3-3M11 5h11M11 11h8m-8 6h4"/></svg>Downloads
+            </button>
+            <button type="button" data-sort="name" aria-pressed="false" aria-label="A–Z by addon name">A–Z</button>
+        </div>
         <div class="results" hidden>
             <p id="count" role="status"></p>
             <button id="reset" type="button">Reset filters</button>
         </div>
     </div>
     <section class="cards" aria-label="Listed addons">
-        <article id="addon-1711538" tabindex="-1" data-status="verified" data-clients="{&quot;wowf&quot;: &quot;1.14.0&quot;}" data-category="Quests" data-folder="AdventureGuideForever" data-slug="adventure-guide-forever">
+        <article id="addon-1705762" tabindex="-1" data-status="verified" data-clients="{&quot;wowf&quot;: &quot;1.24.0&quot;}" data-category="Professions" data-folder="SkillUpForever" data-slug="skillup-forever">
     <div class="identity">
-        <img src="images/1711538.png" alt="" width="60" height="60" loading="lazy">
-        <div class="title">
-            <span class="category" title="Quests">Quests</span>
-            <h2 title="Adventure Guide Forever">Adventure Guide Forever</h2>
-        </div>
-    </div>
-    <div class="reader"><a class="install" href="https://www.curseforge.com/wow/addons/addon-gazette"><svg aria-hidden="true"><use href="#download-icon"/></svg>Install Addon Gazette</a><p>Enable both addons, type <code>/gazette</code> and follow Adventure Guide Forever.</p></div>
-    <p class="description" title="Plan quest routes for your level. Requires QuestieDB.">Plan quest routes for your level. Requires QuestieDB.</p>
-    <p class="meta">
-        <span class="status"><svg aria-hidden="true"><use href="#status-verified"/></svg><span>Verified since 1.14.0</span></span>
-        <span class="clients">WoW Forever</span>
-    </p>
-    <div class="links">
-        <a class="download" href="https://www.curseforge.com/wow/addons/adventure-guide-forever/download/" aria-label="Download Adventure Guide Forever on CurseForge" title="Download Adventure Guide Forever on CurseForge"><svg aria-hidden="true"><use href="#download-icon"/></svg></a>
-        <a class="project" href="https://www.curseforge.com/wow/addons/adventure-guide-forever" aria-label="Adventure Guide Forever on CurseForge">CurseForge <svg aria-hidden="true"><use href="#external"/></svg></a>
-        <details>
-            <summary aria-label="Integration details for Adventure Guide Forever">Details<svg aria-hidden="true"><use href="#chevron"/></svg></summary>
-            <div class="detail-body">
-                <p class="category">Integration details</p>
-                <h3>Adventure Guide Forever</h3>
-                <p>Plan quest routes for your level. Requires QuestieDB.</p>
-                <p><strong>WoW Forever</strong><br>First checked on <time datetime="2026-12-18">18 Dec 2026</time> with version 1.14.0.<br><a href="https://www.curseforge.com/wow/addons/adventure-guide-forever/files/10413976">CurseForge file</a> · <a href="https://github.com/cjber/adventure-guide-forever/releases/tag/v1.14.0">GitHub release</a></p>
-                <div class="command"><code>/gazette check AdventureGuideForever</code>
-                    <button type="button" aria-label="Copy check command for Adventure Guide Forever" data-copy="/gazette check AdventureGuideForever" hidden><svg aria-hidden="true"><use href="#copy"/></svg></button>
-                </div>
-                <button type="button" class="copy-badge" data-copy="[![Addon Gazette](https://simonjacknine.github.io/addongazette/addons/badge.svg)](https://simonjacknine.github.io/addongazette/addons/#addon-1711538)" hidden>Copy README badge</button><a class="studio" href="../index.html?project=1711538#publish">Get the verified badge</a>
-                <span role="status"></span>
-            </div>
-        </details>
-    </div>
-</article>
-
-<article id="addon-1812422" tabindex="-1" data-status="verified" data-clients="{&quot;wowf&quot;: &quot;3.22.3&quot;}" data-category="Skills" data-folder="Dropamine" data-slug="dropamine">
-    <div class="identity">
-        <img src="images/1812422.png" alt="" width="60" height="60" loading="lazy">
-        <div class="title">
-            <span class="category" title="Skills">Skills</span>
-            <h2 title="Dropamine">Dropamine</h2>
-        </div>
-    </div>
-    <div class="reader"><a class="install" href="https://www.curseforge.com/wow/addons/addon-gazette"><svg aria-hidden="true"><use href="#download-icon"/></svg>Install Addon Gazette</a><p>Enable both addons, type <code>/gazette</code> and follow Dropamine.</p></div>
-    <p class="description" title="Track skill gains and see which skills you can train on your current target.">Track skill gains and see which skills you can train on your current target.</p>
-    <p class="meta">
-        <span class="status"><svg aria-hidden="true"><use href="#status-verified"/></svg><span>Verified since 3.22.3</span></span>
-        <span class="clients">WoW Forever</span>
-    </p>
-    <div class="links">
-        <a class="download" href="https://www.curseforge.com/wow/addons/dropamine/download/" aria-label="Download Dropamine on CurseForge" title="Download Dropamine on CurseForge"><svg aria-hidden="true"><use href="#download-icon"/></svg></a>
-        <a class="project" href="https://www.curseforge.com/wow/addons/dropamine" aria-label="Dropamine on CurseForge">CurseForge <svg aria-hidden="true"><use href="#external"/></svg></a>
-        <details>
-            <summary aria-label="Integration details for Dropamine">Details<svg aria-hidden="true"><use href="#chevron"/></svg></summary>
-            <div class="detail-body">
-                <p class="category">Integration details</p>
-                <h3>Dropamine</h3>
-                <p>Track skill gains and see which skills you can train on your current target.</p>
-                <p><strong>WoW Forever</strong><br>First checked on <time datetime="2026-12-15">15 Dec 2026</time> with version 3.22.3.<br><a href="https://github.com/Raykuilu/Dropamine/releases/tag/v3.22.3">GitHub release</a></p>
-                <div class="command"><code>/gazette check Dropamine</code>
-                    <button type="button" aria-label="Copy check command for Dropamine" data-copy="/gazette check Dropamine" hidden><svg aria-hidden="true"><use href="#copy"/></svg></button>
-                </div>
-                <button type="button" class="copy-badge" data-copy="[![Addon Gazette](https://simonjacknine.github.io/addongazette/addons/badge.svg)](https://simonjacknine.github.io/addongazette/addons/#addon-1812422)" hidden>Copy README badge</button><a class="studio" href="../index.html?project=1812422#publish">Get the verified badge</a>
-                <span role="status"></span>
-            </div>
-        </details>
-    </div>
-</article>
-
-<article id="addon-1810032" tabindex="-1" data-status="verified" data-clients="{&quot;wowf&quot;: &quot;1.1.52&quot;}" data-category="Utility" data-folder="DaylightFieldKit" data-slug="fieldkit-daylightui-plugin">
-    <div class="identity">
-        
-        <div class="title">
-            <span class="category" title="Utility · DaylightUI">Utility · DaylightUI</span>
-            <h2 title="Field Kit (DaylightUI Plugin)">Field Kit</h2>
-        </div>
-    </div>
-    <div class="reader"><a class="install" href="https://www.curseforge.com/wow/addons/addon-gazette"><svg aria-hidden="true"><use href="#download-icon"/></svg>Install Addon Gazette</a><p>Enable both addons, type <code>/gazette</code> and follow Field Kit.</p></div>
-    <p class="description" title="Check target range, track group buffs and manage consumables and loot. Requires DaylightUI.">Check target range, track group buffs and manage consumables and loot.</p>
-    <p class="meta">
-        <span class="status"><svg aria-hidden="true"><use href="#status-verified"/></svg><span>Verified since 1.1.52</span></span>
-        <span class="clients">WoW Forever</span>
-    </p>
-    <div class="links">
-        <a class="download" href="https://www.curseforge.com/wow/addons/fieldkit-daylightui-plugin/download/" aria-label="Download Field Kit (DaylightUI Plugin) on CurseForge" title="Download Field Kit (DaylightUI Plugin) on CurseForge"><svg aria-hidden="true"><use href="#download-icon"/></svg></a>
-        <a class="project" href="https://www.curseforge.com/wow/addons/fieldkit-daylightui-plugin" aria-label="Field Kit (DaylightUI Plugin) on CurseForge">CurseForge <svg aria-hidden="true"><use href="#external"/></svg></a>
-        <details>
-            <summary aria-label="Integration details for Field Kit (DaylightUI Plugin)">Details<svg aria-hidden="true"><use href="#chevron"/></svg></summary>
-            <div class="detail-body">
-                <p class="category">Integration details</p>
-                <h3>Field Kit (DaylightUI Plugin)</h3>
-                <p>Check target range, track group buffs and manage consumables and loot. Requires DaylightUI.</p>
-                <p><strong>WoW Forever</strong><br>First checked on <time datetime="2026-12-16">16 Dec 2026</time> with version 1.1.52.<br><a href="https://www.curseforge.com/wow/addons/fieldkit-daylightui-plugin/files/10347173">CurseForge file</a></p>
-                <div class="command"><code>/gazette check DaylightFieldKit</code>
-                    <button type="button" aria-label="Copy check command for Field Kit (DaylightUI Plugin)" data-copy="/gazette check DaylightFieldKit" hidden><svg aria-hidden="true"><use href="#copy"/></svg></button>
-                </div>
-                <button type="button" class="copy-badge" data-copy="[![Addon Gazette](https://simonjacknine.github.io/addongazette/addons/badge.svg)](https://simonjacknine.github.io/addongazette/addons/#addon-1810032)" hidden>Copy README badge</button><a class="studio" href="../index.html?project=1810032#publish">Get the verified badge</a>
-                <span role="status"></span>
-            </div>
-        </details>
-    </div>
-</article>
-
-<article id="addon-1867422" tabindex="-1" data-status="verified" data-clients="{&quot;wowf&quot;: &quot;1.0.1&quot;}" data-category="Interface" data-folder="ForeverUIStudio" data-slug="forever-ui-studio">
-    <div class="identity">
-        <img src="images/1867422.png" alt="" width="60" height="60" loading="lazy">
-        <div class="title">
-            <span class="category" title="Interface">Interface</span>
-            <h2 title="Forever UI Studio">Forever UI Studio</h2>
-        </div>
-    </div>
-    <div class="reader"><a class="install" href="https://www.curseforge.com/wow/addons/addon-gazette"><svg aria-hidden="true"><use href="#download-icon"/></svg>Install Addon Gazette</a><p>Enable both addons, type <code>/gazette</code> and follow Forever UI Studio.</p></div>
-    <p class="description" title="Inspect frames, measure UI elements and design your own layouts.">Inspect frames, measure UI elements and design your own layouts.</p>
-    <p class="meta">
-        <span class="status"><svg aria-hidden="true"><use href="#status-verified"/></svg><span>Verified since 1.0.1</span></span>
-        <span class="clients">WoW Forever</span>
-    </p>
-    <div class="links">
-        <a class="download" href="https://www.curseforge.com/wow/addons/forever-ui-studio/download/" aria-label="Download Forever UI Studio on CurseForge" title="Download Forever UI Studio on CurseForge"><svg aria-hidden="true"><use href="#download-icon"/></svg></a>
-        <a class="project" href="https://www.curseforge.com/wow/addons/forever-ui-studio" aria-label="Forever UI Studio on CurseForge">CurseForge <svg aria-hidden="true"><use href="#external"/></svg></a>
-        <details>
-            <summary aria-label="Integration details for Forever UI Studio">Details<svg aria-hidden="true"><use href="#chevron"/></svg></summary>
-            <div class="detail-body">
-                <p class="category">Integration details</p>
-                <h3>Forever UI Studio</h3>
-                <p>Inspect frames, measure UI elements and design your own layouts.</p>
-                <p><strong>WoW Forever</strong><br>First checked on <time datetime="2026-12-12">12 Dec 2026</time> with version 1.0.1.<br><a href="https://www.curseforge.com/wow/addons/forever-ui-studio/files/10243810">CurseForge file</a> · <a href="https://github.com/simonjacknine/ForeverUIStudio/releases/tag/v1.0.1">GitHub release</a></p>
-                <div class="command"><code>/gazette check ForeverUIStudio</code>
-                    <button type="button" aria-label="Copy check command for Forever UI Studio" data-copy="/gazette check ForeverUIStudio" hidden><svg aria-hidden="true"><use href="#copy"/></svg></button>
-                </div>
-                <button type="button" class="copy-badge" data-copy="[![Addon Gazette](https://simonjacknine.github.io/addongazette/addons/badge.svg)](https://simonjacknine.github.io/addongazette/addons/#addon-1867422)" hidden>Copy README badge</button><a class="studio" href="../index.html?project=1867422#publish">Get the verified badge</a>
-                <span role="status"></span>
-            </div>
-        </details>
-    </div>
-</article>
-
-<article id="addon-1799487" tabindex="-1" data-status="verified" data-clients="{&quot;wowf&quot;: &quot;0.13.0&quot;}" data-category="Professions" data-folder="GearLinkForever" data-slug="gearlink-forever">
-    <div class="identity">
-        
+        <img src="images/1705762.png" alt="" width="60" height="60" loading="lazy">
         <div class="title">
             <span class="category" title="Professions">Professions</span>
-            <h2 title="Gearlink: Guild Craft &amp; Inspect">Gearlink: Guild Craft &amp; Inspect</h2>
+            <h2 title="SkillUp Forever">SkillUp Forever</h2>
         </div>
     </div>
-    <div class="reader"><a class="install" href="https://www.curseforge.com/wow/addons/addon-gazette"><svg aria-hidden="true"><use href="#download-icon"/></svg>Install Addon Gazette</a><p>Enable both addons, type <code>/gazette</code> and follow Gearlink: Guild Craft &amp; Inspect.</p></div>
-    <p class="description" title="Inspect gear, browse recipes and send crafting orders to friends and guildmates. Both players need Gearlink Forever.">Inspect gear, browse recipes and send crafting orders to friends and guildmates. Both players need Gearlink Forever.</p>
+    <div class="reader"><a class="install" href="https://www.curseforge.com/wow/addons/addon-gazette"><svg aria-hidden="true"><use href="#download-icon"/></svg>Install Addon Gazette</a><p>Enable both addons, type <code>/gazette</code> and follow SkillUp Forever.</p></div>
+    <p class="description" title="Compare skill-up chances and crafting costs by recipe.">Compare skill-up chances and crafting costs by recipe.</p>
     <p class="meta">
-        <span class="status"><svg aria-hidden="true"><use href="#status-verified"/></svg><span>Verified since 0.13.0</span></span>
+        <span class="status"><svg aria-hidden="true"><use href="#status-verified"/></svg><span>Verified since 1.24.0</span></span>
         <span class="clients">WoW Forever</span>
     </p>
     <div class="links">
-        <a class="download" href="https://www.curseforge.com/wow/addons/gearlink-forever/download/" aria-label="Download Gearlink: Guild Craft &amp; Inspect on CurseForge" title="Download Gearlink: Guild Craft &amp; Inspect on CurseForge"><svg aria-hidden="true"><use href="#download-icon"/></svg></a>
-        <a class="project" href="https://www.curseforge.com/wow/addons/gearlink-forever" aria-label="Gearlink: Guild Craft &amp; Inspect on CurseForge">CurseForge <svg aria-hidden="true"><use href="#external"/></svg></a>
+        <p class="download-count"><data value="5887993">5,887,993</data> CurseForge downloads</p>
+        <a class="download" href="https://www.curseforge.com/wow/addons/skillup-forever/download/" aria-label="Download SkillUp Forever on CurseForge" title="Download SkillUp Forever on CurseForge"><svg aria-hidden="true"><use href="#download-icon"/></svg></a>
+        <a class="project" href="https://www.curseforge.com/wow/addons/skillup-forever" aria-label="SkillUp Forever on CurseForge">CurseForge <svg aria-hidden="true"><use href="#external"/></svg></a>
         <details>
-            <summary aria-label="Integration details for Gearlink: Guild Craft &amp; Inspect">Details<svg aria-hidden="true"><use href="#chevron"/></svg></summary>
+            <summary aria-label="Integration details for SkillUp Forever">Details<svg aria-hidden="true"><use href="#chevron"/></svg></summary>
             <div class="detail-body">
                 <p class="category">Integration details</p>
-                <h3>Gearlink: Guild Craft &amp; Inspect</h3>
-                <p>Inspect gear, browse recipes and send crafting orders to friends and guildmates. Both players need Gearlink Forever.</p>
-                <p><strong>WoW Forever</strong><br>First checked on <time datetime="2026-12-16">16 Dec 2026</time> with version 0.13.0.<br><a href="https://www.curseforge.com/wow/addons/gearlink-forever/files/10313629">CurseForge file</a></p>
-                <div class="command"><code>/gazette check GearLinkForever</code>
-                    <button type="button" aria-label="Copy check command for Gearlink: Guild Craft &amp; Inspect" data-copy="/gazette check GearLinkForever" hidden><svg aria-hidden="true"><use href="#copy"/></svg></button>
+                <h3>SkillUp Forever</h3>
+                <p>Compare skill-up chances and crafting costs by recipe.</p>
+                <p><strong>WoW Forever</strong><br>First checked on <time datetime="2026-12-19">19 Dec 2026</time> with version 1.24.0.<br><a href="https://www.curseforge.com/wow/addons/skillup-forever/files/10423425">CurseForge file</a> · <a href="https://github.com/cjber/skillup-forever/releases/tag/v1.24.0">GitHub release</a></p>
+                <div class="command"><code>/gazette check SkillUpForever</code>
+                    <button type="button" aria-label="Copy check command for SkillUp Forever" data-copy="/gazette check SkillUpForever" hidden><svg aria-hidden="true"><use href="#copy"/></svg></button>
                 </div>
-                <button type="button" class="copy-badge" data-copy="[![Addon Gazette](https://simonjacknine.github.io/addongazette/addons/badge.svg)](https://simonjacknine.github.io/addongazette/addons/#addon-1799487)" hidden>Copy README badge</button><a class="studio" href="../index.html?project=1799487#publish">Get the verified badge</a>
-                <span role="status"></span>
-            </div>
-        </details>
-    </div>
-</article>
-
-<article id="addon-1849454" tabindex="-1" data-status="verified" data-clients="{&quot;wowf&quot;: &quot;1.1.5&quot;, &quot;wow&quot;: &quot;1.4.0&quot;, &quot;wow_classic_era&quot;: &quot;1.4.0&quot;, &quot;wow_anniversary&quot;: &quot;1.4.0&quot;, &quot;wow_classic&quot;: &quot;1.4.0&quot;}" data-category="Interface" data-folder="InputMonitor" data-slug="inputmonitor">
-    <div class="identity">
-        <img src="images/1849454.png" alt="" width="60" height="60" loading="lazy">
-        <div class="title">
-            <span class="category" title="Interface">Interface</span>
-            <h2 title="Input Monitor">Input Monitor</h2>
-        </div>
-    </div>
-    <div class="reader"><a class="install" href="https://www.curseforge.com/wow/addons/addon-gazette"><svg aria-hidden="true"><use href="#download-icon"/></svg>Install Addon Gazette</a><p>Enable both addons, type <code>/gazette</code> and follow Input Monitor.</p></div>
-    <p class="description" title="Show keystrokes, mouse clicks and controller input while you play.">Show keystrokes, mouse clicks and controller input while you play.</p>
-    <p class="meta">
-        <span class="status"><svg aria-hidden="true"><use href="#status-verified"/></svg><span>Verified since 1.1.5</span></span>
-        <span class="clients">WoW Forever · Retail · Classic Era / Hardcore · Burning Crusade Classic Anniversary · Mists of Pandaria Classic</span>
-    </p>
-    <div class="links">
-        <a class="download" href="https://www.curseforge.com/wow/addons/inputmonitor/download/" aria-label="Download Input Monitor on CurseForge" title="Download Input Monitor on CurseForge"><svg aria-hidden="true"><use href="#download-icon"/></svg></a>
-        <a class="project" href="https://www.curseforge.com/wow/addons/inputmonitor" aria-label="Input Monitor on CurseForge">CurseForge <svg aria-hidden="true"><use href="#external"/></svg></a>
-        <details>
-            <summary aria-label="Integration details for Input Monitor">Details<svg aria-hidden="true"><use href="#chevron"/></svg></summary>
-            <div class="detail-body">
-                <p class="category">Integration details</p>
-                <h3>Input Monitor</h3>
-                <p>Show keystrokes, mouse clicks and controller input while you play.</p>
-                <p><strong>WoW Forever</strong><br>First checked on <time datetime="2026-12-12">12 Dec 2026</time> with version 1.1.5.<br><a href="https://www.curseforge.com/wow/addons/inputmonitor/files/10242520">CurseForge file</a> · <a href="https://github.com/simonjacknine/inputmonitor/releases/tag/v1.1.5">GitHub release</a></p><p><strong>Retail, Classic Era / Hardcore, Burning Crusade Classic Anniversary, Mists of Pandaria Classic</strong><br>First checked on <time datetime="2026-12-18">18 Dec 2026</time> with version 1.4.0.<br><a href="https://www.curseforge.com/wow/addons/inputmonitor/files/10406833">CurseForge file</a></p>
-                <div class="command"><code>/gazette check InputMonitor</code>
-                    <button type="button" aria-label="Copy check command for Input Monitor" data-copy="/gazette check InputMonitor" hidden><svg aria-hidden="true"><use href="#copy"/></svg></button>
-                </div>
-                <button type="button" class="copy-badge" data-copy="[![Addon Gazette](https://simonjacknine.github.io/addongazette/addons/badge.svg)](https://simonjacknine.github.io/addongazette/addons/#addon-1849454)" hidden>Copy README badge</button><a class="studio" href="../index.html?project=1849454#publish">Get the verified badge</a>
-                <span role="status"></span>
-            </div>
-        </details>
-    </div>
-</article>
-
-<article id="addon-1860282" tabindex="-1" data-status="verified" data-clients="{&quot;wowf&quot;: &quot;1.1.52&quot;}" data-category="Quests" data-folder="JustLevel" data-slug="justlevel">
-    <div class="identity">
-        
-        <div class="title">
-            <span class="category" title="Quests">Quests</span>
-            <h2 title="JustLevel">JustLevel</h2>
-        </div>
-    </div>
-    <div class="reader"><a class="install" href="https://www.curseforge.com/wow/addons/addon-gazette"><svg aria-hidden="true"><use href="#download-icon"/></svg>Install Addon Gazette</a><p>Enable both addons, type <code>/gazette</code> and follow JustLevel.</p></div>
-    <p class="description" title="Plan your leveling route, track XP per hour and find dungeon, class and profession guides. Requires QuestieDB.">Plan your leveling route, track XP per hour and find dungeon, class and profession guides. Requires QuestieDB.</p>
-    <p class="meta">
-        <span class="status"><svg aria-hidden="true"><use href="#status-verified"/></svg><span>Verified since 1.1.52</span></span>
-        <span class="clients">WoW Forever</span>
-    </p>
-    <div class="links">
-        <a class="download" href="https://www.curseforge.com/wow/addons/justlevel/download/" aria-label="Download JustLevel on CurseForge" title="Download JustLevel on CurseForge"><svg aria-hidden="true"><use href="#download-icon"/></svg></a>
-        <a class="project" href="https://www.curseforge.com/wow/addons/justlevel" aria-label="JustLevel on CurseForge">CurseForge <svg aria-hidden="true"><use href="#external"/></svg></a>
-        <details>
-            <summary aria-label="Integration details for JustLevel">Details<svg aria-hidden="true"><use href="#chevron"/></svg></summary>
-            <div class="detail-body">
-                <p class="category">Integration details</p>
-                <h3>JustLevel</h3>
-                <p>Plan your leveling route, track XP per hour and find dungeon, class and profession guides. Requires QuestieDB.</p>
-                <p><strong>WoW Forever</strong><br>First checked on <time datetime="2026-12-17">17 Dec 2026</time> with version 1.1.52.<br><a href="https://www.curseforge.com/wow/addons/justlevel/files/10366362">CurseForge file</a></p>
-                <div class="command"><code>/gazette check JustLevel</code>
-                    <button type="button" aria-label="Copy check command for JustLevel" data-copy="/gazette check JustLevel" hidden><svg aria-hidden="true"><use href="#copy"/></svg></button>
-                </div>
-                <button type="button" class="copy-badge" data-copy="[![Addon Gazette](https://simonjacknine.github.io/addongazette/addons/badge.svg)](https://simonjacknine.github.io/addongazette/addons/#addon-1860282)" hidden>Copy README badge</button><a class="studio" href="../index.html?project=1860282#publish">Get the verified badge</a>
+                <button type="button" class="copy-badge" data-copy="[![Addon Gazette](https://simonjacknine.github.io/addongazette/addons/badge.svg)](https://simonjacknine.github.io/addongazette/addons/#addon-1705762)" hidden>Copy README badge</button><a class="studio" href="../index.html?project=1705762#publish">Get the verified badge</a>
                 <span role="status"></span>
             </div>
         </details>
@@ -1124,6 +950,7 @@ footer { gap:16px;font-size:14px;justify-content:center;padding:24px 0;border-to
         <span class="clients">WoW Forever · Retail · Classic Era / Hardcore · Burning Crusade Classic Anniversary · Mists of Pandaria Classic</span>
     </p>
     <div class="links">
+        <p class="download-count"><data value="400555">400,555</data> CurseForge downloads</p>
         <a class="download" href="https://www.curseforge.com/wow/addons/next/download/" aria-label="Download Next! on CurseForge" title="Download Next! on CurseForge"><svg aria-hidden="true"><use href="#download-icon"/></svg></a>
         <a class="project" href="https://www.curseforge.com/wow/addons/next" aria-label="Next! on CurseForge">CurseForge <svg aria-hidden="true"><use href="#external"/></svg></a>
         <details>
@@ -1143,34 +970,35 @@ footer { gap:16px;font-size:14px;justify-content:center;padding:24px 0;border-to
     </div>
 </article>
 
-<article id="addon-1705762" tabindex="-1" data-status="verified" data-clients="{&quot;wowf&quot;: &quot;1.24.0&quot;}" data-category="Professions" data-folder="SkillUpForever" data-slug="skillup-forever">
+<article id="addon-1711538" tabindex="-1" data-status="verified" data-clients="{&quot;wowf&quot;: &quot;1.14.0&quot;}" data-category="Quests" data-folder="AdventureGuideForever" data-slug="adventure-guide-forever">
     <div class="identity">
-        <img src="images/1705762.png" alt="" width="60" height="60" loading="lazy">
+        <img src="images/1711538.png" alt="" width="60" height="60" loading="lazy">
         <div class="title">
-            <span class="category" title="Professions">Professions</span>
-            <h2 title="SkillUp Forever">SkillUp Forever</h2>
+            <span class="category" title="Quests">Quests</span>
+            <h2 title="Adventure Guide Forever">Adventure Guide Forever</h2>
         </div>
     </div>
-    <div class="reader"><a class="install" href="https://www.curseforge.com/wow/addons/addon-gazette"><svg aria-hidden="true"><use href="#download-icon"/></svg>Install Addon Gazette</a><p>Enable both addons, type <code>/gazette</code> and follow SkillUp Forever.</p></div>
-    <p class="description" title="Compare skill-up chances and crafting costs by recipe.">Compare skill-up chances and crafting costs by recipe.</p>
+    <div class="reader"><a class="install" href="https://www.curseforge.com/wow/addons/addon-gazette"><svg aria-hidden="true"><use href="#download-icon"/></svg>Install Addon Gazette</a><p>Enable both addons, type <code>/gazette</code> and follow Adventure Guide Forever.</p></div>
+    <p class="description" title="Plan quest routes for your level. Requires QuestieDB.">Plan quest routes for your level. Requires QuestieDB.</p>
     <p class="meta">
-        <span class="status"><svg aria-hidden="true"><use href="#status-verified"/></svg><span>Verified since 1.24.0</span></span>
+        <span class="status"><svg aria-hidden="true"><use href="#status-verified"/></svg><span>Verified since 1.14.0</span></span>
         <span class="clients">WoW Forever</span>
     </p>
     <div class="links">
-        <a class="download" href="https://www.curseforge.com/wow/addons/skillup-forever/download/" aria-label="Download SkillUp Forever on CurseForge" title="Download SkillUp Forever on CurseForge"><svg aria-hidden="true"><use href="#download-icon"/></svg></a>
-        <a class="project" href="https://www.curseforge.com/wow/addons/skillup-forever" aria-label="SkillUp Forever on CurseForge">CurseForge <svg aria-hidden="true"><use href="#external"/></svg></a>
+        <p class="download-count"><data value="177684">177,684</data> CurseForge downloads</p>
+        <a class="download" href="https://www.curseforge.com/wow/addons/adventure-guide-forever/download/" aria-label="Download Adventure Guide Forever on CurseForge" title="Download Adventure Guide Forever on CurseForge"><svg aria-hidden="true"><use href="#download-icon"/></svg></a>
+        <a class="project" href="https://www.curseforge.com/wow/addons/adventure-guide-forever" aria-label="Adventure Guide Forever on CurseForge">CurseForge <svg aria-hidden="true"><use href="#external"/></svg></a>
         <details>
-            <summary aria-label="Integration details for SkillUp Forever">Details<svg aria-hidden="true"><use href="#chevron"/></svg></summary>
+            <summary aria-label="Integration details for Adventure Guide Forever">Details<svg aria-hidden="true"><use href="#chevron"/></svg></summary>
             <div class="detail-body">
                 <p class="category">Integration details</p>
-                <h3>SkillUp Forever</h3>
-                <p>Compare skill-up chances and crafting costs by recipe.</p>
-                <p><strong>WoW Forever</strong><br>First checked on <time datetime="2026-12-19">19 Dec 2026</time> with version 1.24.0.<br><a href="https://www.curseforge.com/wow/addons/skillup-forever/files/10423425">CurseForge file</a> · <a href="https://github.com/cjber/skillup-forever/releases/tag/v1.24.0">GitHub release</a></p>
-                <div class="command"><code>/gazette check SkillUpForever</code>
-                    <button type="button" aria-label="Copy check command for SkillUp Forever" data-copy="/gazette check SkillUpForever" hidden><svg aria-hidden="true"><use href="#copy"/></svg></button>
+                <h3>Adventure Guide Forever</h3>
+                <p>Plan quest routes for your level. Requires QuestieDB.</p>
+                <p><strong>WoW Forever</strong><br>First checked on <time datetime="2026-12-18">18 Dec 2026</time> with version 1.14.0.<br><a href="https://www.curseforge.com/wow/addons/adventure-guide-forever/files/10413976">CurseForge file</a> · <a href="https://github.com/cjber/adventure-guide-forever/releases/tag/v1.14.0">GitHub release</a></p>
+                <div class="command"><code>/gazette check AdventureGuideForever</code>
+                    <button type="button" aria-label="Copy check command for Adventure Guide Forever" data-copy="/gazette check AdventureGuideForever" hidden><svg aria-hidden="true"><use href="#copy"/></svg></button>
                 </div>
-                <button type="button" class="copy-badge" data-copy="[![Addon Gazette](https://simonjacknine.github.io/addongazette/addons/badge.svg)](https://simonjacknine.github.io/addongazette/addons/#addon-1705762)" hidden>Copy README badge</button><a class="studio" href="../index.html?project=1705762#publish">Get the verified badge</a>
+                <button type="button" class="copy-badge" data-copy="[![Addon Gazette](https://simonjacknine.github.io/addongazette/addons/badge.svg)](https://simonjacknine.github.io/addongazette/addons/#addon-1711538)" hidden>Copy README badge</button><a class="studio" href="../index.html?project=1711538#publish">Get the verified badge</a>
                 <span role="status"></span>
             </div>
         </details>
@@ -1192,6 +1020,7 @@ footer { gap:16px;font-size:14px;justify-content:center;padding:24px 0;border-to
         <span class="clients">WoW Forever</span>
     </p>
     <div class="links">
+        <p class="download-count"><data value="45106">45,106</data> CurseForge downloads</p>
         <a class="download" href="https://www.curseforge.com/wow/addons/tweaks-forever/download/" aria-label="Download Tweaks Forever on CurseForge" title="Download Tweaks Forever on CurseForge"><svg aria-hidden="true"><use href="#download-icon"/></svg></a>
         <a class="project" href="https://www.curseforge.com/wow/addons/tweaks-forever" aria-label="Tweaks Forever on CurseForge">CurseForge <svg aria-hidden="true"><use href="#external"/></svg></a>
         <details>
@@ -1205,6 +1034,146 @@ footer { gap:16px;font-size:14px;justify-content:center;padding:24px 0;border-to
                     <button type="button" aria-label="Copy check command for Tweaks Forever" data-copy="/gazette check TweaksForever" hidden><svg aria-hidden="true"><use href="#copy"/></svg></button>
                 </div>
                 <button type="button" class="copy-badge" data-copy="[![Addon Gazette](https://simonjacknine.github.io/addongazette/addons/badge.svg)](https://simonjacknine.github.io/addongazette/addons/#addon-1708506)" hidden>Copy README badge</button><a class="studio" href="../index.html?project=1708506#publish">Get the verified badge</a>
+                <span role="status"></span>
+            </div>
+        </details>
+    </div>
+</article>
+
+<article id="addon-1810032" tabindex="-1" data-status="verified" data-clients="{&quot;wowf&quot;: &quot;1.1.52&quot;}" data-category="Utility" data-folder="DaylightFieldKit" data-slug="fieldkit-daylightui-plugin">
+    <div class="identity">
+        
+        <div class="title">
+            <span class="category" title="Utility · DaylightUI">Utility · DaylightUI</span>
+            <h2 title="Field Kit (DaylightUI Plugin)">Field Kit</h2>
+        </div>
+    </div>
+    <div class="reader"><a class="install" href="https://www.curseforge.com/wow/addons/addon-gazette"><svg aria-hidden="true"><use href="#download-icon"/></svg>Install Addon Gazette</a><p>Enable both addons, type <code>/gazette</code> and follow Field Kit.</p></div>
+    <p class="description" title="Check target range, track group buffs and manage consumables and loot. Requires DaylightUI.">Check target range, track group buffs and manage consumables and loot.</p>
+    <p class="meta">
+        <span class="status"><svg aria-hidden="true"><use href="#status-verified"/></svg><span>Verified since 1.1.52</span></span>
+        <span class="clients">WoW Forever</span>
+    </p>
+    <div class="links">
+        <p class="download-count"><data value="19245">19,245</data> CurseForge downloads</p>
+        <a class="download" href="https://www.curseforge.com/wow/addons/fieldkit-daylightui-plugin/download/" aria-label="Download Field Kit (DaylightUI Plugin) on CurseForge" title="Download Field Kit (DaylightUI Plugin) on CurseForge"><svg aria-hidden="true"><use href="#download-icon"/></svg></a>
+        <a class="project" href="https://www.curseforge.com/wow/addons/fieldkit-daylightui-plugin" aria-label="Field Kit (DaylightUI Plugin) on CurseForge">CurseForge <svg aria-hidden="true"><use href="#external"/></svg></a>
+        <details>
+            <summary aria-label="Integration details for Field Kit (DaylightUI Plugin)">Details<svg aria-hidden="true"><use href="#chevron"/></svg></summary>
+            <div class="detail-body">
+                <p class="category">Integration details</p>
+                <h3>Field Kit (DaylightUI Plugin)</h3>
+                <p>Check target range, track group buffs and manage consumables and loot. Requires DaylightUI.</p>
+                <p><strong>WoW Forever</strong><br>First checked on <time datetime="2026-12-16">16 Dec 2026</time> with version 1.1.52.<br><a href="https://www.curseforge.com/wow/addons/fieldkit-daylightui-plugin/files/10347173">CurseForge file</a></p>
+                <div class="command"><code>/gazette check DaylightFieldKit</code>
+                    <button type="button" aria-label="Copy check command for Field Kit (DaylightUI Plugin)" data-copy="/gazette check DaylightFieldKit" hidden><svg aria-hidden="true"><use href="#copy"/></svg></button>
+                </div>
+                <button type="button" class="copy-badge" data-copy="[![Addon Gazette](https://simonjacknine.github.io/addongazette/addons/badge.svg)](https://simonjacknine.github.io/addongazette/addons/#addon-1810032)" hidden>Copy README badge</button><a class="studio" href="../index.html?project=1810032#publish">Get the verified badge</a>
+                <span role="status"></span>
+            </div>
+        </details>
+    </div>
+</article>
+
+<article id="addon-1812422" tabindex="-1" data-status="verified" data-clients="{&quot;wowf&quot;: &quot;3.22.3&quot;}" data-category="Skills" data-folder="Dropamine" data-slug="dropamine">
+    <div class="identity">
+        <img src="images/1812422.png" alt="" width="60" height="60" loading="lazy">
+        <div class="title">
+            <span class="category" title="Skills">Skills</span>
+            <h2 title="Dropamine">Dropamine</h2>
+        </div>
+    </div>
+    <div class="reader"><a class="install" href="https://www.curseforge.com/wow/addons/addon-gazette"><svg aria-hidden="true"><use href="#download-icon"/></svg>Install Addon Gazette</a><p>Enable both addons, type <code>/gazette</code> and follow Dropamine.</p></div>
+    <p class="description" title="Track skill gains and see which skills you can train on your current target.">Track skill gains and see which skills you can train on your current target.</p>
+    <p class="meta">
+        <span class="status"><svg aria-hidden="true"><use href="#status-verified"/></svg><span>Verified since 3.22.3</span></span>
+        <span class="clients">WoW Forever</span>
+    </p>
+    <div class="links">
+        <p class="download-count"><data value="2344">2,344</data> CurseForge downloads</p>
+        <a class="download" href="https://www.curseforge.com/wow/addons/dropamine/download/" aria-label="Download Dropamine on CurseForge" title="Download Dropamine on CurseForge"><svg aria-hidden="true"><use href="#download-icon"/></svg></a>
+        <a class="project" href="https://www.curseforge.com/wow/addons/dropamine" aria-label="Dropamine on CurseForge">CurseForge <svg aria-hidden="true"><use href="#external"/></svg></a>
+        <details>
+            <summary aria-label="Integration details for Dropamine">Details<svg aria-hidden="true"><use href="#chevron"/></svg></summary>
+            <div class="detail-body">
+                <p class="category">Integration details</p>
+                <h3>Dropamine</h3>
+                <p>Track skill gains and see which skills you can train on your current target.</p>
+                <p><strong>WoW Forever</strong><br>First checked on <time datetime="2026-12-15">15 Dec 2026</time> with version 3.22.3.<br><a href="https://github.com/Raykuilu/Dropamine/releases/tag/v3.22.3">GitHub release</a></p>
+                <div class="command"><code>/gazette check Dropamine</code>
+                    <button type="button" aria-label="Copy check command for Dropamine" data-copy="/gazette check Dropamine" hidden><svg aria-hidden="true"><use href="#copy"/></svg></button>
+                </div>
+                <button type="button" class="copy-badge" data-copy="[![Addon Gazette](https://simonjacknine.github.io/addongazette/addons/badge.svg)](https://simonjacknine.github.io/addongazette/addons/#addon-1812422)" hidden>Copy README badge</button><a class="studio" href="../index.html?project=1812422#publish">Get the verified badge</a>
+                <span role="status"></span>
+            </div>
+        </details>
+    </div>
+</article>
+
+<article id="addon-1799487" tabindex="-1" data-status="verified" data-clients="{&quot;wowf&quot;: &quot;0.13.0&quot;}" data-category="Professions" data-folder="GearLinkForever" data-slug="gearlink-forever">
+    <div class="identity">
+        
+        <div class="title">
+            <span class="category" title="Professions">Professions</span>
+            <h2 title="Gearlink: Guild Craft &amp; Inspect">Gearlink: Guild Craft &amp; Inspect</h2>
+        </div>
+    </div>
+    <div class="reader"><a class="install" href="https://www.curseforge.com/wow/addons/addon-gazette"><svg aria-hidden="true"><use href="#download-icon"/></svg>Install Addon Gazette</a><p>Enable both addons, type <code>/gazette</code> and follow Gearlink: Guild Craft &amp; Inspect.</p></div>
+    <p class="description" title="Inspect gear, browse recipes and send crafting orders to friends and guildmates. Both players need Gearlink Forever.">Inspect gear, browse recipes and send crafting orders to friends and guildmates. Both players need Gearlink Forever.</p>
+    <p class="meta">
+        <span class="status"><svg aria-hidden="true"><use href="#status-verified"/></svg><span>Verified since 0.13.0</span></span>
+        <span class="clients">WoW Forever</span>
+    </p>
+    <div class="links">
+        <p class="download-count"><data value="869">869</data> CurseForge downloads</p>
+        <a class="download" href="https://www.curseforge.com/wow/addons/gearlink-forever/download/" aria-label="Download Gearlink: Guild Craft &amp; Inspect on CurseForge" title="Download Gearlink: Guild Craft &amp; Inspect on CurseForge"><svg aria-hidden="true"><use href="#download-icon"/></svg></a>
+        <a class="project" href="https://www.curseforge.com/wow/addons/gearlink-forever" aria-label="Gearlink: Guild Craft &amp; Inspect on CurseForge">CurseForge <svg aria-hidden="true"><use href="#external"/></svg></a>
+        <details>
+            <summary aria-label="Integration details for Gearlink: Guild Craft &amp; Inspect">Details<svg aria-hidden="true"><use href="#chevron"/></svg></summary>
+            <div class="detail-body">
+                <p class="category">Integration details</p>
+                <h3>Gearlink: Guild Craft &amp; Inspect</h3>
+                <p>Inspect gear, browse recipes and send crafting orders to friends and guildmates. Both players need Gearlink Forever.</p>
+                <p><strong>WoW Forever</strong><br>First checked on <time datetime="2026-12-16">16 Dec 2026</time> with version 0.13.0.<br><a href="https://www.curseforge.com/wow/addons/gearlink-forever/files/10313629">CurseForge file</a></p>
+                <div class="command"><code>/gazette check GearLinkForever</code>
+                    <button type="button" aria-label="Copy check command for Gearlink: Guild Craft &amp; Inspect" data-copy="/gazette check GearLinkForever" hidden><svg aria-hidden="true"><use href="#copy"/></svg></button>
+                </div>
+                <button type="button" class="copy-badge" data-copy="[![Addon Gazette](https://simonjacknine.github.io/addongazette/addons/badge.svg)](https://simonjacknine.github.io/addongazette/addons/#addon-1799487)" hidden>Copy README badge</button><a class="studio" href="../index.html?project=1799487#publish">Get the verified badge</a>
+                <span role="status"></span>
+            </div>
+        </details>
+    </div>
+</article>
+
+<article id="addon-1842300" tabindex="-1" data-status="verified" data-clients="{&quot;wowf&quot;: &quot;1.9.0&quot;}" data-category="Maps" data-folder="Vaedrins_Forage" data-slug="vaedrins-forage-daylightui-plugin">
+    <div class="identity">
+        
+        <div class="title">
+            <span class="category" title="Maps · DaylightUI">Maps · DaylightUI</span>
+            <h2 title="Vaedrin&#x27;s Forage (DaylightUI Plugin)">Vaedrin&#x27;s Forage</h2>
+        </div>
+    </div>
+    <div class="reader"><a class="install" href="https://www.curseforge.com/wow/addons/addon-gazette"><svg aria-hidden="true"><use href="#download-icon"/></svg>Install Addon Gazette</a><p>Enable both addons, type <code>/gazette</code> and follow Vaedrin&#x27;s Forage.</p></div>
+    <p class="description" title="Automatically pin ore, herbs and chests to your map and minimap as you find them. Requires DaylightUI.">Automatically pin ore, herbs and chests to your map and minimap as you find them.</p>
+    <p class="meta">
+        <span class="status"><svg aria-hidden="true"><use href="#status-verified"/></svg><span>Verified since 1.9.0</span></span>
+        <span class="clients">WoW Forever</span>
+    </p>
+    <div class="links">
+        <p class="download-count"><data value="802">802</data> CurseForge downloads</p>
+        <a class="download" href="https://www.curseforge.com/wow/addons/vaedrins-forage-daylightui-plugin/download/" aria-label="Download Vaedrin&#x27;s Forage (DaylightUI Plugin) on CurseForge" title="Download Vaedrin&#x27;s Forage (DaylightUI Plugin) on CurseForge"><svg aria-hidden="true"><use href="#download-icon"/></svg></a>
+        <a class="project" href="https://www.curseforge.com/wow/addons/vaedrins-forage-daylightui-plugin" aria-label="Vaedrin&#x27;s Forage (DaylightUI Plugin) on CurseForge">CurseForge <svg aria-hidden="true"><use href="#external"/></svg></a>
+        <details>
+            <summary aria-label="Integration details for Vaedrin&#x27;s Forage (DaylightUI Plugin)">Details<svg aria-hidden="true"><use href="#chevron"/></svg></summary>
+            <div class="detail-body">
+                <p class="category">Integration details</p>
+                <h3>Vaedrin&#x27;s Forage (DaylightUI Plugin)</h3>
+                <p>Automatically pin ore, herbs and chests to your map and minimap as you find them. Requires DaylightUI.</p>
+                <p><strong>WoW Forever</strong><br>First checked on <time datetime="2026-12-16">16 Dec 2026</time> with version 1.9.0.<br><a href="https://www.curseforge.com/wow/addons/vaedrins-forage-daylightui-plugin/files/10313162">CurseForge file</a></p>
+                <div class="command"><code>/gazette check Vaedrins_Forage</code>
+                    <button type="button" aria-label="Copy check command for Vaedrin&#x27;s Forage (DaylightUI Plugin)" data-copy="/gazette check Vaedrins_Forage" hidden><svg aria-hidden="true"><use href="#copy"/></svg></button>
+                </div>
+                <button type="button" class="copy-badge" data-copy="[![Addon Gazette](https://simonjacknine.github.io/addongazette/addons/badge.svg)](https://simonjacknine.github.io/addongazette/addons/#addon-1842300)" hidden>Copy README badge</button><a class="studio" href="../index.html?project=1842300#publish">Get the verified badge</a>
                 <span role="status"></span>
             </div>
         </details>
@@ -1226,6 +1195,7 @@ footer { gap:16px;font-size:14px;justify-content:center;padding:24px 0;border-to
         <span class="clients">WoW Forever</span>
     </p>
     <div class="links">
+        <p class="download-count"><data value="484">484</data> CurseForge downloads</p>
         <a class="download" href="https://www.curseforge.com/wow/addons/tygear/download/" aria-label="Download TyGear on CurseForge" title="Download TyGear on CurseForge"><svg aria-hidden="true"><use href="#download-icon"/></svg></a>
         <a class="project" href="https://www.curseforge.com/wow/addons/tygear" aria-label="TyGear on CurseForge">CurseForge <svg aria-hidden="true"><use href="#external"/></svg></a>
         <details>
@@ -1260,6 +1230,7 @@ footer { gap:16px;font-size:14px;justify-content:center;padding:24px 0;border-to
         <span class="clients">WoW Forever</span>
     </p>
     <div class="links">
+        <p class="download-count"><data value="254">254</data> CurseForge downloads</p>
         <a class="download" href="https://www.curseforge.com/wow/addons/vaedrins-cure-grid-daylightui-plugin/download/" aria-label="Download Vaedrin&#x27;s Cure Grid (DaylightUI Plugin) on CurseForge" title="Download Vaedrin&#x27;s Cure Grid (DaylightUI Plugin) on CurseForge"><svg aria-hidden="true"><use href="#download-icon"/></svg></a>
         <a class="project" href="https://www.curseforge.com/wow/addons/vaedrins-cure-grid-daylightui-plugin" aria-label="Vaedrin&#x27;s Cure Grid (DaylightUI Plugin) on CurseForge">CurseForge <svg aria-hidden="true"><use href="#external"/></svg></a>
         <details>
@@ -1279,136 +1250,35 @@ footer { gap:16px;font-size:14px;justify-content:center;padding:24px 0;border-to
     </div>
 </article>
 
-<article id="addon-1875106" tabindex="-1" data-status="verified" data-clients="{&quot;wowf&quot;: &quot;1.3.0&quot;}" data-category="Maps" data-folder="Vaedrins_DungeonMap" data-slug="vaedrins-dungeon-map-daylightui-plugin">
+<article id="addon-1860282" tabindex="-1" data-status="verified" data-clients="{&quot;wowf&quot;: &quot;1.1.52&quot;}" data-category="Quests" data-folder="JustLevel" data-slug="justlevel">
     <div class="identity">
         
         <div class="title">
-            <span class="category" title="Maps · DaylightUI">Maps · DaylightUI</span>
-            <h2 title="Vaedrin&#x27;s Dungeon Map (DaylightUI Plugin)">Vaedrin&#x27;s Dungeon Map</h2>
+            <span class="category" title="Quests">Quests</span>
+            <h2 title="JustLevel">JustLevel</h2>
         </div>
     </div>
-    <div class="reader"><a class="install" href="https://www.curseforge.com/wow/addons/addon-gazette"><svg aria-hidden="true"><use href="#download-icon"/></svg>Install Addon Gazette</a><p>Enable both addons, type <code>/gazette</code> and follow Vaedrin&#x27;s Dungeon Map.</p></div>
-    <p class="description" title="See where you are and which way you face on dungeon and raid maps. Requires DaylightUI.">See where you are and which way you face on dungeon and raid maps.</p>
+    <div class="reader"><a class="install" href="https://www.curseforge.com/wow/addons/addon-gazette"><svg aria-hidden="true"><use href="#download-icon"/></svg>Install Addon Gazette</a><p>Enable both addons, type <code>/gazette</code> and follow JustLevel.</p></div>
+    <p class="description" title="Plan your leveling route, track XP per hour and find dungeon, class and profession guides. Requires QuestieDB.">Plan your leveling route, track XP per hour and find dungeon, class and profession guides. Requires QuestieDB.</p>
     <p class="meta">
-        <span class="status"><svg aria-hidden="true"><use href="#status-verified"/></svg><span>Verified since 1.3.0</span></span>
+        <span class="status"><svg aria-hidden="true"><use href="#status-verified"/></svg><span>Verified since 1.1.52</span></span>
         <span class="clients">WoW Forever</span>
     </p>
     <div class="links">
-        <a class="download" href="https://www.curseforge.com/wow/addons/vaedrins-dungeon-map-daylightui-plugin/download/" aria-label="Download Vaedrin&#x27;s Dungeon Map (DaylightUI Plugin) on CurseForge" title="Download Vaedrin&#x27;s Dungeon Map (DaylightUI Plugin) on CurseForge"><svg aria-hidden="true"><use href="#download-icon"/></svg></a>
-        <a class="project" href="https://www.curseforge.com/wow/addons/vaedrins-dungeon-map-daylightui-plugin" aria-label="Vaedrin&#x27;s Dungeon Map (DaylightUI Plugin) on CurseForge">CurseForge <svg aria-hidden="true"><use href="#external"/></svg></a>
+        <p class="download-count"><data value="227">227</data> CurseForge downloads</p>
+        <a class="download" href="https://www.curseforge.com/wow/addons/justlevel/download/" aria-label="Download JustLevel on CurseForge" title="Download JustLevel on CurseForge"><svg aria-hidden="true"><use href="#download-icon"/></svg></a>
+        <a class="project" href="https://www.curseforge.com/wow/addons/justlevel" aria-label="JustLevel on CurseForge">CurseForge <svg aria-hidden="true"><use href="#external"/></svg></a>
         <details>
-            <summary aria-label="Integration details for Vaedrin&#x27;s Dungeon Map (DaylightUI Plugin)">Details<svg aria-hidden="true"><use href="#chevron"/></svg></summary>
+            <summary aria-label="Integration details for JustLevel">Details<svg aria-hidden="true"><use href="#chevron"/></svg></summary>
             <div class="detail-body">
                 <p class="category">Integration details</p>
-                <h3>Vaedrin&#x27;s Dungeon Map (DaylightUI Plugin)</h3>
-                <p>See where you are and which way you face on dungeon and raid maps. Requires DaylightUI.</p>
-                <p><strong>WoW Forever</strong><br>First checked on <time datetime="2026-12-16">16 Dec 2026</time> with version 1.3.0.<br><a href="https://www.curseforge.com/wow/addons/vaedrins-dungeon-map-daylightui-plugin/files/10327609">CurseForge file</a></p>
-                <div class="command"><code>/gazette check Vaedrins_DungeonMap</code>
-                    <button type="button" aria-label="Copy check command for Vaedrin&#x27;s Dungeon Map (DaylightUI Plugin)" data-copy="/gazette check Vaedrins_DungeonMap" hidden><svg aria-hidden="true"><use href="#copy"/></svg></button>
+                <h3>JustLevel</h3>
+                <p>Plan your leveling route, track XP per hour and find dungeon, class and profession guides. Requires QuestieDB.</p>
+                <p><strong>WoW Forever</strong><br>First checked on <time datetime="2026-12-17">17 Dec 2026</time> with version 1.1.52.<br><a href="https://www.curseforge.com/wow/addons/justlevel/files/10366362">CurseForge file</a></p>
+                <div class="command"><code>/gazette check JustLevel</code>
+                    <button type="button" aria-label="Copy check command for JustLevel" data-copy="/gazette check JustLevel" hidden><svg aria-hidden="true"><use href="#copy"/></svg></button>
                 </div>
-                <button type="button" class="copy-badge" data-copy="[![Addon Gazette](https://simonjacknine.github.io/addongazette/addons/badge.svg)](https://simonjacknine.github.io/addongazette/addons/#addon-1875106)" hidden>Copy README badge</button><a class="studio" href="../index.html?project=1875106#publish">Get the verified badge</a>
-                <span role="status"></span>
-            </div>
-        </details>
-    </div>
-</article>
-
-<article id="addon-1842300" tabindex="-1" data-status="verified" data-clients="{&quot;wowf&quot;: &quot;1.9.0&quot;}" data-category="Maps" data-folder="Vaedrins_Forage" data-slug="vaedrins-forage-daylightui-plugin">
-    <div class="identity">
-        
-        <div class="title">
-            <span class="category" title="Maps · DaylightUI">Maps · DaylightUI</span>
-            <h2 title="Vaedrin&#x27;s Forage (DaylightUI Plugin)">Vaedrin&#x27;s Forage</h2>
-        </div>
-    </div>
-    <div class="reader"><a class="install" href="https://www.curseforge.com/wow/addons/addon-gazette"><svg aria-hidden="true"><use href="#download-icon"/></svg>Install Addon Gazette</a><p>Enable both addons, type <code>/gazette</code> and follow Vaedrin&#x27;s Forage.</p></div>
-    <p class="description" title="Automatically pin ore, herbs and chests to your map and minimap as you find them. Requires DaylightUI.">Automatically pin ore, herbs and chests to your map and minimap as you find them.</p>
-    <p class="meta">
-        <span class="status"><svg aria-hidden="true"><use href="#status-verified"/></svg><span>Verified since 1.9.0</span></span>
-        <span class="clients">WoW Forever</span>
-    </p>
-    <div class="links">
-        <a class="download" href="https://www.curseforge.com/wow/addons/vaedrins-forage-daylightui-plugin/download/" aria-label="Download Vaedrin&#x27;s Forage (DaylightUI Plugin) on CurseForge" title="Download Vaedrin&#x27;s Forage (DaylightUI Plugin) on CurseForge"><svg aria-hidden="true"><use href="#download-icon"/></svg></a>
-        <a class="project" href="https://www.curseforge.com/wow/addons/vaedrins-forage-daylightui-plugin" aria-label="Vaedrin&#x27;s Forage (DaylightUI Plugin) on CurseForge">CurseForge <svg aria-hidden="true"><use href="#external"/></svg></a>
-        <details>
-            <summary aria-label="Integration details for Vaedrin&#x27;s Forage (DaylightUI Plugin)">Details<svg aria-hidden="true"><use href="#chevron"/></svg></summary>
-            <div class="detail-body">
-                <p class="category">Integration details</p>
-                <h3>Vaedrin&#x27;s Forage (DaylightUI Plugin)</h3>
-                <p>Automatically pin ore, herbs and chests to your map and minimap as you find them. Requires DaylightUI.</p>
-                <p><strong>WoW Forever</strong><br>First checked on <time datetime="2026-12-16">16 Dec 2026</time> with version 1.9.0.<br><a href="https://www.curseforge.com/wow/addons/vaedrins-forage-daylightui-plugin/files/10313162">CurseForge file</a></p>
-                <div class="command"><code>/gazette check Vaedrins_Forage</code>
-                    <button type="button" aria-label="Copy check command for Vaedrin&#x27;s Forage (DaylightUI Plugin)" data-copy="/gazette check Vaedrins_Forage" hidden><svg aria-hidden="true"><use href="#copy"/></svg></button>
-                </div>
-                <button type="button" class="copy-badge" data-copy="[![Addon Gazette](https://simonjacknine.github.io/addongazette/addons/badge.svg)](https://simonjacknine.github.io/addongazette/addons/#addon-1842300)" hidden>Copy README badge</button><a class="studio" href="../index.html?project=1842300#publish">Get the verified badge</a>
-                <span role="status"></span>
-            </div>
-        </details>
-    </div>
-</article>
-
-<article id="addon-1864572" tabindex="-1" data-status="verified" data-clients="{&quot;wowf&quot;: &quot;0.3.0&quot;}" data-category="Achievements" data-folder="Vaedrins_Milestones" data-slug="vaedrins-milestones-daylightui-plugin">
-    <div class="identity">
-        
-        <div class="title">
-            <span class="category" title="Achievements · DaylightUI">Achievements · DaylightUI</span>
-            <h2 title="Vaedrin&#x27;s Milestones (DaylightUI Plugin)">Vaedrin&#x27;s Milestones</h2>
-        </div>
-    </div>
-    <div class="reader"><a class="install" href="https://www.curseforge.com/wow/addons/addon-gazette"><svg aria-hidden="true"><use href="#download-icon"/></svg>Install Addon Gazette</a><p>Enable both addons, type <code>/gazette</code> and follow Vaedrin&#x27;s Milestones.</p></div>
-    <p class="description" title="Pin goals and celebrate milestones such as quests completed or gold earned. Requires DaylightUI.">Pin goals and celebrate milestones such as quests completed or gold earned.</p>
-    <p class="meta">
-        <span class="status"><svg aria-hidden="true"><use href="#status-verified"/></svg><span>Verified since 0.3.0</span></span>
-        <span class="clients">WoW Forever</span>
-    </p>
-    <div class="links">
-        <a class="download" href="https://www.curseforge.com/wow/addons/vaedrins-milestones-daylightui-plugin/download/" aria-label="Download Vaedrin&#x27;s Milestones (DaylightUI Plugin) on CurseForge" title="Download Vaedrin&#x27;s Milestones (DaylightUI Plugin) on CurseForge"><svg aria-hidden="true"><use href="#download-icon"/></svg></a>
-        <a class="project" href="https://www.curseforge.com/wow/addons/vaedrins-milestones-daylightui-plugin" aria-label="Vaedrin&#x27;s Milestones (DaylightUI Plugin) on CurseForge">CurseForge <svg aria-hidden="true"><use href="#external"/></svg></a>
-        <details>
-            <summary aria-label="Integration details for Vaedrin&#x27;s Milestones (DaylightUI Plugin)">Details<svg aria-hidden="true"><use href="#chevron"/></svg></summary>
-            <div class="detail-body">
-                <p class="category">Integration details</p>
-                <h3>Vaedrin&#x27;s Milestones (DaylightUI Plugin)</h3>
-                <p>Pin goals and celebrate milestones such as quests completed or gold earned. Requires DaylightUI.</p>
-                <p><strong>WoW Forever</strong><br>First checked on <time datetime="2026-12-16">16 Dec 2026</time> with version 0.3.0.<br><a href="https://www.curseforge.com/wow/addons/vaedrins-milestones-daylightui-plugin/files/10313165">CurseForge file</a></p>
-                <div class="command"><code>/gazette check Vaedrins_Milestones</code>
-                    <button type="button" aria-label="Copy check command for Vaedrin&#x27;s Milestones (DaylightUI Plugin)" data-copy="/gazette check Vaedrins_Milestones" hidden><svg aria-hidden="true"><use href="#copy"/></svg></button>
-                </div>
-                <button type="button" class="copy-badge" data-copy="[![Addon Gazette](https://simonjacknine.github.io/addongazette/addons/badge.svg)](https://simonjacknine.github.io/addongazette/addons/#addon-1864572)" hidden>Copy README badge</button><a class="studio" href="../index.html?project=1864572#publish">Get the verified badge</a>
-                <span role="status"></span>
-            </div>
-        </details>
-    </div>
-</article>
-
-<article id="addon-1857661" tabindex="-1" data-status="verified" data-clients="{&quot;wowf&quot;: &quot;0.11.0&quot;}" data-category="Utility" data-folder="Vaedrins_PocketNotes" data-slug="vaedrins-pocket-notes-daylightui-plugin">
-    <div class="identity">
-        
-        <div class="title">
-            <span class="category" title="Utility · DaylightUI">Utility · DaylightUI</span>
-            <h2 title="Vaedrin&#x27;s Pocket Notes (DaylightUI Plugin)">Vaedrin&#x27;s Pocket Notes</h2>
-        </div>
-    </div>
-    <div class="reader"><a class="install" href="https://www.curseforge.com/wow/addons/addon-gazette"><svg aria-hidden="true"><use href="#download-icon"/></svg>Install Addon Gazette</a><p>Enable both addons, type <code>/gazette</code> and follow Vaedrin&#x27;s Pocket Notes.</p></div>
-    <p class="description" title="Keep character or account notes and track progress on items, quests and recipes. Requires DaylightUI.">Keep character or account notes and track progress on items, quests and recipes.</p>
-    <p class="meta">
-        <span class="status"><svg aria-hidden="true"><use href="#status-verified"/></svg><span>Verified since 0.11.0</span></span>
-        <span class="clients">WoW Forever</span>
-    </p>
-    <div class="links">
-        <a class="download" href="https://www.curseforge.com/wow/addons/vaedrins-pocket-notes-daylightui-plugin/download/" aria-label="Download Vaedrin&#x27;s Pocket Notes (DaylightUI Plugin) on CurseForge" title="Download Vaedrin&#x27;s Pocket Notes (DaylightUI Plugin) on CurseForge"><svg aria-hidden="true"><use href="#download-icon"/></svg></a>
-        <a class="project" href="https://www.curseforge.com/wow/addons/vaedrins-pocket-notes-daylightui-plugin" aria-label="Vaedrin&#x27;s Pocket Notes (DaylightUI Plugin) on CurseForge">CurseForge <svg aria-hidden="true"><use href="#external"/></svg></a>
-        <details>
-            <summary aria-label="Integration details for Vaedrin&#x27;s Pocket Notes (DaylightUI Plugin)">Details<svg aria-hidden="true"><use href="#chevron"/></svg></summary>
-            <div class="detail-body">
-                <p class="category">Integration details</p>
-                <h3>Vaedrin&#x27;s Pocket Notes (DaylightUI Plugin)</h3>
-                <p>Keep character or account notes and track progress on items, quests and recipes. Requires DaylightUI.</p>
-                <p><strong>WoW Forever</strong><br>First checked on <time datetime="2026-12-16">16 Dec 2026</time> with version 0.11.0.<br><a href="https://www.curseforge.com/wow/addons/vaedrins-pocket-notes-daylightui-plugin/files/10313163">CurseForge file</a></p>
-                <div class="command"><code>/gazette check Vaedrins_PocketNotes</code>
-                    <button type="button" aria-label="Copy check command for Vaedrin&#x27;s Pocket Notes (DaylightUI Plugin)" data-copy="/gazette check Vaedrins_PocketNotes" hidden><svg aria-hidden="true"><use href="#copy"/></svg></button>
-                </div>
-                <button type="button" class="copy-badge" data-copy="[![Addon Gazette](https://simonjacknine.github.io/addongazette/addons/badge.svg)](https://simonjacknine.github.io/addongazette/addons/#addon-1857661)" hidden>Copy README badge</button><a class="studio" href="../index.html?project=1857661#publish">Get the verified badge</a>
+                <button type="button" class="copy-badge" data-copy="[![Addon Gazette](https://simonjacknine.github.io/addongazette/addons/badge.svg)](https://simonjacknine.github.io/addongazette/addons/#addon-1860282)" hidden>Copy README badge</button><a class="studio" href="../index.html?project=1860282#publish">Get the verified badge</a>
                 <span role="status"></span>
             </div>
         </details>
@@ -1430,6 +1300,7 @@ footer { gap:16px;font-size:14px;justify-content:center;padding:24px 0;border-to
         <span class="clients">WoW Forever</span>
     </p>
     <div class="links">
+        <p class="download-count"><data value="171">171</data> CurseForge downloads</p>
         <a class="download" href="https://www.curseforge.com/wow/addons/vaedrins-prices-daylightui-plugin/download/" aria-label="Download Vaedrin&#x27;s Prices (DaylightUI Plugin) on CurseForge" title="Download Vaedrin&#x27;s Prices (DaylightUI Plugin) on CurseForge"><svg aria-hidden="true"><use href="#download-icon"/></svg></a>
         <a class="project" href="https://www.curseforge.com/wow/addons/vaedrins-prices-daylightui-plugin" aria-label="Vaedrin&#x27;s Prices (DaylightUI Plugin) on CurseForge">CurseForge <svg aria-hidden="true"><use href="#external"/></svg></a>
         <details>
@@ -1443,6 +1314,181 @@ footer { gap:16px;font-size:14px;justify-content:center;padding:24px 0;border-to
                     <button type="button" aria-label="Copy check command for Vaedrin&#x27;s Prices (DaylightUI Plugin)" data-copy="/gazette check Vaedrins_Prices" hidden><svg aria-hidden="true"><use href="#copy"/></svg></button>
                 </div>
                 <button type="button" class="copy-badge" data-copy="[![Addon Gazette](https://simonjacknine.github.io/addongazette/addons/badge.svg)](https://simonjacknine.github.io/addongazette/addons/#addon-1866055)" hidden>Copy README badge</button><a class="studio" href="../index.html?project=1866055#publish">Get the verified badge</a>
+                <span role="status"></span>
+            </div>
+        </details>
+    </div>
+</article>
+
+<article id="addon-1857661" tabindex="-1" data-status="verified" data-clients="{&quot;wowf&quot;: &quot;0.11.0&quot;}" data-category="Utility" data-folder="Vaedrins_PocketNotes" data-slug="vaedrins-pocket-notes-daylightui-plugin">
+    <div class="identity">
+        
+        <div class="title">
+            <span class="category" title="Utility · DaylightUI">Utility · DaylightUI</span>
+            <h2 title="Vaedrin&#x27;s Pocket Notes (DaylightUI Plugin)">Vaedrin&#x27;s Pocket Notes</h2>
+        </div>
+    </div>
+    <div class="reader"><a class="install" href="https://www.curseforge.com/wow/addons/addon-gazette"><svg aria-hidden="true"><use href="#download-icon"/></svg>Install Addon Gazette</a><p>Enable both addons, type <code>/gazette</code> and follow Vaedrin&#x27;s Pocket Notes.</p></div>
+    <p class="description" title="Keep character or account notes and track progress on items, quests and recipes. Requires DaylightUI.">Keep character or account notes and track progress on items, quests and recipes.</p>
+    <p class="meta">
+        <span class="status"><svg aria-hidden="true"><use href="#status-verified"/></svg><span>Verified since 0.11.0</span></span>
+        <span class="clients">WoW Forever</span>
+    </p>
+    <div class="links">
+        <p class="download-count"><data value="168">168</data> CurseForge downloads</p>
+        <a class="download" href="https://www.curseforge.com/wow/addons/vaedrins-pocket-notes-daylightui-plugin/download/" aria-label="Download Vaedrin&#x27;s Pocket Notes (DaylightUI Plugin) on CurseForge" title="Download Vaedrin&#x27;s Pocket Notes (DaylightUI Plugin) on CurseForge"><svg aria-hidden="true"><use href="#download-icon"/></svg></a>
+        <a class="project" href="https://www.curseforge.com/wow/addons/vaedrins-pocket-notes-daylightui-plugin" aria-label="Vaedrin&#x27;s Pocket Notes (DaylightUI Plugin) on CurseForge">CurseForge <svg aria-hidden="true"><use href="#external"/></svg></a>
+        <details>
+            <summary aria-label="Integration details for Vaedrin&#x27;s Pocket Notes (DaylightUI Plugin)">Details<svg aria-hidden="true"><use href="#chevron"/></svg></summary>
+            <div class="detail-body">
+                <p class="category">Integration details</p>
+                <h3>Vaedrin&#x27;s Pocket Notes (DaylightUI Plugin)</h3>
+                <p>Keep character or account notes and track progress on items, quests and recipes. Requires DaylightUI.</p>
+                <p><strong>WoW Forever</strong><br>First checked on <time datetime="2026-12-16">16 Dec 2026</time> with version 0.11.0.<br><a href="https://www.curseforge.com/wow/addons/vaedrins-pocket-notes-daylightui-plugin/files/10313163">CurseForge file</a></p>
+                <div class="command"><code>/gazette check Vaedrins_PocketNotes</code>
+                    <button type="button" aria-label="Copy check command for Vaedrin&#x27;s Pocket Notes (DaylightUI Plugin)" data-copy="/gazette check Vaedrins_PocketNotes" hidden><svg aria-hidden="true"><use href="#copy"/></svg></button>
+                </div>
+                <button type="button" class="copy-badge" data-copy="[![Addon Gazette](https://simonjacknine.github.io/addongazette/addons/badge.svg)](https://simonjacknine.github.io/addongazette/addons/#addon-1857661)" hidden>Copy README badge</button><a class="studio" href="../index.html?project=1857661#publish">Get the verified badge</a>
+                <span role="status"></span>
+            </div>
+        </details>
+    </div>
+</article>
+
+<article id="addon-1849454" tabindex="-1" data-status="verified" data-clients="{&quot;wowf&quot;: &quot;1.1.5&quot;, &quot;wow&quot;: &quot;1.4.0&quot;, &quot;wow_classic_era&quot;: &quot;1.4.0&quot;, &quot;wow_anniversary&quot;: &quot;1.4.0&quot;, &quot;wow_classic&quot;: &quot;1.4.0&quot;}" data-category="Interface" data-folder="InputMonitor" data-slug="inputmonitor">
+    <div class="identity">
+        <img src="images/1849454.png" alt="" width="60" height="60" loading="lazy">
+        <div class="title">
+            <span class="category" title="Interface">Interface</span>
+            <h2 title="Input Monitor">Input Monitor</h2>
+        </div>
+    </div>
+    <div class="reader"><a class="install" href="https://www.curseforge.com/wow/addons/addon-gazette"><svg aria-hidden="true"><use href="#download-icon"/></svg>Install Addon Gazette</a><p>Enable both addons, type <code>/gazette</code> and follow Input Monitor.</p></div>
+    <p class="description" title="Show keystrokes, mouse clicks and controller input while you play.">Show keystrokes, mouse clicks and controller input while you play.</p>
+    <p class="meta">
+        <span class="status"><svg aria-hidden="true"><use href="#status-verified"/></svg><span>Verified since 1.1.5</span></span>
+        <span class="clients">WoW Forever · Retail · Classic Era / Hardcore · Burning Crusade Classic Anniversary · Mists of Pandaria Classic</span>
+    </p>
+    <div class="links">
+        <p class="download-count"><data value="105">105</data> CurseForge downloads</p>
+        <a class="download" href="https://www.curseforge.com/wow/addons/inputmonitor/download/" aria-label="Download Input Monitor on CurseForge" title="Download Input Monitor on CurseForge"><svg aria-hidden="true"><use href="#download-icon"/></svg></a>
+        <a class="project" href="https://www.curseforge.com/wow/addons/inputmonitor" aria-label="Input Monitor on CurseForge">CurseForge <svg aria-hidden="true"><use href="#external"/></svg></a>
+        <details>
+            <summary aria-label="Integration details for Input Monitor">Details<svg aria-hidden="true"><use href="#chevron"/></svg></summary>
+            <div class="detail-body">
+                <p class="category">Integration details</p>
+                <h3>Input Monitor</h3>
+                <p>Show keystrokes, mouse clicks and controller input while you play.</p>
+                <p><strong>WoW Forever</strong><br>First checked on <time datetime="2026-12-12">12 Dec 2026</time> with version 1.1.5.<br><a href="https://www.curseforge.com/wow/addons/inputmonitor/files/10242520">CurseForge file</a> · <a href="https://github.com/simonjacknine/inputmonitor/releases/tag/v1.1.5">GitHub release</a></p><p><strong>Retail, Classic Era / Hardcore, Burning Crusade Classic Anniversary, Mists of Pandaria Classic</strong><br>First checked on <time datetime="2026-12-18">18 Dec 2026</time> with version 1.4.0.<br><a href="https://www.curseforge.com/wow/addons/inputmonitor/files/10406833">CurseForge file</a></p>
+                <div class="command"><code>/gazette check InputMonitor</code>
+                    <button type="button" aria-label="Copy check command for Input Monitor" data-copy="/gazette check InputMonitor" hidden><svg aria-hidden="true"><use href="#copy"/></svg></button>
+                </div>
+                <button type="button" class="copy-badge" data-copy="[![Addon Gazette](https://simonjacknine.github.io/addongazette/addons/badge.svg)](https://simonjacknine.github.io/addongazette/addons/#addon-1849454)" hidden>Copy README badge</button><a class="studio" href="../index.html?project=1849454#publish">Get the verified badge</a>
+                <span role="status"></span>
+            </div>
+        </details>
+    </div>
+</article>
+
+<article id="addon-1875106" tabindex="-1" data-status="verified" data-clients="{&quot;wowf&quot;: &quot;1.3.0&quot;}" data-category="Maps" data-folder="Vaedrins_DungeonMap" data-slug="vaedrins-dungeon-map-daylightui-plugin">
+    <div class="identity">
+        
+        <div class="title">
+            <span class="category" title="Maps · DaylightUI">Maps · DaylightUI</span>
+            <h2 title="Vaedrin&#x27;s Dungeon Map (DaylightUI Plugin)">Vaedrin&#x27;s Dungeon Map</h2>
+        </div>
+    </div>
+    <div class="reader"><a class="install" href="https://www.curseforge.com/wow/addons/addon-gazette"><svg aria-hidden="true"><use href="#download-icon"/></svg>Install Addon Gazette</a><p>Enable both addons, type <code>/gazette</code> and follow Vaedrin&#x27;s Dungeon Map.</p></div>
+    <p class="description" title="See where you are and which way you face on dungeon and raid maps. Requires DaylightUI.">See where you are and which way you face on dungeon and raid maps.</p>
+    <p class="meta">
+        <span class="status"><svg aria-hidden="true"><use href="#status-verified"/></svg><span>Verified since 1.3.0</span></span>
+        <span class="clients">WoW Forever</span>
+    </p>
+    <div class="links">
+        <p class="download-count"><data value="97">97</data> CurseForge downloads</p>
+        <a class="download" href="https://www.curseforge.com/wow/addons/vaedrins-dungeon-map-daylightui-plugin/download/" aria-label="Download Vaedrin&#x27;s Dungeon Map (DaylightUI Plugin) on CurseForge" title="Download Vaedrin&#x27;s Dungeon Map (DaylightUI Plugin) on CurseForge"><svg aria-hidden="true"><use href="#download-icon"/></svg></a>
+        <a class="project" href="https://www.curseforge.com/wow/addons/vaedrins-dungeon-map-daylightui-plugin" aria-label="Vaedrin&#x27;s Dungeon Map (DaylightUI Plugin) on CurseForge">CurseForge <svg aria-hidden="true"><use href="#external"/></svg></a>
+        <details>
+            <summary aria-label="Integration details for Vaedrin&#x27;s Dungeon Map (DaylightUI Plugin)">Details<svg aria-hidden="true"><use href="#chevron"/></svg></summary>
+            <div class="detail-body">
+                <p class="category">Integration details</p>
+                <h3>Vaedrin&#x27;s Dungeon Map (DaylightUI Plugin)</h3>
+                <p>See where you are and which way you face on dungeon and raid maps. Requires DaylightUI.</p>
+                <p><strong>WoW Forever</strong><br>First checked on <time datetime="2026-12-16">16 Dec 2026</time> with version 1.3.0.<br><a href="https://www.curseforge.com/wow/addons/vaedrins-dungeon-map-daylightui-plugin/files/10327609">CurseForge file</a></p>
+                <div class="command"><code>/gazette check Vaedrins_DungeonMap</code>
+                    <button type="button" aria-label="Copy check command for Vaedrin&#x27;s Dungeon Map (DaylightUI Plugin)" data-copy="/gazette check Vaedrins_DungeonMap" hidden><svg aria-hidden="true"><use href="#copy"/></svg></button>
+                </div>
+                <button type="button" class="copy-badge" data-copy="[![Addon Gazette](https://simonjacknine.github.io/addongazette/addons/badge.svg)](https://simonjacknine.github.io/addongazette/addons/#addon-1875106)" hidden>Copy README badge</button><a class="studio" href="../index.html?project=1875106#publish">Get the verified badge</a>
+                <span role="status"></span>
+            </div>
+        </details>
+    </div>
+</article>
+
+<article id="addon-1864572" tabindex="-1" data-status="verified" data-clients="{&quot;wowf&quot;: &quot;0.3.0&quot;}" data-category="Achievements" data-folder="Vaedrins_Milestones" data-slug="vaedrins-milestones-daylightui-plugin">
+    <div class="identity">
+        
+        <div class="title">
+            <span class="category" title="Achievements · DaylightUI">Achievements · DaylightUI</span>
+            <h2 title="Vaedrin&#x27;s Milestones (DaylightUI Plugin)">Vaedrin&#x27;s Milestones</h2>
+        </div>
+    </div>
+    <div class="reader"><a class="install" href="https://www.curseforge.com/wow/addons/addon-gazette"><svg aria-hidden="true"><use href="#download-icon"/></svg>Install Addon Gazette</a><p>Enable both addons, type <code>/gazette</code> and follow Vaedrin&#x27;s Milestones.</p></div>
+    <p class="description" title="Pin goals and celebrate milestones such as quests completed or gold earned. Requires DaylightUI.">Pin goals and celebrate milestones such as quests completed or gold earned.</p>
+    <p class="meta">
+        <span class="status"><svg aria-hidden="true"><use href="#status-verified"/></svg><span>Verified since 0.3.0</span></span>
+        <span class="clients">WoW Forever</span>
+    </p>
+    <div class="links">
+        <p class="download-count"><data value="68">68</data> CurseForge downloads</p>
+        <a class="download" href="https://www.curseforge.com/wow/addons/vaedrins-milestones-daylightui-plugin/download/" aria-label="Download Vaedrin&#x27;s Milestones (DaylightUI Plugin) on CurseForge" title="Download Vaedrin&#x27;s Milestones (DaylightUI Plugin) on CurseForge"><svg aria-hidden="true"><use href="#download-icon"/></svg></a>
+        <a class="project" href="https://www.curseforge.com/wow/addons/vaedrins-milestones-daylightui-plugin" aria-label="Vaedrin&#x27;s Milestones (DaylightUI Plugin) on CurseForge">CurseForge <svg aria-hidden="true"><use href="#external"/></svg></a>
+        <details>
+            <summary aria-label="Integration details for Vaedrin&#x27;s Milestones (DaylightUI Plugin)">Details<svg aria-hidden="true"><use href="#chevron"/></svg></summary>
+            <div class="detail-body">
+                <p class="category">Integration details</p>
+                <h3>Vaedrin&#x27;s Milestones (DaylightUI Plugin)</h3>
+                <p>Pin goals and celebrate milestones such as quests completed or gold earned. Requires DaylightUI.</p>
+                <p><strong>WoW Forever</strong><br>First checked on <time datetime="2026-12-16">16 Dec 2026</time> with version 0.3.0.<br><a href="https://www.curseforge.com/wow/addons/vaedrins-milestones-daylightui-plugin/files/10313165">CurseForge file</a></p>
+                <div class="command"><code>/gazette check Vaedrins_Milestones</code>
+                    <button type="button" aria-label="Copy check command for Vaedrin&#x27;s Milestones (DaylightUI Plugin)" data-copy="/gazette check Vaedrins_Milestones" hidden><svg aria-hidden="true"><use href="#copy"/></svg></button>
+                </div>
+                <button type="button" class="copy-badge" data-copy="[![Addon Gazette](https://simonjacknine.github.io/addongazette/addons/badge.svg)](https://simonjacknine.github.io/addongazette/addons/#addon-1864572)" hidden>Copy README badge</button><a class="studio" href="../index.html?project=1864572#publish">Get the verified badge</a>
+                <span role="status"></span>
+            </div>
+        </details>
+    </div>
+</article>
+
+<article id="addon-1867422" tabindex="-1" data-status="verified" data-clients="{&quot;wowf&quot;: &quot;1.0.1&quot;}" data-category="Interface" data-folder="ForeverUIStudio" data-slug="forever-ui-studio">
+    <div class="identity">
+        <img src="images/1867422.png" alt="" width="60" height="60" loading="lazy">
+        <div class="title">
+            <span class="category" title="Interface">Interface</span>
+            <h2 title="Forever UI Studio">Forever UI Studio</h2>
+        </div>
+    </div>
+    <div class="reader"><a class="install" href="https://www.curseforge.com/wow/addons/addon-gazette"><svg aria-hidden="true"><use href="#download-icon"/></svg>Install Addon Gazette</a><p>Enable both addons, type <code>/gazette</code> and follow Forever UI Studio.</p></div>
+    <p class="description" title="Inspect frames, measure UI elements and design your own layouts.">Inspect frames, measure UI elements and design your own layouts.</p>
+    <p class="meta">
+        <span class="status"><svg aria-hidden="true"><use href="#status-verified"/></svg><span>Verified since 1.0.1</span></span>
+        <span class="clients">WoW Forever</span>
+    </p>
+    <div class="links">
+        <p class="download-count"><data value="43">43</data> CurseForge downloads</p>
+        <a class="download" href="https://www.curseforge.com/wow/addons/forever-ui-studio/download/" aria-label="Download Forever UI Studio on CurseForge" title="Download Forever UI Studio on CurseForge"><svg aria-hidden="true"><use href="#download-icon"/></svg></a>
+        <a class="project" href="https://www.curseforge.com/wow/addons/forever-ui-studio" aria-label="Forever UI Studio on CurseForge">CurseForge <svg aria-hidden="true"><use href="#external"/></svg></a>
+        <details>
+            <summary aria-label="Integration details for Forever UI Studio">Details<svg aria-hidden="true"><use href="#chevron"/></svg></summary>
+            <div class="detail-body">
+                <p class="category">Integration details</p>
+                <h3>Forever UI Studio</h3>
+                <p>Inspect frames, measure UI elements and design your own layouts.</p>
+                <p><strong>WoW Forever</strong><br>First checked on <time datetime="2026-12-12">12 Dec 2026</time> with version 1.0.1.<br><a href="https://www.curseforge.com/wow/addons/forever-ui-studio/files/10243810">CurseForge file</a> · <a href="https://github.com/simonjacknine/ForeverUIStudio/releases/tag/v1.0.1">GitHub release</a></p>
+                <div class="command"><code>/gazette check ForeverUIStudio</code>
+                    <button type="button" aria-label="Copy check command for Forever UI Studio" data-copy="/gazette check ForeverUIStudio" hidden><svg aria-hidden="true"><use href="#copy"/></svg></button>
+                </div>
+                <button type="button" class="copy-badge" data-copy="[![Addon Gazette](https://simonjacknine.github.io/addongazette/addons/badge.svg)](https://simonjacknine.github.io/addongazette/addons/#addon-1867422)" hidden>Copy README badge</button><a class="studio" href="../index.html?project=1867422#publish">Get the verified badge</a>
                 <span role="status"></span>
             </div>
         </details>
@@ -1501,6 +1547,22 @@ footer { gap:16px;font-size:14px;justify-content:center;padding:24px 0;border-to
             node.querySelector(".meta").textContent, ...Object.values(versions)].join(" "));
         return {node, versions, status, originalStatus: status.textContent, keywords};
     });
+    // The static document is already ranked by downloads. Reorder the same elements so
+    // keyboard navigation follows the visible order and filters and badge links stay intact.
+    const listing = document.querySelector(".cards");
+    const sortButtons = document.querySelectorAll("[data-sort]");
+    const downloads = cards.map(card => card.node);
+    const names = new Intl.Collator("en", {sensitivity: "base", numeric: true});
+    const alphabetical = [...downloads].sort((a, b) =>
+        names.compare(a.querySelector("h2").title, b.querySelector("h2").title));
+    for (const button of sortButtons) {
+        button.onclick = () => {
+            if (button.getAttribute("aria-pressed") === "true") return;
+            listing.append(...(button.dataset.sort === "name" ? alphabetical : downloads));
+            for (const option of sortButtons) option.setAttribute("aria-pressed", option === button);
+        };
+    }
+
     function filter() {
         const words = normalize(query.value.trim()).split(/\s+/);
         let count = 0;

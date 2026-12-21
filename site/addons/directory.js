@@ -17,6 +17,22 @@
             node.querySelector(".meta").textContent, ...Object.values(versions)].join(" "));
         return {node, versions, status, originalStatus: status.textContent, keywords};
     });
+    // The static document is already ranked by downloads. Reorder the same elements so
+    // keyboard navigation follows the visible order and filters and badge links stay intact.
+    const listing = document.querySelector(".cards");
+    const sortButtons = document.querySelectorAll("[data-sort]");
+    const downloads = cards.map(card => card.node);
+    const names = new Intl.Collator("en", {sensitivity: "base", numeric: true});
+    const alphabetical = [...downloads].sort((a, b) =>
+        names.compare(a.querySelector("h2").title, b.querySelector("h2").title));
+    for (const button of sortButtons) {
+        button.onclick = () => {
+            if (button.getAttribute("aria-pressed") === "true") return;
+            listing.append(...(button.dataset.sort === "name" ? alphabetical : downloads));
+            for (const option of sortButtons) option.setAttribute("aria-pressed", option === button);
+        };
+    }
+
     function filter() {
         const words = normalize(query.value.trim()).split(/\s+/);
         let count = 0;

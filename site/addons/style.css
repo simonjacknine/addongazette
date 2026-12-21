@@ -77,7 +77,7 @@ a { text-underline-offset:4px }
     text-transform:uppercase;
     letter-spacing:.13em;
 }
-.flavor,.actions,.install,.submit,.links,.links>a,.guides a,.status,.identity,.filters,summary,.command,footer {
+.flavor,.actions,.install,.submit,.links>a,.guides a,.status,.identity,.filters,summary,.command,footer {
     display:flex;
     align-items:center;
 }
@@ -137,6 +137,19 @@ h1 em { color:var(--gold) }
 .filters select { border-left:1px solid var(--hair);width:auto;max-width:100%;padding-left:20px }
 .filters select:hover { color:var(--gold);cursor:pointer }
 .filters option { background:var(--panel);color:var(--ink) }
+.sort { display:flex;gap:18px;padding-left:24px;border-left:1px solid var(--hair) }
+.sort button {
+    gap:7px;
+    min-height:44px;
+    padding:0 2px;
+    background:transparent;
+    color:var(--muted);
+    font-size:16px;
+    border:0;
+    border-radius:0;
+}
+.sort button[aria-pressed=true] { color:var(--gold);box-shadow:inset 0 -2px var(--brass) }
+.sort button:hover { color:var(--ink);background:transparent }
 .search { position:relative;flex:1 0 260px;min-width:0 }
 .search input { padding-left:37px }
 .search svg { position:absolute;left:2px;top:14px;width:20px;height:20px;color:var(--brass);pointer-events:none }
@@ -173,7 +186,9 @@ h2 { font:520 clamp(24px,2vw,32px)/1.08 var(--serif);letter-spacing:-.035em }
 .status svg { width:16px;height:16px }
 [data-status=review] .status { color:var(--gold) }
 [data-status=archived] .status { color:var(--muted) }
-.links { gap:12px;flex-wrap:wrap }
+.links { display:grid;grid-template-columns:auto auto auto;align-items:center;justify-content:start;column-gap:12px }
+.download-count { grid-column:1/-1;color:var(--muted);font-size:14px }
+.download-count data { font-variant-numeric:tabular-nums;font-weight:600;color:var(--gold) }
 .links>a,summary { color:var(--ink);font-size:15px;gap:4px }
 .links svg,.guides a svg { width:16px;height:16px;color:var(--brass) }
 .links .download { width:34px;min-height:34px;color:var(--teal) }
@@ -184,7 +199,7 @@ summary::-webkit-details-marker { display:none }
 summary svg { transform:rotate(-90deg) }
 details[open] summary svg { transform:none }
 article:has(details[open]) .links { grid-column:1/-1 }
-details[open] { flex-basis:100% }
+details[open] { grid-column:1/-1 }
 details[open] summary { justify-content:flex-start }
 
 dialog {
@@ -226,18 +241,22 @@ footer { gap:16px;font-size:14px;justify-content:center;padding:24px 0;border-to
     dialog[open] { animation:unfold .25s ease-out }
     @keyframes unfold { from { opacity:0;transform:translateY(12px) } }
 }
+@media(max-width:1360px) {
+    .filters:has(#state:not([hidden])) .search { flex-basis:100% }
+}
 @media(max-width:1180px) {
     .wrap { width:92% }
-    .filters:has(#state:not([hidden])) .search { flex-basis:100% }
+    .filters { column-gap:12px }
+    .sort { padding-left:12px }
     .identity { gap:12px }
     .identity img { width:46px;height:46px }
     article { gap:2% }
-    .links { gap:7px }
+    .links { column-gap:7px }
 }
 @media(max-width:1050px) {
     article { grid-template-columns:1fr .73fr;gap:10px 8% }
     .description,.reader { grid-column:1;grid-row:2 }
-    .links { gap:14px }
+    .links { column-gap:14px }
     .actions { flex-direction:column;align-items:stretch;gap:6px }
     .intro { padding-inline:1% }
     .compass { left:58% }
@@ -253,6 +272,8 @@ footer { gap:16px;font-size:14px;justify-content:center;padding:24px 0;border-to
     nav a,#themeSwitch { font-size:14px }
     .filters { gap:6px }
     .filters select { padding-left:8px }
+    .sort { gap:12px }
+    .filters:has(#state:not([hidden])) .sort { flex-basis:100%;border:0;border-top:1px solid var(--hair);padding:0 }
 }
 @media(max-width:680px) {
     .wrap { width:min(91%,560px) }
@@ -273,7 +294,7 @@ footer { gap:16px;font-size:14px;justify-content:center;padding:24px 0;border-to
     .identity img { width:50px;height:50px }
     .identity h2 { font-size:26px }
     .meta { font-size:14px }
-    .links { gap:16px }
+    .links { grid-template-columns:auto auto 1fr;column-gap:16px }
     details { margin-left:auto }
     details[open] { margin-left:0 }
     .guides { flex-direction:column;gap:24px;padding:32px 0 }
@@ -300,6 +321,8 @@ footer { gap:16px;font-size:14px;justify-content:center;padding:24px 0;border-to
     .submit svg { width:16px }
 }
 @media(max-width:350px) {
+    .sort { gap:8px;padding-left:8px }
+    .sort button { font-size:14px }
     nav .cross-link { max-width:60px;text-align:center;line-height:1.2 }
     .intro .install { gap:4px;padding-inline:9px }
     .submit svg { display:none }

@@ -16,6 +16,12 @@ def snapshot(counts, day="2026-12-10"):
 
 
 class DirectoryDownloads(unittest.TestCase):
+    def test_partial_snapshot_keeps_valid_counts_without_a_total(self):
+        data = snapshot({"2": 14, "3": 0, "4": False, "5": -5, "6": 800})
+        self.assertEqual(downloads.summarize(data, [2, 3, 4, 5, 7]), ({2: 14, 3: 0}, None))
+        self.assertEqual(downloads.summarize(data, [2, 3]), ({2: 14, 3: 0}, 14))
+        self.assertEqual(downloads.summarize(None, [2, 3]), ({}, None))
+
     def test_only_requested_projects_count_once_and_zero_is_valid(self):
         data = snapshot({"2": 14, "3": 0, "4": 90})
         self.assertEqual(downloads.total(data, iter([2, 2, 3])), 14)

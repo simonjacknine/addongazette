@@ -20,19 +20,24 @@ def read_snapshot(path):
         return None
 
 
-def total(snapshot, ids):
-    """Only count current verified IDs, even when reusing an older directory."""
+def summarize(snapshot, ids):
+    """Keep valid individual counts. Withhold the total if any requested project is missing."""
     try:
         day = snapshot["checkedOn"]
         counts = snapshot["projects"]
         if date.fromisoformat(day).isoformat() != day or not isinstance(counts, dict):
-            return None
-        values = [counts[key] for key in set(map(str, ids))]
+            return {}, None
     except (KeyError, TypeError, ValueError):
-        return None
-    if any(type(n) is not int or n < 0 for n in values):
-        return None
-    return sum(values)
+        return {}, None
+    ids = set(ids)
+    available = {i: n for i in ids if type(n := counts.get(str(i))) is int and n >= 0}
+    complete = len(available) == len(ids)
+    return available, sum(available.values()) if complete else None
+
+
+def total(snapshot, ids):
+    """Only report a total when all current verified IDs have valid counts."""
+    return summarize(snapshot, map(str, ids))[1]
 
 
 def request_project(project_id):

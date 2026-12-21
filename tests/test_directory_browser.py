@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from tools import build, directory
+from tools import build, directory, directory_downloads
 
 try:
     from playwright.sync_api import sync_playwright
@@ -35,7 +35,12 @@ class DirectoryBrowser(unittest.TestCase):
                  additionalChecks=[dict(flavors=["Retail"], version="2.0", checkedOn="2026-12-11", fileId=456)]),
             dict(base, name="Old", projectId=12, slug="old", folder="Old", status="archived"),
         ]
-        with patch.object(build, "ROOT", root), patch.object(directory, "load", return_value=projects):
+        snapshot = {"checkedOn": "2026-12-12", "projects": {"10": 999, "11": 12345}}
+        with (
+            patch.object(build, "ROOT", root),
+            patch.object(directory, "load", return_value=projects),
+            patch.object(directory_downloads, "read_snapshot", return_value=snapshot),
+        ):
             build.build_site()
         cls.url = "http://localhost/addons/"
         cls.html = (root / "dist/pages/addons/index.html").read_bytes()
@@ -45,6 +50,32 @@ class DirectoryBrowser(unittest.TestCase):
         self.addCleanup(self.page.close)
         self.page.route(self.url, lambda route: route.fulfill(content_type="text/html", body=self.html))
         self.page.goto(self.url)
+
+    def test_sort_switch_preserves_filters_and_reset_keeps_selected_order(self):
+        page = self.page
+        downloads = page.locator("[data-sort=downloads]")
+        name = page.locator("[data-sort=name]")
+
+        def visible_ids():
+            return page.locator("article:visible").evaluate_all("cards => cards.map(card => card.id)")
+
+        self.assertEqual(downloads.get_attribute("aria-pressed"), "true")
+        self.assertEqual(visible_ids(), ["addon-11", "addon-10"])
+        page.fill("#query", "notes")
+        page.select_option("#client", label="Retail")
+        name.click()
+        self.assertEqual(name.get_attribute("aria-pressed"), "true")
+        self.assertEqual(downloads.get_attribute("aria-pressed"), "false")
+        self.assertEqual(visible_ids(), ["addon-11"])
+        self.assertEqual(page.input_value("#query"), "notes")
+        self.assertIn("Verified since 2.0", page.inner_text("#addon-11 .status"))
+        self.assertIn("12,345", page.inner_text("#addon-11 .download-count"))
+        page.click("#reset")
+        self.assertEqual(visible_ids(), ["addon-10", "addon-11"])
+        downloads.click()
+        self.assertEqual(visible_ids(), ["addon-11", "addon-10"])
+        page.click("#addon-11 summary")
+        self.assertEqual(page.inner_text("#integration h3"), "Notes")
 
     def test_clients_combine_with_search_category_status_and_reset(self):
         page = self.page
@@ -108,6 +139,8 @@ class DirectoryBrowser(unittest.TestCase):
         self.addCleanup(page.close)
         page.route("http://localhost/**", lambda route: route.fulfill(content_type="text/html", body=self.html))
         page.goto(self.url + "#addon-11")
+        self.assertEqual(page.locator("article").first.get_attribute("id"), "addon-11")
+        self.assertIn("12,345", page.inner_text("#addon-11 .download-count"))
         self.assertTrue(page.locator("#addon-11 .install").is_visible())
         self.assertTrue(page.locator("#addon-11 .download").is_visible())
         self.assertFalse(page.locator("#addon-10 .install").is_visible())
@@ -118,6 +151,7 @@ class DirectoryBrowser(unittest.TestCase):
                 page = self.page
                 page.set_viewport_size(dict(width=width, height=height))
                 page.goto(self.url + "#addon-11")
+                page.click("[data-sort=name]")
                 install = page.get_by_role("link", name="Install Addon Gazette", exact=True)
                 self.assertEqual(page.locator("article").get_by_role(
                     "link", name="Install Addon Gazette", exact=True).count(), 1)

@@ -54,6 +54,38 @@ def package(
 
 
 class DirectoryBuild(unittest.TestCase):
+    def test_static_order_by_project_downloads_preserves_the_alphabetical_export(self):
+        projects = [
+            project(projectId=10, name="Alpha"),
+            project(projectId=11, name="Beta"),
+            project(projectId=12, name="Gamma"),
+            project(projectId=13, name="Legacy", status="archived"),
+            project(projectId=14, name="New"),
+            project(projectId=15, name="Zero"),
+        ]
+        snapshot = {"checkedOn": "2026-12-16", "projects": {
+            "10": 1, "11": 12000, "12": 12000, "13": 99999, "14": False, "15": 0,
+        }}
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch.object(directory, "load", return_value=projects),
+            patch.object(directory_downloads, "read_snapshot", return_value=snapshot),
+        ):
+            out = Path(tmp)
+            html = directory.render(out)
+            cards = html.split('<article id="addon-')[1:]
+            self.assertEqual([card.split('"')[0] for card in cards], ["11", "12", "10", "15", "13", "14"])
+            self.assertIn("12,000", cards[0])
+            self.assertIn("1</data> CurseForge download</p>", cards[2])
+            self.assertIn("0</data> CurseForge downloads", cards[3])
+            self.assertNotIn("99,999", html)
+            self.assertIn("Downloads unavailable", html)
+            self.assertEqual(json.loads((out / "addons.json").read_text())["projects"], projects)
+            snapshot["checkedOn"] = "invalid"
+            html = directory.render(out)
+            self.assertNotIn("12,000", html)
+            self.assertIn('id="addon-10"', html.split("<article ")[1])
+
     def test_lifetime_downloads_explained_below_results_even_without_js(self):
         projects = [
             project(),

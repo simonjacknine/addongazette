@@ -237,11 +237,10 @@ def display_date(value):
     return f"{checked.day} {month} {checked.year}"
 
 
-def download_metric(verified, out):
-    snapshot = directory_downloads.read_snapshot(SOURCE / "downloads.json")
-    total = directory_downloads.total(snapshot, [p["projectId"] for p in verified])
+def download_metric(snapshot, total, out):
     if total is None:
-        return "Downloads unavailable"
+        return ("Downloads unavailable for one or more verified addons. "
+                "Individual counts cover all versions and clients, including downloads before Gazette support.")
     (out / "downloads.json").write_text(json.dumps(snapshot, indent=2) + "\n", encoding="utf-8")
     checked = display_date(snapshot["checkedOn"])
     return (
@@ -266,7 +265,7 @@ def evidence_html(project, flavors, record):
     )
 
 
-def card(template, item):
+def card(template, item, downloads):
     data = {k: escape(str(v)) for k, v in item.items() if isinstance(v, (str, int))}
     data.update(statusText=STATUS[item["status"]], project=curseforge(item))
     versions = {CLIENT_BY_NAME[name].product: record["version"]
@@ -286,9 +285,14 @@ def card(template, item):
     )
     data["evidence"] = "".join(evidence_html(data["project"], names, record)
                                for names, record in checks(item))
-    data["download"] = data["badge"] = data["reader"] = ""
+    data["download"] = data["downloadCount"] = data["badge"] = data["reader"] = ""
     if item["status"] == "verified":
         data["statusText"] = f'Verified since {data["version"]}'
+        if downloads is not None:
+            data["downloadCount"] = (
+                f'<p class="download-count"><data value="{downloads}">{downloads:,}</data> '
+                f'CurseForge download{"s" if downloads != 1 else ""}</p>'
+            )
         data["reader"] = (
             f'<div class="reader">{INSTALL}'
             f'<p>Enable both addons, type <code>/gazette</code> and follow {data["title"]}.</p></div>'
@@ -332,8 +336,12 @@ def render(out):
     (out / "count.svg").write_text(badge(f"{count} addon" + ("" if count == 1 else "s")))
     template = Template((SOURCE / "card.html").read_text())
     categories = sorted({p["category"] for p in projects})
+    snapshot = directory_downloads.read_snapshot(SOURCE / "downloads.json")
+    counts, total = directory_downloads.summarize(snapshot, (p["projectId"] for p in verified))
+    # load() is alphabetical. A stable sort preserves that order for ties and missing counts.
+    ranked = sorted(projects, key=lambda p: counts.get(p["projectId"], -1), reverse=True)
     values = {
-        "cards": "\n".join(card(template, p) for p in projects),
+        "cards": "\n".join(card(template, p, counts.get(p["projectId"])) for p in ranked),
         "icons": (SOURCE / "icons.svg").read_text(),
         "categories": "".join(f"<option>{escape(c)}</option>" for c in categories),
         "clients": "".join(f'<option value="{client.product}">{escape(client.name)}</option>'
@@ -341,7 +349,7 @@ def render(out):
         "install": INSTALL,
         "form": FORM,
         "count": count,
-        "downloads": download_metric(verified, out),
+        "downloads": download_metric(snapshot, total, out),
         "plural": "" if count == 1 else "s",
         "statusHidden": "hidden" if count == len(projects) else "",
     }

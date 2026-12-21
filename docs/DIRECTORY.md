@@ -4,6 +4,9 @@
 
 Select your WoW client to see addons with a verified Gazette integration for that client.
 You can combine the client with a search and category. Each project appears once.
+**Downloads** shows the most downloaded addons first. Select **A–Z** to browse
+by name. Switching between the two keeps your filters.
+
 The [reader supports five clients](../README.md#install). A missing listing means we
 have yet to confirm an integration for those filters.
 
@@ -129,11 +132,13 @@ The offline check prefers the client TOC (for example `MyAddon_Mainline.toc` or 
 
 ### Directory totals
 
-The header counts verified projects. **About these numbers** below the results shows their combined lifetime CurseForge downloads across all versions and clients, including downloads before Gazette support. Each project ID counts once. Filters change the result count while both totals stay global. These figures cannot tell us how many players installed Gazette.
+Each verified addon shows its lifetime CurseForge downloads across all versions and clients, including downloads before Gazette support. The client filter changes which addons you see, while the numbers always cover the entire project. Ties are sorted by name. Projects without a count appear last in download order.
+
+The header counts verified projects. **About these numbers** below the results shows their combined downloads. Each project ID counts once. Filters change the result count while both totals stay global. These figures cannot tell us how many players installed Gazette.
 
 [Provider checks](../.github/workflows/providers.yml) refreshes the counts on pushes to `main` and daily at 05:17 UTC. The build reads each project's `downloads.total` from [CFWidget](https://cfwidget.com/#api) and publishes a [dated snapshot](https://simonjacknine.github.io/addongazette/addons/downloads.json). The date records when we retrieved the data. CFWidget may cache the underlying counts. Visitors make no requests to CFWidget.
 
-The offline build uses [downloads.json](../site/addons/downloads.json). To refresh that snapshot locally, run `python3 tools/directory_downloads.py` before `python3 tools/build.py`. If a request fails, the workflow uses the last complete snapshot that covers all verified projects. If none covers the current list, the page displays **Downloads unavailable**.
+The offline build uses [downloads.json](../site/addons/downloads.json). To refresh that snapshot locally, run `python3 tools/directory_downloads.py` before `python3 tools/build.py`. If a request fails, the workflow uses the last complete snapshot that covers all verified projects. If none covers the current list, the directory still shows available counts and withholds the combined total.
 
 ### Daily discovery
 

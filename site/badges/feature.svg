@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="540" height="76" viewBox="0 0 540 76" role="img" aria-labelledby="title">
+<title id="title">Read our patch notes in WoW with Addon Gazette</title>
+<rect x=".5" y=".5" width="539" height="75" rx="8" fill="#122c30" stroke="#40867e"/>
+<g fill="none" stroke="#ffda95" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" transform="translate(16 21) scale(1.05)"><path d="M16 9Q10 4 2 6v20q8-2 14 2 6-4 14-2V6Q22 4 16 9v19M6 11l6 1.5M6 16l6 1.5M6 21l6 1.5M20 12.5l6-1.5M20 17.5l6-1.5M20 22.5l6-1.5"/></g>
+<g font-family="Arial, Helvetica, sans-serif" font-weight="bold" fill="#fff4db"><path d="M65 13v50" stroke="#40867e"/><text x="84" y="30" fill="#ffda95" font-size="12" letter-spacing="1.7">ADDON GAZETTE</text><text x="83" y="56" font-size="21">Read our patch notes in WoW</text><path d="M409 19v38" stroke="#386861"/><text x="433" y="43" font-size="15" fill="#6edbc3">Install</text></g>
+<path d="M514 43l10-10m-9 0h9v9" fill="none" stroke="#6edbc3" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

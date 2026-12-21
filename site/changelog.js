@@ -37,7 +37,7 @@ const GazetteChangelog = (() => {
 
     // A standalone release body (GitHub or annotated tag) already has a version.
     function parse(source, {file="CHANGELOG.md", bodyVersion="", github=false, numeric=true,
-        tagSuffix="", warnings=null, strict=false, document=null}={}) {
+        tagSuffix="", warnings=null, strict=false, document=null, onItem=null}={}) {
         const releases = [], seen = new Set();
         const diagnostics=warnings || (strict ? [] : null);
         let row, section, pending, fence, comment=false, skipLevel=0;
@@ -74,6 +74,8 @@ const GazetteChangelog = (() => {
                 fail(at, "use either a plain list or change categories in this release");
             if (section) section.used=true;
             const list=row[key] ||= [];
+            // Optional source locations for Studio. Never include line numbers in provider data.
+            onItem?.(row.version, at);
             list.push(section ? {type:section.kind,text:change} : change);
             if (list.length>192) fail(at, "more than 192 changes in one release");
         }

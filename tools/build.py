@@ -1,5 +1,6 @@
 """Build reproducible addon and example archives using only the standard library."""
 import argparse
+import base64
 import json
 import re
 import zipfile
@@ -61,6 +62,40 @@ def pack(path, entries):
     print(path.relative_to(ROOT))
 
 
+def site_fonts(site):
+    """Bundle the same typefaces and notices in both standalone pages."""
+    rules = []
+    for stem, family, weight in (("newsreader", "Gazette", "520"), ("cinzel", "Cinzel", "600"),
+                                 ("ibmplexmono", "Plex", "500"), ("sourcesans3", "Source", "400 700")):
+        license_text = (site / f"fonts/{stem}-OFL.txt").read_text()
+        rules.append("/* " + license_text + " */")
+        for style in (("normal", "italic") if stem == "newsreader" else ("normal",)):
+            filename = stem + ("-italic" if style == "italic" else "")
+            rules.append(f"@font-face{{font-family:{family};font-weight:{weight};font-style:{style};"
+                         f"font-display:swap;src:url('@@asset:fonts/{filename}.woff2@@') format('woff2')}}")
+    return "\n".join(rules)
+
+
+def studio_data(projects):
+    # Reuse the game's nib coordinates and texture atlas to draw the masthead.
+    source = (EXAMPLES.parent / "AddonGazette/UI/Opening.lua").read_text()
+    table = source.split("local poses = {", 1)[1].split("local pageSize", 1)[0]
+    poses = [list(map(int, row.split(","))) for row in re.findall(r"\{([\d,]+)\}", table)]
+    if not poses or any(len(row) != 6 for row in poses):
+        raise ValueError("Invalid Travel Edition poses")
+    docs = EXAMPLES.parent / "docs/AI_START.md"
+    prompt = docs.read_text().split("```text\n", 1)[1].split("```", 1)[0].strip() if docs.exists() else ""
+    data = {
+        "ADAPTER": adapter(),
+        "TEMPLATE": (EXAMPLES / "CHANGELOG.md").read_text(encoding="utf-8"),
+        "PROJECTS": [item for item in projects if item["status"] == "verified"],
+        "POSES": poses,
+        "PROMPT": prompt,
+    }
+    return "\n".join(f"const GAZETTE_{key} = {json.dumps(value, ensure_ascii=False)};"
+                     for key, value in data.items())
+
+
 def build_site():
     if __package__:
         from . import directory
@@ -69,32 +104,41 @@ def build_site():
 
     site = ROOT / "site"
     pages = ROOT / "dist/pages"
-    header = (site / "header.html").read_text()
-    shared = (site / "common.css").read_text()
+    fonts = site_fonts(site)
     theme = (site / "theme.js").read_text()
+    sections = ("automation", "check", "publish")
 
-    def write(folder, html, link, scripts):
-        html = html.replace("<!-- shared header -->", header.replace("<!-- cross-link -->", link))
-        css = shared + (site / folder / "style.css").read_text()
+    def embed(match):
+        path = site / match[1]
+        mime = {".png": "image/png", ".woff2": "font/woff2"}[path.suffix]
+        return f"data:{mime};base64," + base64.b64encode(path.read_bytes()).decode("ascii")
+
+    def write(folder, html, sheets, scripts):
+        css = "\n".join([fonts, *((site / name).read_text() for name in sheets)])
         html = html.replace('<link rel="stylesheet" href="style.css">', "<style>\n" + css + "</style>")
+        html = re.sub(r"@@asset:([A-Za-z0-9_/-]+\.(?:png|woff2))@@", embed, html)
         for name, script in {"theme": theme, **scripts}.items():
             html = html.replace(f'<script src="{name}.js"></script>',
-                                "<script>\n" + script.replace("</", r"<\/") + "\n</script>")
+                                "<script>\n" + re.sub(r"</(?=script\b)", r"<\\/", script, flags=re.I) + "\n</script>")
         target = pages / folder / "index.html"
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(html, encoding="utf-8")
         print(target.relative_to(ROOT))
 
-    template = (EXAMPLES / "CHANGELOG.md").read_text(encoding="utf-8")
-    scripts = {"adapter": "const GAZETTE_ADAPTER = " + json.dumps(adapter(), ensure_ascii=False) + ";"
-                          + "\nconst GAZETTE_TEMPLATE = " + json.dumps(template, ensure_ascii=False) + ";",
-               **{name: (site / (name + ".js")).read_text()
-                  for name in ("changelog", "generator", "workflow", "app")}}
-    write("", (site / "index.html").read_text(),
-          '<a class="cross-link" href="addons/index.html" target="_blank" rel="noopener">Directory</a>', scripts)
-    write("addons", directory.render(pages / "addons"),
-          '<a class="cross-link" href="../index.html">Provider Studio</a>',
+    header = (site / "header.html").read_text().replace(
+        "<!-- cross-link -->", '<a class="cross-link" href="../index.html">Provider Studio</a>')
+    listing = directory.render(pages / "addons")
+    write("addons", listing.replace("<!-- shared header -->", header), ["common.css", "addons/style.css"],
           {"directory": (site / "addons/directory.js").read_text()})
+
+    projects = json.loads((pages / "addons/addons.json").read_text())["projects"]
+    studio = (site / "index.html").read_text()
+    for name in sections:
+        studio = studio.replace(f"<!-- {name} -->", (site / f"{name}.html").read_text())
+    scripts = {"adapter": studio_data(projects)}
+    for name in ("changelog", "generator", "workflow", "scene", "inspect", *sections, "app"):
+        scripts[name] = (site / f"{name}.js").read_text()
+    write("", studio, ["style.css", *(name + ".css" for name in sections)], scripts)
     (pages / ".nojekyll").touch()
 
 

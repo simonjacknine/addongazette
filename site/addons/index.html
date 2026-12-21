@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="Find verified addons for your WoW client, install Addon Gazette and read their patch notes in game.">
-<link rel="icon" href="data:,">
+<link rel="icon" href="@@asset:art/AddonGazette-Minimap.png@@">
 <title>Addon directory · Addon Gazette</title>
 <script src="theme.js"></script>
 <link rel="stylesheet" href="style.css">
@@ -15,13 +15,16 @@ $icons
 <main class="wrap">
     <div class="intro">
         <div>
-            <p class="flavor"><svg aria-hidden="true"><use href="#star"/></svg>World of Warcraft</p>
-            <div class="heading">
-                <h1>Addon directory</h1>
-                <span class="metric"><svg aria-hidden="true"><use href="#tiles"/></svg><span><strong>$count</strong> supported addon$plural</span></span>
-            </div>
-            <p>Find addons for your WoW client and read their patch notes in game.</p>
+            <div class="flavor">World of Warcraft <span><strong>$count</strong> supported addon$plural</span></div>
+            <h1>Addon <em>directory.</em></h1>
+            <p>Find addons with patch notes in WoW.</p>
         </div>
+        <svg class="compass" viewBox="-120 -120 240 240" aria-hidden="true">
+            <circle r="102"/><circle r="97" stroke-width="5" stroke-dasharray="1 4.08"/><circle r="85"/>
+            <path d="M0 -118 11 -22 83 -83 22 -11 118 0 22 11 83 83 11 22 0 118 -11 22 -83 83 -22 11 -118 0 -22 -11 -83 -83 -11 -22Z"/>
+            <path d="M0 -118 0 118 M-118 0 118 0 M-83 -83 83 83 M-83 83 83 -83"/>
+            <circle r="16"/><circle r="9"/>
+        </svg>
         <div class="actions">
             $install
             <a class="submit" href="$form"><svg aria-hidden="true"><use href="#plus"/></svg>List your addon</a>
@@ -55,13 +58,19 @@ $icons
         <h2>No matching addons</h2>
         <p>Try a different name, WoW client or category, or reset the filters.</p>
     </section>
-    <section class="guide">
-        <svg aria-hidden="true"><use href="#book"/></svg>
-        <div><h2>Follow an addon in game</h2>
-        <p>Enable both addons, open <code>/gazette</code> and select the star next to the addon in the catalog.
-        New patch notes appear in <strong>Daily News</strong>.</p></div>
-        <a href="https://github.com/simonjacknine/addongazette#install">Installation guide <svg aria-hidden="true"><use href="#external"/></svg></a>
-    </section>
+    <div class="guides">
+        <section>
+            <h2>Follow an addon</h2>
+            <p>Enable both addons, open <code>/gazette</code> and select the star next to the addon in the catalog.
+            New patch notes appear in <strong>Daily News</strong>.</p>
+            <a href="https://github.com/simonjacknine/addongazette#install">Installation guide <svg aria-hidden="true"><use href="#external"/></svg></a>
+        </section>
+        <section>
+            <h2>Publish with Gazette</h2>
+            <p>Ship your patch notes with your addon. Submit your first public release for review, then link your verified entry from your project page.</p>
+            <a href="../index.html#publish">Get your project link <svg aria-hidden="true"><use href="#external"/></svg></a>
+        </section>
+    </div>
     <section class="numbers">
         <h2>About these numbers</h2>
         <p>“Verified since” marks the first release we checked for the project. Open Details for each client's version and date.</p>

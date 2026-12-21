@@ -10,8 +10,8 @@ const GazetteWorkflow = (() => {
         return validRef(ref) ? ref : "stable";
     }
     const packagerAction="BigWigsMods/packager@01e8631a69c69d7654c788d152630d5fed9e3812 # v2.7.0";
-    function build({addon,source,changelog="",locale,projectId="",tagSuffix="",formatCheck="off",migrated=false,translations={},aliases={},
-                    packager="standalone",actionRef=defaultRef(migrated),optionalDependency=true,idStrategy="numeric",initState=false}) {
+    function render({addon,source,changelog="",locale,projectId="",tagSuffix="",formatCheck="off",migrated=false,translations={},aliases={},
+                    packager="standalone",actionRef=defaultRef(migrated),optionalDependency=true,idStrategy="numeric",initState=false}, existingJob) {
         const bigwigs=packager==="bigwigs";
         const sequence=idStrategy==="sequence";
         const checkedIn=source==="provider";
@@ -81,12 +81,40 @@ const GazetteWorkflow = (() => {
           name: '${addon}-release-notes'
           path: ${"${{ steps.notes.outputs.release-notes-path }}"}
           if-no-files-found: error` : "";
-        const stage="${{ runner.temp }}/gazette-build/";
+        const stage=existingJob ? "dist/" : "${{ runner.temp }}/gazette-build/";
         const toc=stage+addon+"/"+addon+".toc";
         const archive=bigwigs ? ".release/*.zip" : stage+addon+".zip";
         const location=bigwigs ? `packager: bigwigs
           addon-name: '${addon}'
           optional-dependency: '${optionalDependency}'` : "toc: '"+toc+"'";
+        const before=checkedIn ? `
+      - name: Validate the checked-in provider
+        uses: ${action}
+        with:
+          mode: validate
+          ${location}
+          locale: ${locale}` : `
+      - name: Generate and validate patch notes
+        uses: ${action}
+        with:
+          mode: generate
+          source: ${source}${input}
+          ${location}
+          content-locale: ${locale}${extra.length ? "\n"+extra.join("\n") : ""}`;
+        const after=`
+      - name: Verify the provider and TOC in the ZIP${existingJob ? "\n        id: gazette_check" : ""}
+        uses: ${action}
+        with:
+          mode: verify-zip${projectId ? "\n          directory-registration: 'true'\n          curseforge-project-id: '"+projectId+"'" : ""}
+          ${location}${bigwigs ? "\n          locale: "+locale : ""}
+          archive: '${archive}'`;
+        if (existingJob) {
+            // The other sources require specific triggers or an additional build.
+            // A sequence ledger needs its own permissions and write safeguards.
+            if (migrated || sequence || tagSuffix || (!checkedIn && source!=="changelog")) return null;
+            const unindent=step => step.slice(1).replace(/^      /gm,"");
+            return {before:unindent(before), after:unindent(after)};
+        }
         return `name: Build ${addon} with Addon Gazette
 on:
 ${trigger}
@@ -107,13 +135,7 @@ jobs:
           persist-credentials: ${sequence}${bigwigs || source==="tag" ? "\n          fetch-depth: 0" : ""}
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
-          python-version: '3.12'${checkedIn ? `
-      - name: Validate the checked-in provider
-        uses: ${action}
-        with:
-          mode: validate
-          ${location}
-          locale: ${locale}` : `
+          python-version: '3.12'${checkedIn ? before : `
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '24'${prebuild ? `
@@ -133,14 +155,7 @@ jobs:
               raise SystemExit("Invalid release tag")
           toc = pathlib.Path(os.environ["ADDON"] + ".toc")
           toc.write_bytes(toc.read_bytes().replace(b"@project-version@", tag.removeprefix("v").encode()))
-          PY`}
-      - name: Generate and validate patch notes
-        uses: ${action}
-        with:
-          mode: generate
-          source: ${source}${input}
-          ${location}
-          content-locale: ${locale}${extra.length ? "\n"+extra.join("\n") : ""}${migrated ? `
+          PY`}${before}${migrated ? `
       - name: Require the reviewed ledger and provider for this release
         run: |
           git diff --exit-code -- ".gazette/$ADDON.json"
@@ -150,13 +165,7 @@ jobs:
         with:
           args: -d` : `Package the staged folder
         working-directory: '${stage}'
-        run: zip -qr "$ADDON.zip" "$ADDON"`}
-      - name: Verify the provider and TOC in the ZIP
-        uses: ${action}
-        with:
-          mode: verify-zip${projectId ? "\n          directory-registration: 'true'\n          curseforge-project-id: '"+projectId+"'" : ""}
-          ${location}${bigwigs ? "\n          locale: "+locale : ""}
-          archive: '${archive}'${notes}
+        run: zip -qr "$ADDON.zip" "$ADDON"`}${after}${notes}
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: '${addon}-package'
@@ -165,7 +174,11 @@ jobs:
           compression-level: 0
 `;
     }
-    return {build, isFixedRef:ref=>fixedRef.test(ref)};
+    return {
+        build:options=>render(options,false),
+        steps:options=>render(options,true),
+        isFixedRef:ref=>fixedRef.test(ref)
+    };
 })();
 if (typeof module!=="undefined") {
     module.exports=GazetteWorkflow;

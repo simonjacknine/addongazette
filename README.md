@@ -1,17 +1,15 @@
 # Addon Gazette&ensp;[![Verified addons in the directory](https://simonjacknine.github.io/addongazette/addons/count.svg)](https://simonjacknine.github.io/addongazette/addons/)
 
-**Read patch notes from participating WoW addons in one place.**
+**Patch notes belong in WoW.** Read updates from participating addons in one place.
 Catch up on unread updates in **Daily News** or search past releases by version
 or keyword without leaving World of Warcraft.
 
-Building an addon? [Share your patch notes with Gazette](#for-addon-developers).
-
-[![Open Provider Studio](docs/images/open-studio.svg)](https://simonjacknine.github.io/addongazette/)
-[![Browse the directory](docs/images/browse-directory.svg)](https://simonjacknine.github.io/addongazette/addons/)
-[![List your addon](docs/images/list-addon.svg)](docs/DIRECTORY.md#list-your-addon)
-[![Automate releases](docs/images/automate-releases.svg)](docs/GENERATION.md)
-[![API v1.1](docs/images/api.svg)](docs/API.md)
 [![Install](docs/images/install.svg)](#install)
+[![Browse the directory](docs/images/browse-directory.svg)](https://simonjacknine.github.io/addongazette/addons/)
+[![Open Provider Studio](docs/images/open-studio.svg)](https://simonjacknine.github.io/addongazette/)
+
+Building an addon? [Automate releases](https://simonjacknine.github.io/addongazette/#workflow)
+with GitHub Actions or [see all integration options](#for-addon-developers).
 
 ## Install
 
@@ -127,25 +125,42 @@ Gazette can recover its notes as read. See [retention details](docs/API.md#readi
 
 ## For addon developers
 
-Share your patch notes with **one Lua file and one entry in each supported TOC**.
-Players can use your addon with or without Gazette.
+Ship searchable patch notes with your addon. Gazette stays optional for players.
 
-| Your goal | Start in [Provider Studio](https://simonjacknine.github.io/addongazette/) |
-| --- | --- |
-| Write notes by hand | [Start fresh](https://simonjacknine.github.io/addongazette/#write) with a version and one change. |
-| Reuse `CHANGELOG.md` | [Import Markdown](https://simonjacknine.github.io/addongazette/#import) with simple lists, categories or both. |
-| Use BigWigs Packager | [Build a workflow](https://simonjacknine.github.io/addongazette/#bigwigs) or [add Gazette to your existing job](docs/BIGWIGS.md). |
-| Automate releases | [Set up GitHub Actions](https://simonjacknine.github.io/addongazette/#workflow) for a changelog, annotated tag or GitHub release. |
+[![Automate releases](docs/images/automate-releases.svg)](https://simonjacknine.github.io/addongazette/#workflow)
 
-**GitHub Actions** · New workflows use `simonjacknine/addongazette@stable`.
-Your next build picks up tested releases automatically. Existing workflows
-can keep their version or commit SHA. To opt in, [change only the Gazette
-references](docs/GENERATION.md#choose-an-action-version) once. Your own release
-tags and provider IDs stay the same.
+Use GitHub Actions to generate `GazetteProvider.lua` from your changelog,
+an annotated tag or a GitHub release.
+Choose [Standard ZIP](https://simonjacknine.github.io/addongazette/#workflow)
+or [BigWigs Packager](https://simonjacknine.github.io/addongazette/#bigwigs).
 
-**Already using BigWigs?** [Keep `@project-version@` in your TOC](docs/BIGWIGS.md). Gazette prepares the Lua file and
-adds an optional CurseForge relation by default. Choose
-`optional-dependency: 'false'` to keep your current relations unchanged.
+Prefer a manual build? [Import changelog](https://simonjacknine.github.io/addongazette/#import)
+or [Write notes](https://simonjacknine.github.io/addongazette/#write) and download the Lua file.
+
+1. Load `GazetteProvider.lua` once in each applicable TOC.
+2. [Check the ZIP](https://simonjacknine.github.io/addongazette/#check) locally and confirm your version in WoW.
+3. Publish your release and [add the player link](https://simonjacknine.github.io/addongazette/#publish) to your CurseForge page or GitHub README.
+
+[List your addon](docs/DIRECTORY.md#list-your-addon) once to get a directory entry
+and a **Provider Verified** badge after review.
+
+<details>
+<summary>Existing integrations, automatic updates and optional dependencies</summary>
+
+Already have a release job? [Add Gazette to that job](docs/GENERATION.md#add-to-an-existing-build)
+or follow the [BigWigs guide](docs/BIGWIGS.md).
+
+New workflows use `simonjacknine/addongazette@stable`. Your next build picks up
+tested releases automatically. Existing workflows can keep their version or commit SHA.
+To opt in, [change only the Gazette references](docs/GENERATION.md#choose-an-action-version).
+When switching from a published provider to generation, [preserve your release IDs](docs/GENERATION.md#migrate-a-provider).
+
+BigWigs builds keep [`@project-version@` in the TOC](docs/BIGWIGS.md). Gazette adds
+the optional CurseForge relation to the working metadata by default. Choose
+`optional-dependency: 'false'` to preserve your existing relations only.
+Custom uploaders can [include the generated relation](docs/DIRECTORY.md#optional-curseforge-dependency).
+
+</details>
 
 <details>
 <summary>Install and test your provider</summary>
@@ -162,15 +177,17 @@ adds an optional CurseForge relation by default. Choose
    GazetteProvider.lua
    ```
 
-3. Enable both addons and run `/reload`. Replace `MyAddon` with the exact addon
-   folder name, including capitalization.
+3. [Inspect the ZIP](https://simonjacknine.github.io/addongazette/#check) for the provider file and TOC entry.
+   Studio checks the package structure locally. Install that ZIP, enable both addons
+   and run `/reload`. Replace `MyAddon` with the exact folder name, including capitalization.
 
    ```text
    /gazette check MyAddon
    ```
 
-Look for `ready` and your version. If you see `unknown`, check the folder name,
-TOC entry and packaged Lua file. [Troubleshoot other results](docs/TROUBLESHOOTING.md).
+Look for `ready` and your version. Search for a phrase from your release.
+If you see `unknown`, check the folder name, TOC entry and packaged Lua file.
+[Troubleshoot other results](docs/TROUBLESHOOTING.md).
 
 ### Publish your next update
 
@@ -182,6 +199,8 @@ Replace the Lua file and save your project again. The TOC stays the same.
 
 <details>
 <summary>Lua examples, API and build tools</summary>
+
+[![API v1.1](docs/images/api.svg)](docs/API.md)
 
 ### Start with a changelog
 
@@ -236,7 +255,8 @@ Give me the exact /gazette check command for my addon. Leave publishing to me.
 [Browse participating addons](https://simonjacknine.github.io/addongazette/addons/) and select your WoW client.
 **Install Addon Gazette** opens the reader on CurseForge. The download icon on each card downloads that addon.
 Open **Details** for the first version checked on each client.
-Authors can [list an addon](docs/DIRECTORY.md#list-your-addon) after publishing.
+
+[![List your addon](docs/images/list-addon.svg)](docs/DIRECTORY.md#list-your-addon)
 
 ## License
 

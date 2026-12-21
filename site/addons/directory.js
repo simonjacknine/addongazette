@@ -1,6 +1,6 @@
 "use strict";
 (() => {
-    // Reveal the category icon if the project's artwork fails to load.
+    // Display only the project's own artwork. Collapse missing images.
     for (const image of document.querySelectorAll(".identity img")) {
         image.addEventListener("error", () => { image.hidden = true; });
         if (image.complete && !image.naturalWidth) image.hidden = true;

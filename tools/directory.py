@@ -273,10 +273,6 @@ def card(template, item):
                 for names, record in checks(item) for name in names}
     data["products"] = escape(json.dumps(versions))
     data["clients"] = " · ".join(escape(name) for names, _ in checks(item) for name in names)
-    data["symbol"] = {
-        "Utility": "tools", "Professions": "anvil", "Maps": "map", "Unit Frames": "group",
-        "Achievements": "medal", "Economy": "coins",
-    }.get(item["category"], "tiles")
     # Keep the plugin family visible even when the name or description is clipped.
     data["title"] = data["name"].removesuffix(" (DaylightUI Plugin)")
     data["family"] = " · DaylightUI" if data["title"] != data["name"] else ""
@@ -306,6 +302,7 @@ def card(template, item):
         snippet = f"[![Addon Gazette]({PUBLIC}badge.svg)]({PUBLIC}#addon-{data['projectId']})"
         data["badge"] = (
             f'<button type="button" class="copy-badge" data-copy="{snippet}" hidden>Copy README badge</button>'
+            f'<a class="studio" href="../index.html?project={data["projectId"]}#publish">Get the verified badge</a>'
         )
     return template.substitute(data)
 

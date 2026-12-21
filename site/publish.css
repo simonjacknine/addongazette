@@ -1,0 +1,20 @@
+#publish .method { margin: 26px 0 0; }
+#publish .artSelect { font-size: 15px; }
+#publish .artSelect button, #publish .method button { min-height: 44px; }
+#publish .fileTop { flex-wrap: wrap; }
+#publish .inplace input { min-width: min(185px, 100%); }
+#publish .subrow > * { min-height: 32px; }
+#openVerified { gap: 6px; }
+#publishStatus, #verifiedStatus { color: var(--sea); }
+#publishStatus:empty, #verifiedStatus:empty { display: none; }
+#snippet { margin: 32px 0; min-height: 175px; }
+#snippet p { font-size: 19px; color: var(--muted); margin: 17px 0; }
+#snippet a { color: var(--sea); }
+#proofLink { display: block; width: fit-content; margin-top: 20px; }
+#scope { white-space: pre-line; }
+#record .resources > * { overflow-wrap: anywhere; min-width: 0; }
+#project { max-width: 100%; text-overflow: ellipsis; }
+#publishClipboard { margin-top: 12px; }
+@media (max-width: 480px) {
+    #record .resources { grid-template-columns: 1fr; }
+}

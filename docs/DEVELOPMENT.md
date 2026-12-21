@@ -148,7 +148,7 @@ and [BigWigs guide](BIGWIGS.md) when upgrading the packager.
 
 [Generation](GENERATION.md) uses `tools/gazette`, `tools/generate.py`,
 `tools/sources.py` and `tools/history.py`. Both CLI and Studio use
-`site/changelog.js`. New workflows from both versions of Provider Studio
+`site/changelog.js`. New workflows from Provider Studio
 follow tested releases through `@stable`. Authors can choose `@v1` for 1.x
 updates or pin a version or commit. Existing workflows can keep their references.
 Keep the six `docs/provider-*.yml` templates and all Markdown examples in sync.
@@ -164,6 +164,23 @@ notice, run `python3 tools/build.py --sync` and commit the regenerated
 examples. GitHub Pages serves the contents of `dist/pages/` from the root
 of the `gh-pages` branch. The publish job updates the site after successful
 checks on `main`. It never deploys pull requests or tags.
+
+Keep the public Studio routes stable. The cover and project editor live in
+`site/index.html` and `site/app.js`. Markdown (`#import`) and manual notes
+(`#write`) share the same newspaper preview. The build inlines the
+`automation`, `check` and `publish` sections along with their styles and scripts.
+`#workflow` and `#bigwigs` use the same generator as the CLI. The `#check` view
+reads TOCs and ZIP metadata locally. Run the CLI for provider validation,
+then confirm registration in WoW. The `#publish` view reads the verified
+records from the same build as the Directory. Use `?project=ID#publish` for a
+specific public record. The Studio does not publish on the author's behalf.
+
+The cover uses PNG copies of the addon artwork in `site/art/` and reads the
+quill poses from `AddonGazette/UI/Opening.lua` at build time. Keep both in
+sync when changing the atlas. The SIL Open Font License notices travel
+with the font data in each built page. The offline browser tests exercise
+project round trips, ZIP inspection, workflow downloads and badge links.
+Run them with the CI dependencies and Chromium installed.
 
 The same build produces `dist/pages/addons/index.html`, the project artwork,
 badges, public JSON and CurseForge Markdown. See [directory maintenance](DIRECTORY.md#maintain-the-list)

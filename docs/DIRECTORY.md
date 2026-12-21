@@ -32,7 +32,9 @@ You can use it as soon as your integration ships. Reserve **Provider Verified** 
 
 ## Get the form link in your workflow
 
-In [Automate releases](https://simonjacknine.github.io/addongazette/#workflow), open
+In Provider Studio, choose [Existing workflow](https://simonjacknine.github.io/addongazette/#existing),
+[BigWigs](https://simonjacknine.github.io/addongazette/#bigwigs) or
+[New workflow](https://simonjacknine.github.io/addongazette/#workflow). Open
 **Advanced settings → List your addon after publishing** and enter your numeric
 CurseForge project ID. For an existing [workflow](GENERATION.md), add the last
 two inputs below to a successful `validate`, `generate` or `verify-zip` step.

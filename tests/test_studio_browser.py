@@ -65,7 +65,7 @@ class StudioBrowser(unittest.TestCase):
         page = self.page
         page.set_viewport_size({"width": 360, "height": 780})
         page.goto(self.url + "#start")
-        for path in ("workflow", "import", "write"):
+        for path in ("existing", "bigwigs", "workflow", "import", "write"):
             self.assertTrue(page.locator(f'#start a[href="#{path}"]').is_visible())
         page.click("#example")
         page.fill("#note0", "Show the nearest flight path.")
@@ -110,19 +110,134 @@ class StudioBrowser(unittest.TestCase):
         page.click("#buildStep")
         page.locator("#workflow").wait_for()
         self.assertEqual(page.url, self.url + "#bigwigs")
-        self.assertEqual(page.input_value("#workflowPackager"), "bigwigs")
+        self.assertEqual(page.get_attribute("#workflowPackager [aria-current]", "href"), "#bigwigs")
         page.click("#workflowAdvanced > summary")
         page.uncheck("#workflowDependency")
         for inputs in self.download_workflow("provider-bigwigs.yml"):
             self.assertEqual(inputs["optional-dependency"], "false")
 
-        page.click("[data-packager=standalone]")
+        page.click('#workflowPackager [href="#workflow"]')
         self.assertEqual(page.url, self.url + "#workflow")
         self.assertEqual(page.input_value("#workflowAddon"), "QuestAtlas")
         generate, verify = self.download_workflow("provider-generate.yml")
         self.assertEqual(generate["changelog"], "CHANGELOG.md")
         self.assertNotIn("format-check", generate)
         self.assertTrue(verify["archive"].endswith("/QuestAtlas.zip"))
+
+    def job_steps(self):
+        steps = []
+        for step in ("Before", "After"):
+            self.assertTrue(self.page.is_visible("#inlineSteps #workflow" + step))
+            block, = yaml.load(self.page.text_content("#workflow" + step), Loader=yaml.BaseLoader)
+            self.assertEqual(block["uses"], "simonjacknine/addongazette@stable")
+            steps.append(block)
+        self.assertEqual(steps[1]["id"], "gazette_check")
+        self.assertEqual(steps[1]["with"]["mode"], "verify-zip")
+        return [step["with"] for step in steps]
+
+    def test_existing_job_edits_and_copies_two_steps_without_a_workflow_download(self):
+        page = self.page
+        page.set_viewport_size({"width": 360, "height": 780})
+        page.goto(self.url)
+        self.assertEqual(page.eval_on_selector_all("#lead .actions a", "links=>links.map(a=>a.hash)"),
+                         ["#existing", "#bigwigs", "#workflow"])
+        page.click("#lead .primary")
+        page.locator("#inlineSteps #workflowBefore").wait_for()
+        self.assertTrue(page.is_disabled("#copyWorkflowBefore"))
+        self.assertTrue(page.is_hidden("#workflowSave"))
+        page.fill("#workflowAddon", "QuestAtlas")
+        generate, verify = self.job_steps()
+        self.assertEqual(generate["mode"], "generate")
+        self.assertEqual(generate["toc"], "dist/QuestAtlas/QuestAtlas.toc")
+        self.assertEqual(verify["archive"], "dist/QuestAtlas.zip")
+        page.fill("#workflowLog", "docs/NEWS.md")
+        page.click("#workflowPaths summary")
+        page.fill("#workflowStagedToc", "build/QuestAtlas/QuestAtlas.toc")
+        page.fill("#workflowZip", "archives/Atlas-1.0.zip")
+        generate, verify = self.job_steps()
+        self.assertEqual(generate["changelog"], "docs/NEWS.md")
+        self.assertEqual(generate["toc"], "build/QuestAtlas/QuestAtlas.toc")
+        self.assertEqual(verify["toc"], generate["toc"])
+        self.assertEqual(verify["archive"], "archives/Atlas-1.0.zip")
+        self.assertFalse(page.evaluate("document.documentElement.scrollWidth > innerWidth"))
+        page.click("#jumpToSteps")
+        self.assertTrue(page.locator("#copyWorkflowBefore").evaluate("e=>e===document.activeElement"))
+        for step in ("Before", "After"):
+            page.click("#copyWorkflow" + step)
+            self.assertEqual(page.input_value("#clipboard"), page.text_content("#workflow" + step))
+            page.click("#selection .close")
+        page.click('#trail a[href="#check"]')
+        page.locator("#check").wait_for()
+        page.click("#buildStep")
+        page.locator("#workflow").wait_for()
+        self.assertEqual(page.url, self.url + "#existing")
+        self.assertEqual(self.job_steps(), [generate, verify])
+        page.fill("#workflowZip", "../private.zip")
+        self.assertTrue(page.is_visible("#workflowStatus"))
+        self.assertTrue(page.is_hidden("#workflowSnippets"))
+        self.assertEqual(page.text_content("#workflowAfter"), "")
+        page.fill("#workflowZip", "")
+        self.assertTrue(page.is_enabled("#copyWorkflowAfter"))
+        page.fill("#workflowAddon", "")
+        self.assertTrue(page.is_disabled("#copyWorkflowBefore"))
+        self.assertTrue(page.is_disabled("#copyWorkflowAfter"))
+
+    def test_existing_job_copies_only_the_selected_yaml_and_keeps_full_workflow_settings(self):
+        page = self.page
+        page.goto(self.url + "#workflow")
+        page.evaluate("""Object.defineProperty(navigator, 'clipboard',
+            {value: {writeText: async text => {window.copied = text}}})""")
+        page.fill("#workflowAddon", "QuestAtlas")
+        page.select_option("#workflowSource", "tag")
+        page.click("#workflowAdvanced > summary")
+        page.click("#workflowLanguages > summary")
+        page.fill("#workflowSuffix", "-hotfix")
+        original = page.text_content("#yaml")
+        self.assertIn("tag-suffix: '-hotfix'", original)
+        page.click('#workflowPackager [href="#existing"]')
+        page.locator("#inlineSteps #workflowBefore").wait_for()
+        generate, _ = self.job_steps()
+        self.assertEqual(generate["source"], "changelog")
+        self.assertNotIn("tag-suffix", generate)
+        for step in ("Before", "After"):
+            page.click("#copyWorkflow" + step)
+            self.assertEqual(page.evaluate("window.copied"), page.text_content("#workflow" + step))
+            self.assertTrue(page.is_hidden("#selection"))
+        page.click('#workflowPackager [href="#workflow"]')
+        page.locator("#workflowSave").wait_for()
+        self.assertEqual(page.text_content("#yaml"), original)
+
+    def test_bigwigs_job_paths_do_not_leak_into_downloads_or_other_routes(self):
+        page = self.page
+        page.goto(self.url + "#bigwigs")
+        page.fill("#workflowAddon", "QuestAtlas")
+        page.click("#workflowPaths summary")
+        page.fill("#workflowBigWigsZip", "release/Atlas*.zip")
+        generate, verify = self.job_steps()
+        for step in (generate, verify):
+            self.assertEqual(step["packager"], "bigwigs")
+            self.assertEqual(step["optional-dependency"], "true")
+        self.assertIn("-d", page.text_content("#workflowPackage"))
+        self.assertEqual(verify["archive"], "release/Atlas*.zip")
+        self.assertEqual(self.download_workflow("provider-bigwigs.yml")[1]["archive"], ".release/*.zip")
+        page.select_option("#workflowSource", "bigwigs")
+        self.assertTrue(page.is_hidden("#workflowSnippets"))
+        self.assertTrue(page.is_hidden("#workflowPaths"))
+        self.assertTrue(page.is_enabled("#workflowSave"))
+        self.assertTrue(page.is_visible("#workflowPlan"))
+        page.click('#workflowPackager [href="#existing"]')
+        page.locator("#workflowSnippets").wait_for()
+        self.assertTrue(page.is_hidden("#workflowSource"))
+        generate, verify = self.job_steps()
+        self.assertEqual(generate["source"], "changelog")
+        self.assertEqual(verify["archive"], "dist/QuestAtlas.zip")
+        page.go_back()
+        page.locator("#workflowPlan").wait_for()
+        self.assertEqual(page.input_value("#workflowSource"), "bigwigs")
+        page.select_option("#workflowSource", "provider")
+        generate, verify = self.job_steps()
+        self.assertEqual(generate["mode"], "validate")
+        self.assertEqual(verify["archive"], "release/Atlas*.zip")
 
     def test_copy_fallback_returns_to_the_existing_release_job(self):
         page = self.page

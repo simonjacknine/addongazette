@@ -10,13 +10,15 @@ load the provider once in each applicable file.
 
 ## Choose a starting point
 
-**[Automate releases](https://simonjacknine.github.io/addongazette/#workflow)** with GitHub Actions.
-Choose a standard ZIP or [BigWigs Packager](https://simonjacknine.github.io/addongazette/#bigwigs),
-then select the source of your release notes. The [starter workflow](GENERATION.md#set-up-once)
-uses `@stable` and creates a checked ZIP. If you already publish from GitHub Actions,
-[extend your existing job](GENERATION.md#add-to-an-existing-build) or follow the
-[BigWigs guide](BIGWIGS.md). [Preserve published IDs](GENERATION.md#migrate-a-provider)
-before switching an existing provider to automation.
+**[Existing workflow](https://simonjacknine.github.io/addongazette/#existing) · Add two steps**
+to your GitHub Actions release job. Generate the provider from your changelog before
+packaging, then verify the ZIP before uploading. [See both steps](GENERATION.md#add-to-an-existing-build).
+
+- **[BigWigs Packager](https://simonjacknine.github.io/addongazette/#bigwigs)** · [Build with `-d`](BIGWIGS.md#add-gazette-to-a-release-job) between the two Gazette steps to check every ZIP, including NoLib packages, before uploading.
+- **[New workflow](https://simonjacknine.github.io/addongazette/#workflow)** gives you a [complete standard ZIP workflow](GENERATION.md#set-up-once). Download the checked package from GitHub Actions and publish it when ready.
+
+Studio defaults to `@stable`. [Preserve published IDs](GENERATION.md#migrate-a-provider)
+before switching an existing provider to generation.
 
 For a manual build, open [Provider Studio](https://simonjacknine.github.io/addongazette/).
 

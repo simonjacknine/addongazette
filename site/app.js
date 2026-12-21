@@ -111,7 +111,7 @@
         closePopups();
         clearTimeout(parseTimer);
         const key = location.hash.slice(1);
-        route = key === "bigwigs" ? "workflow" :
+        route = key === "bigwigs" || key === "existing" ? "workflow" :
             ["write","import","workflow","check","publish"].includes(key) ? key : "start";
         document.body.dataset.chapter = route;
         for (const view of all(".view")) view.hidden = view.id !== route;
@@ -122,7 +122,7 @@
             else a.removeAttribute("aria-current");
         }
         el("writeAction").textContent = started ? "Resume editing" : "Write notes";
-        if (route === "workflow") automation.enter(key === "bigwigs");
+        if (route === "workflow") automation.enter(key);
         if (route === "check") inspector.enter(inspectContext());
         if (route === "publish") {
             const current = inspectContext().folder;

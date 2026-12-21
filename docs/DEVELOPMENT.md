@@ -169,7 +169,11 @@ Keep the public Studio routes stable. The cover and project editor live in
 `site/index.html` and `site/app.js`. Markdown (`#import`) and manual notes
 (`#write`) share the same newspaper preview. The build inlines the
 `automation`, `check` and `publish` sections along with their styles and scripts.
-`#workflow` and `#bigwigs` use the same generator as the CLI. The `#check` view
+The three GitHub Actions paths share `site/workflow.js` with the CLI.
+`#existing` produces two steps for an existing release job, `#bigwigs` offers
+BigWigs steps and a full workflow, and `#workflow` creates a new standard ZIP workflow.
+Keep the staged TOC and archive paths for existing jobs separate from the
+paths in full workflow downloads. The `#check` view
 reads TOCs and ZIP metadata locally. Run the CLI for provider validation,
 then confirm registration in WoW. The `#publish` view reads the verified
 records from the same build as the Directory. Use `?project=ID#publish` for a

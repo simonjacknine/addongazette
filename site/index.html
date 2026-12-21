@@ -5,7 +5,7 @@
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta
             name="description"
-            content="Ship searchable patch notes with your WoW addon. Automate your releases, import Markdown or write notes in Addon Gazette Provider Studio."
+            content="Add searchable WoW patch notes to an existing GitHub Actions job in two steps. Use BigWigs Packager or create a new ZIP workflow in Addon Gazette Provider Studio."
         />
         <title>Provider Studio · Addon Gazette</title>
         <link rel="icon" href="@@asset:art/AddonGazette-Minimap.png@@" />
@@ -104,15 +104,20 @@
                             <em>belong in WoW.</em>
                         </h1>
                         <p>
-                            Ship your changelog with every release.
+                            Keep your GitHub Actions workflow.
                             <br />
-                            Make it searchable in World of Warcraft.
+                            Ship searchable patch notes in two steps.
                         </p>
                         <div class="actions">
-                            <a href="#workflow" class="primary">
-                                Automate releases
+                            <a href="#existing" class="primary">
+                                Get the two steps
                                 <svg aria-hidden="true"><use href="#arrow" /></svg>
                             </a>
+                            <a href="#bigwigs" class="textAction">BigWigs Packager <svg aria-hidden="true"><use href="#arrow" /></svg></a>
+                            <a href="#workflow" class="textAction">New workflow <svg aria-hidden="true"><use href="#arrow" /></svg></a>
+                        </div>
+                        <div class="manualBuild">
+                            <span>By hand</span>
                             <a href="#import" class="textAction">
                                 <svg aria-hidden="true"><use href="#uploadIcon" /></svg>
                                 Import changelog
@@ -455,7 +460,9 @@
             <div class="resources">
                 <a href="#check">ZIP inspector</a>
                 <a href="#publish">Publish &amp; badges</a>
+                <a href="#existing">Existing workflow · two steps</a>
                 <a href="#bigwigs">BigWigs Packager</a>
+                <a href="#workflow">New ZIP workflow</a>
                 <a href="https://github.com/simonjacknine/addongazette/blob/main/docs/API.md">Provider API v1.1</a>
                 <a href="https://github.com/simonjacknine/addongazette/blob/main/docs/QUICKSTART.md">Quickstart</a>
                 <a href="addons/index.html" target="_blank" rel="noopener">Directory</a>

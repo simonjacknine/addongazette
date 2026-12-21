@@ -1,0 +1,64 @@
+<section id="check" class="view chapter desk" hidden>
+    <div class="copy">
+        <div class="eyebrow"><span class="starline"></span>Package inspection</div>
+        <h1 tabindex="-1">Check the <em>ZIP.</em></h1>
+        <input id="checkFile" type="file" accept=".zip,.toc" hidden>
+        <button id="inspectionStart" class="dropbox">
+            <svg aria-hidden="true"><use href="#parcel"/></svg>
+            <strong>Drop your release ZIP</strong>
+            <span>or select a ZIP or TOC</span>
+        </button>
+        <div id="inspection" hidden>
+            <div class="strip resultTitle">
+                <strong id="packName"></strong>
+                <button id="replacePackage">Replace</button>
+            </div>
+            <label id="chooseFolder" hidden>Inspect one addon
+                <select id="packageFolder"></select>
+            </label>
+            <div id="findings" aria-live="polite"></div>
+            <div id="packageActions" class="subrow" hidden>
+                <button id="useMeta" hidden><span id="useMetaLabel">Use folder &amp; version</span><svg aria-hidden="true"><use href="#arrow"/></svg></button>
+                <button id="tocSave" hidden>Download edited TOC</button>
+                <button id="copyProviderLine" hidden>Copy TOC line</button>
+            </div>
+        </div>
+        <code id="checkProviderLine" hidden>GazetteProvider.lua</code>
+        <p id="checkProblem" class="micro err" role="alert" hidden></p>
+        <p class="micro">Local structure check. Lua is never executed.
+            <a href="https://github.com/simonjacknine/addongazette/blob/main/docs/VALIDATION.md" target="_blank" rel="noopener">Full validation</a>
+        </p>
+    </div>
+    <div class="bench verify">
+        <div class="kicker">World of Warcraft · manual test</div>
+        <h2>Verify in game.</h2>
+        <label class="inplace">Installed folder
+            <input id="testFolder" type="text" spellcheck="false" maxlength="128" placeholder="MyAddon" autocomplete="off">
+        </label>
+        <div class="console">
+            <div class="dim">/reload</div>
+            <button id="copyCmd" aria-label="Copy Gazette check command" disabled>
+                <code id="cmd">/gazette check &lt;folder&gt;</code>
+                <svg aria-hidden="true"><use href="#copyIcon"/></svg>
+            </button>
+        </div>
+        <p class="micro err" id="otherFolder" hidden></p>
+        <div id="tasks" class="tasks">
+            <label><input type="checkbox"><span>Both addons enabled. Status <b>ready</b> <span id="reported"></span></span></label>
+            <label><input type="checkbox"><span>Search finds <b id="phrase">my release text</b>.</span></label>
+            <label><input type="checkbox"><span>My addon also starts without Gazette.</span></label>
+        </div>
+        <div class="spread">
+            <button class="micro" data-dialog="checkHelp">Diagnostics</button>
+            <a href="#publish" class="textAction">Publish <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+        </div>
+    </div>
+</section>
+<dialog id="checkHelp">
+    <h2>In-game checks</h2>
+    <p>Install the exact ZIP in the correct client, enable both addons and reload. Load any on-demand addon before checking it.</p>
+    <p><code>unknown</code> · Check the case-sensitive folder name and the provider path in each TOC.</p>
+    <p><code>archived</code> · Load the addon in this session.</p>
+    <p><code>ready</code> · Compare the installed version, then search for a distinctive phrase. Publish corrections under a higher ID.</p>
+    <a href="https://github.com/simonjacknine/addongazette/blob/main/docs/TROUBLESHOOTING.md" target="_blank" rel="noopener">All diagnostics</a>
+</dialog>

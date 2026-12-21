@@ -440,3 +440,40 @@ test("trimming a withdrawn release keeps its ID and validates saved projects bef
         assert.equal(g.build(saved,adapter).lua,"");
     }
 });
+
+test("existing-job steps reuse the workflow's selected Gazette inputs and isolate staging paths", () => {
+    const workflow = require("../site/workflow.js");
+    const options = {addon:"Atlas", locale:"deDE", source:"changelog", changelog:"docs/Changes.md",
+        aliases:{esMX:"esES"}, translations:{esES:"es.md"}, formatCheck:"strict", projectId:"42",
+        actionRef:"a".repeat(40)};
+    for (const packager of ["standalone", "bigwigs"]) {
+        const settings = {...options, packager, optionalDependency:packager==="standalone"};
+        const {before, after} = workflow.steps(settings);
+        const yaml = workflow.build(settings);
+        assert.match(before, /mode: generate[\s\S]*content-locale: deDE[\s\S]*format-check: strict/);
+        assert.match(before, /translations: \|\n      esES=es.md\n    locale-aliases: \|\n      esMX=esES/);
+        assert.match(after, /id: gazette_check[\s\S]*mode: verify-zip[\s\S]*curseforge-project-id: '42'/);
+        assert.match(after, packager==="bigwigs" ? /archive: '\.release\/\*\.zip'/ : /archive: 'dist\/Atlas.zip'/);
+        for (const step of [before, after]) {
+            assert.ok(step.includes("simonjacknine/addongazette@"+settings.actionRef));
+            assert.match(step, packager==="bigwigs" ? /optional-dependency: 'false'/ : /toc: 'dist\/Atlas\/Atlas.toc'/);
+            assert.doesNotMatch(step, /runner\.temp|actions\/upload-artifact/);
+            const embedded = step.replace("  id: gazette_check\n","").replaceAll("dist/","${{ runner.temp }}/gazette-build/");
+            assert.ok(yaml.includes(embedded.replace(/^/gm, "      ")));
+        }
+    }
+    const checkedIn = workflow.steps({addon:"Atlas", locale:"frFR", packager:"bigwigs", source:"provider"});
+    assert.match(checkedIn.before, /mode: validate[\s\S]*optional-dependency: 'true'\n    locale: frFR/);
+    assert.doesNotMatch(checkedIn.before, /generate|source:|content-locale/);
+});
+
+test("existing-job steps require valid settings without extra triggers, prebuilds or ledger writes", () => {
+    const workflow = require("../site/workflow.js");
+    const options = {addon:"Atlas", locale:"enUS", changelog:"CHANGELOG.md", source:"changelog"};
+    for (const extra of [{source:"tag"}, {source:"github"}, {tagSuffix:"-hotfix"}, {migrated:true},
+        {packager:"bigwigs", source:"bigwigs", changelog:""}, {packager:"bigwigs", idStrategy:"sequence"}]) {
+        assert.equal(workflow.steps({...options, ...extra}), null);
+    }
+    assert.throws(() => workflow.steps({...options, changelog:"../private.md"}));
+    assert.throws(() => workflow.steps({...options, actionRef:"main"}));
+});

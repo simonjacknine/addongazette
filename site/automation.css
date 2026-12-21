@@ -1,0 +1,88 @@
+/* Release setup and the corresponding build steps share one continuous work surface. */
+#workflow .copy > label, #workflow details label { display: block; margin-top: 16px }
+#workflow .copy .micro { margin-top: 7px }
+#workflow .method { margin-bottom: 22px }
+#workflow .method button { padding: 10px 0 }
+#workflow select { text-overflow: ellipsis }
+#workflow .opt-in { display: flex; align-items: baseline; gap: 10px; cursor: pointer }
+#workflow .opt-in input { flex: none; width: 15px; height: 15px; margin: 0; accent-color: var(--brass) }
+#workflow details { margin-top: 18px; font-size: 15px; color: var(--muted) }
+#workflow details details { border-top: var(--thin); padding-top: 14px }
+#workflow summary { color: var(--gold); cursor: pointer; font-weight: 550 }
+#workflow summary:hover { color: var(--ink) }
+#workflowSummary, #workflowChannelLabel {
+    display: inline-block;
+    margin-left: .55em;
+    color: var(--muted);
+    font-size: 14px;
+    font-weight: 400;
+}
+#workflow #workflowStatus, #workflow #sequenceWarning { margin-top: 13px }
+#workflow .subrow svg, #workflow details svg { width: 14px; height: 14px; margin-left: 3px }
+#workflow #yaml { white-space: pre; overflow-wrap: normal }
+#workflow .bench { position: sticky; top: 24px; align-self: start; margin-top: 20px }
+#workflowPlan {
+    padding: 14px 0;
+    margin: 5px 0 18px;
+    border-bottom: var(--thin);
+}
+#workflowPlan li {
+    position: relative;
+    display: grid;
+    grid-template-columns: 25px minmax(0, 1fr) auto;
+    gap: 14px;
+    padding: 11px 0;
+    align-items: center;
+    font: 500 15px/1.35 var(--mono);
+}
+#workflowPlan li:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    top: calc(50% + 15px);
+    left: 12px;
+    height: calc(50% - 3px);
+    border-left: 1px solid var(--brass);
+}
+#workflowPlan svg { width: 25px; height: 25px; color: var(--brass) }
+#workflowPlan small { color: var(--muted); font: 500 15px/1.4 Source, sans-serif; text-align: right }
+#workflowArchive { color: var(--sea) }
+#workflow .install { color: var(--muted); font-size: 16px }
+#workflow .install code, #workflow details code { color: var(--ink) }
+#workflow .install p, #workflow details p { margin: 10px 0 4px }
+#workflow .install p + p { margin-top: 4px }
+#workflow #copyWorkflowLine {
+    padding: 12px 15px;
+    border-left: 2px solid var(--soft);
+    margin-block: 4px 2px;
+    width: 100%;
+    justify-content: space-between;
+    color: var(--sea);
+    background-color: var(--well);
+}
+#workflow #workflowLine { color: inherit }
+#workflow #copyWorkflowLine:hover { color: var(--gold) }
+#workflow .bench .textAction {
+    display: flex;
+    margin: 22px 0 0 auto;
+    width: max-content;
+    align-items: center;
+    text-decoration: none;
+}
+@media (max-width: 1030px) {
+    #workflowPlan li { font-size: 14px; column-gap: 9px }
+    #workflowPlan small { font-size: 14px }
+}
+@media (max-width: 900px) {
+    #workflowPlan li { grid-template-columns: 25px minmax(0, 1fr); row-gap: 1px; padding: 8px 0 }
+    #workflowPlan svg { grid-row: span 2 }
+    #workflowPlan small { text-align: left }
+    #workflowSummary { margin: 4px 0 0 17px; display: block }
+}
+@media (max-width: 740px), (max-height: 640px) {
+    #workflow .bench { position: static; margin-top: 0 }
+}
+#workflowJob { width: min(690px, 92vw) }
+#workflowJob pre { white-space: pre; overflow-wrap: normal }
+#workflowJob button:not(.close) { display: flex; margin-left: auto }
+#workflowJob h3 { margin-top: 21px }
+#workflowJob h3 + p { margin-top: 9px }

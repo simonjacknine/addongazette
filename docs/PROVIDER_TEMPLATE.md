@@ -4,8 +4,9 @@ The [structured provider](../examples/Structured/GazetteProvider.lua) follows
 [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/). Each standard
 heading becomes a [lowercase Lua change type](API.md#structured-changes).
 These categories are optional. A plain provider can supply a list of strings in `lines`.
-If you already maintain a `CHANGELOG.md`, [generate the provider at build time](GENERATION.md)
-or import the file in [Provider Studio](https://simonjacknine.github.io/addongazette/).
+If you maintain a `CHANGELOG.md`, [automate releases](https://simonjacknine.github.io/addongazette/#workflow)
+or [import the file once](https://simonjacknine.github.io/addongazette/#import) in Provider Studio.
+You can also [write notes directly](https://simonjacknine.github.io/addongazette/#write).
 
 [Download all five runnable projects](https://raw.githubusercontent.com/simonjacknine/addongazette/main/examples/GazetteExamples.zip) or copy just the Lua file you need. The ZIP contains five separate
 addon folders. Extract them into `Interface/AddOns` in your
@@ -52,8 +53,9 @@ picked up on Gazette startup. No forced load or hard dependency is needed.
 
 ## Before publishing
 
-Try a fresh import and an update from an older archive. Confirm that your
+[Inspect the final ZIP](https://simonjacknine.github.io/addongazette/#check), then
+try a fresh import in WoW and an update from an older archive. Confirm that your
 catalog profile, search filters and history agree. Run the addon with Gazette
 disabled too. Keep the MIT notice in copies of the provider.
 
-[Migration](MIGRATION.md) · [Troubleshooting](TROUBLESHOOTING.md)
+[Share your integration](https://simonjacknine.github.io/addongazette/#publish) · [Migration](MIGRATION.md) · [Troubleshooting](TROUBLESHOOTING.md)

@@ -1,6 +1,6 @@
 # Generate patch notes at release time
 
-**Reader 1.5.0 · Provider API v1.1** · [GitHub workflow in Provider Studio](https://simonjacknine.github.io/addongazette/#workflow) · [Ready-to-use workflow](provider-generate.yml) · [Action inputs](../action.yml)
+**Reader 1.5.0 · Provider API v1.1** · [Automate releases in Provider Studio](https://simonjacknine.github.io/addongazette/#workflow) · [Ready-to-use workflow](provider-generate.yml) · [Action inputs](../action.yml)
 
 The Markdown importer accepts simple lists, categories and a mix of both.
 [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) is an optional
@@ -18,8 +18,9 @@ Changing the ID of an old release can duplicate it or hide a later update.
 
 [Format checks](#check-the-format) · [Release notes](#generate-github-release-notes) · [Export](#export-markdown) · [Regional aliases](#regional-aliases) · [Drafts and hotfix tags](#drafts-and-hotfix-tags) · [Release and CurseForge workflows](#release-and-curseforge-workflows)
 
-**Already using BigWigs Packager?** [Start with the BigWigs preset](BIGWIGS.md).
-It keeps your version token, prepares the checkout and verifies normal and
+**Already using BigWigs Packager?** [Open the BigWigs preset](https://simonjacknine.github.io/addongazette/#bigwigs)
+or [extend an existing job](BIGWIGS.md).
+The preset keeps your version token, prepares the checkout and verifies normal and
 NoLib packages. The standalone workflow below creates its own ZIP.
 
 ## Choose an Action version
@@ -60,7 +61,7 @@ reader and the [Lua provider API](API.md). [How Gazette verifies updates](DEVELO
 
 ## Set up once
 
-The [GitHub workflow](https://simonjacknine.github.io/addongazette/#workflow)
+The [standard ZIP workflow](https://simonjacknine.github.io/addongazette/#workflow)
 uses your repository as its source. You can skip the Studio editor and
 addon profile. These steps use `CHANGELOG.md`. You can also use
 [annotated tags or published GitHub releases](#other-release-sources).
@@ -70,8 +71,8 @@ addon profile. These steps use `CHANGELOG.md`. You can also use
    belong in this folder.
 2. List `GazetteProvider.lua` once in `MyAddon/MyAddon.toc`. Use a final version
    or the token shown below. Leave the Lua file for the build to create.
-3. In **GitHub workflow**, enter your addon folder and check the language.
-   If your file lives elsewhere, change its path under **Changelog settings**.
+3. In **Automate releases**, enter your addon folder and the changelog path
+   relative to the repository root. Change the content language under **Advanced settings** if needed.
    Choose **Download workflow** to get the YAML file.
    Save it as `.github/workflows/provider-generate.yml`. The [default file](provider-generate.yml)
    uses `MyAddon` and `enUS`.
@@ -79,6 +80,9 @@ addon profile. These steps use `CHANGELOG.md`. You can also use
    Download the verified game ZIP and the separate `MyAddon-release-notes` artifact. The workflow
    has read-only repository access. Publishing to your distribution channels
    stays in your hands.
+5. [Inspect the ZIP](https://simonjacknine.github.io/addongazette/#check) and confirm
+   registration in WoW with `/gazette check MyAddon`. After publication, [prepare
+   your project link](https://simonjacknine.github.io/addongazette/#publish).
 
 The sample below targets [all five live clients](../README.md#install).
 Use only your addon's tested Interface values. For separate packages, validate
@@ -553,7 +557,7 @@ Repeat the options for additional mappings. Destinations must be supplied
 languages. Duplicate clients, aliases that replace actual translations and
 alias chains fail. The generator checks both load orders for each alias.
 Aliases leave the ledger language set and IDs unchanged. Keep supplying
-them on each build. Studio offers the same fields under **GitHub workflow**.
+them on each build. Find these fields in **Automate releases → Advanced settings**.
 
 If a client would miss a regional translation and receive an unrelated
 default, Gazette suggests a mapping for the Spanish, Portuguese and English

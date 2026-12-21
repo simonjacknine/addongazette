@@ -1,0 +1,305 @@
+"""Exercise the published Studio HTML with no access to the network or system clipboard."""
+
+import json
+import shutil
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import yaml
+
+from tools import build, directory
+
+try:
+    from playwright.sync_api import sync_playwright
+except ImportError:
+    sync_playwright = None
+
+
+@unittest.skipUnless(sync_playwright, "Install Playwright and Chromium for the Studio browser tests")
+class StudioBrowser(unittest.TestCase):
+    url = "http://localhost/addongazette/"
+
+    @classmethod
+    def setUpClass(cls):
+        pw = sync_playwright().start()
+        cls.addClassCleanup(pw.stop)
+        executable = shutil.which("google-chrome") or shutil.which("chromium")
+        cls.browser = pw.chromium.launch(executable_path=executable)
+        cls.addClassCleanup(cls.browser.close)
+        base = dict(category="Quests", flavor="Retail", version="1.2.0", fileId=123,
+                    checkedOn="2026-12-10", description="Find quests.")
+        projects = [
+            dict(base, status="verified", name="Quest Atlas", projectId=11, slug="atlas", folder="QuestAtlas",
+                 additionalChecks=[dict(flavors=["WoW Forever"], version="1.1.3", checkedOn="2026-12-11", fileId=456)]),
+            dict(base, status="archived", name="Old", projectId=12, slug="old", folder="Old"),
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            shutil.copytree(build.ROOT / "site", root / "site")
+            with patch.object(build, "ROOT", root), patch.object(directory, "load", return_value=projects):
+                build.build_site()
+            cls.html = (root / "dist/pages/index.html").read_bytes()
+
+    def setUp(self):
+        issues = []
+        self.addCleanup(self.assertEqual, issues, [])
+        self.page = self.browser.new_page(reduced_motion="reduce")
+        self.addCleanup(self.page.close)
+        self.page.set_default_timeout(5000)
+        self.page.on("pageerror", lambda error: issues.append(str(error)))
+        self.page.add_init_script("Object.defineProperty(navigator, 'clipboard', {value: undefined})")
+
+        def serve(route):
+            if route.request.is_navigation_request() and route.request.url.split("?")[0] == self.url:
+                route.fulfill(content_type="text/html", body=self.html)
+            else:
+                issues.append(route.request.url)
+                route.abort()
+
+        self.page.route("**/*", serve)
+
+    def test_enter_sample_then_resume_draft_after_switching_tools(self):
+        page = self.page
+        page.set_viewport_size({"width": 360, "height": 780})
+        page.goto(self.url + "#start")
+        for path in ("workflow", "import", "write"):
+            self.assertTrue(page.locator(f'#start a[href="#{path}"]').is_visible())
+        page.click("#example")
+        page.fill("#note0", "Show the nearest flight path.")
+        page.click("#home")
+        page.click('#start a[href="#import"]')
+        page.locator("#import").wait_for()
+        for path in ("workflow", "check", "publish", "write"):
+            with self.subTest(path=path):
+                page.click(f'#trail a[href="#{path}"]')
+                page.locator("#" + path).wait_for()
+                self.assertEqual(page.locator(".view:visible").count(), 1)
+                self.assertFalse(page.evaluate("document.documentElement.scrollWidth > innerWidth"))
+        self.assertEqual(page.input_value("#note0"), "Show the nearest flight path.")
+
+    def download_workflow(self, filename):
+        with self.page.expect_download() as download:
+            self.page.click("#workflowSave")
+        file = download.value
+        self.assertEqual(file.suggested_filename, filename)
+        text = file.path().read_text()
+        self.assertEqual(text, self.page.text_content("#yaml"))
+        workflow = yaml.load(text, Loader=yaml.BaseLoader)
+        self.assertEqual(workflow["permissions"]["contents"], "read")
+        steps = workflow["jobs"]["package"]["steps"]
+        actions = [step for step in steps if step.get("uses", "").startswith("simonjacknine/addongazette@")]
+        self.assertEqual([step["with"]["mode"] for step in actions], ["generate", "verify-zip", "release-notes"])
+        for step in actions:
+            self.assertEqual(step["uses"], "simonjacknine/addongazette@stable")
+        return [step["with"] for step in actions[:2]]
+
+    def test_default_downloads_and_packager_switch(self):
+        page = self.page
+        page.goto(self.url + "#bigwigs")
+        page.fill("#workflowAddon", "QuestAtlas")
+        generate, verify = self.download_workflow("provider-bigwigs.yml")
+        for inputs in (generate, verify):
+            self.assertEqual(inputs["optional-dependency"], "true")
+            self.assertEqual(inputs["packager"], "bigwigs")
+        self.assertEqual(verify["archive"], ".release/*.zip")
+        page.click('#trail a[href="#check"]')
+        page.locator("#check").wait_for()
+        page.click("#buildStep")
+        page.locator("#workflow").wait_for()
+        self.assertEqual(page.url, self.url + "#bigwigs")
+        self.assertEqual(page.input_value("#workflowPackager"), "bigwigs")
+        page.click("#workflowAdvanced > summary")
+        page.uncheck("#workflowDependency")
+        for inputs in self.download_workflow("provider-bigwigs.yml"):
+            self.assertEqual(inputs["optional-dependency"], "false")
+
+        page.click("[data-packager=standalone]")
+        self.assertEqual(page.url, self.url + "#workflow")
+        self.assertEqual(page.input_value("#workflowAddon"), "QuestAtlas")
+        generate, verify = self.download_workflow("provider-generate.yml")
+        self.assertEqual(generate["changelog"], "CHANGELOG.md")
+        self.assertNotIn("format-check", generate)
+        self.assertTrue(verify["archive"].endswith("/QuestAtlas.zip"))
+
+    def test_copy_fallback_returns_to_the_existing_release_job(self):
+        page = self.page
+        page.goto(self.url + "#workflow")
+        page.fill("#workflowAddon", "QuestAtlas")
+        page.click('[data-dialog="workflowJob"]')
+        for step in ("Before", "After"):
+            button = "#copyWorkflow" + step
+            page.click(button)
+            selected = page.eval_on_selector("#clipboard", "e=>e.value.slice(e.selectionStart,e.selectionEnd)")
+            self.assertEqual(selected, page.text_content("#workflow" + step))
+            if step == "Before":
+                page.click("#selection .close")
+            else:
+                page.mouse.click(1, 1)  # Dismiss via the backdrop.
+            self.assertTrue(page.is_hidden("#selection"))
+            self.assertTrue(page.is_visible("#workflowJob"))
+            self.assertTrue(page.locator(button).evaluate("e=>e===document.activeElement"))
+
+    def test_navigation_dismisses_the_copy_fallback_and_its_parent(self):
+        page = self.page
+        page.goto(self.url + "#workflow")
+        page.fill("#workflowAddon", "QuestAtlas")
+        page.click('[data-dialog="workflowJob"]')
+        page.click("#copyWorkflowBefore")
+        page.locator("#selection").wait_for()
+        page.evaluate("location.hash = 'check'")
+        page.locator("#check").wait_for()
+        self.assertEqual(page.locator("dialog[open]").count(), 0)
+
+    def test_advanced_options_cannot_leave_a_stale_download(self):
+        page = self.page
+        page.goto(self.url + "#workflow")
+        page.fill("#workflowAddon", "QuestAtlas")
+        page.click("#workflowAdvanced > summary")
+        page.click("#workflowLanguages > summary")
+        page.fill("#workflowAliases", "esMX=esES")
+        self.assertTrue(page.is_disabled("#workflowSave"))
+        self.assertEqual(page.text_content("#yaml"), "")
+        page.fill("#workflowTranslations", "esES=docs/es.md")
+        page.fill("#workflowSuffix", "-hotfix")
+        page.select_option("#workflowCheck", "strict")
+        generate, _ = self.download_workflow("provider-generate.yml")
+        self.assertEqual(generate["locale-aliases"].strip(), "esMX=esES")
+        self.assertEqual(generate["format-check"], "strict")
+        self.assertEqual(generate["tag-suffix"], "-hotfix")
+
+    def test_opening_another_project_clears_the_previous_package_and_badge(self):
+        page = self.page
+        page.goto(self.url + "#workflow")
+        page.fill("#workflowAddon", "QuestAtlas")
+        page.click('#trail a[href="#check"]')
+        page.locator("#check").wait_for()
+        self.assertEqual(page.input_value("#testFolder"), "QuestAtlas")
+        project = {"profile": {"title": "New addon"}, "releases": [{"id": "1", "version": "1.0.0", "lines": "New"}]}
+        page.set_input_files("#upload", {"name": "GazetteProject.json", "mimeType": "application/json",
+                                         "buffer": json.dumps(project).encode()})
+        page.locator("#write").wait_for()
+        page.click('#trail a[href="#publish"]')
+        page.locator("#publish").wait_for()
+        self.assertEqual(page.input_value("#display"), "New addon")
+        page.click("#openVerified")
+        self.assertEqual(page.input_value("#project"), "")
+        self.assertTrue(page.is_hidden("#record"))
+
+    def test_project_link_scopes_verification_to_checked_versions(self):
+        page = self.page
+        page.goto(self.url + "?project=11#publish")
+        self.assertEqual(page.input_value("#display"), "Quest Atlas")
+        page.click("#openVerified")
+        self.assertEqual(page.input_value("#project"), "11")
+        self.assertEqual(page.locator('#project option[value="12"]').count(), 0)
+        self.assertTrue(page.get_attribute("#proofLink", "href").endswith("/addons/#addon-11"))
+        for part in ("Retail", "1.2.0", "WoW Forever", "1.1.3"):
+            self.assertIn(part, page.inner_text("#scope"))
+        page.click("#copyVerified")
+        copied = page.input_value("#publishClipboard")
+        self.assertIn("#addon-11", copied)
+        self.assertIn("provider-verified.png", copied)
+        page.goto(self.url + "?project=12#publish")
+        page.click("#openVerified")
+        self.assertTrue(page.is_hidden("#record"))
+
+    def test_public_banner_links_to_gazette_and_keeps_user_text_inert(self):
+        page = self.page
+        page.goto(self.url + "#publish")
+        page.fill("#display", "<b>Quest Atlas</b>")
+        self.assertEqual(page.locator("#message b").count(), 0)
+        self.assertIn("<b>Quest Atlas</b>", page.inner_text("#message"))
+        self.assertEqual(page.get_attribute("#previewLink", "href"), directory.READER)
+        page.click("[data-channel=gh]")
+        page.click("[data-art=long]")
+        with page.expect_download() as download:
+            page.click("#downloadImage")
+        self.assertEqual(download.value.path().read_bytes(), (build.ROOT / "site/badges/feature.png").read_bytes())
+        page.click("#copyMessage")
+        copied = page.input_value("#publishClipboard")
+        self.assertIn(download.value.suggested_filename, copied)
+        self.assertIn(directory.READER, copied)
+        self.assertNotIn("<b>", copied)
+
+    def test_import_maps_formatted_changes_to_source_and_retains_history(self):
+        page = self.page
+        page.goto(self.url + "#import")
+        md = ("## [Unreleased]\n- Future\n\n## 1.2.1\nheadline: Notes from the trail\n"
+              "### Added\n- Show a pin\n### Map tools\n- Zoom **again**\n"
+              "### Added\n- Show a pin\n\n## 1.2.0\n- Previous release\n")
+        page.set_input_files("#markdownFile", {"name": "CHANGELOG.md", "mimeType": "text/markdown",
+                                               "buffer": md.encode()})
+        page.locator("#printBody button").nth(1).click()
+        selection = page.eval_on_selector("#markdown", "e=>e.value.slice(e.selectionStart,e.selectionEnd)")
+        self.assertEqual(selection, "Zoom **again**")
+        page.locator("#printBody button").nth(2).click()
+        self.assertEqual(page.eval_on_selector("#markdown", "e=>e.selectionStart"), md.rindex("Show a pin"))
+        page.click("#older")
+        self.assertIn("Previous release", page.inner_text("#printBody"))
+        page.click("#newer")
+        page.click("#importApply")
+        page.locator("#write").wait_for()
+        self.assertEqual(page.inner_text("#printLead"), "Notes from the trail")
+        self.assertIn("ID 1002001", page.inner_text("#folioCount"))
+        page.click("#showLua")
+        lua = page.text_content("#code")
+        self.assertIn("Map tools · Zoom again", lua)
+        self.assertNotIn("Future", lua)
+        with page.expect_download() as save:
+            page.click("#save")
+        saved = save.value.path().read_bytes()
+        self.assertEqual(json.loads(saved)["source"], md)
+        page.click("#fresh")
+        page.set_input_files("#upload", {"name": "GazetteProject.json", "mimeType": "application/json",
+                                         "buffer": saved})
+        page.locator("#printBody button").first.wait_for()
+        with page.expect_download() as dl:
+            page.click("#exportLog")
+        self.assertEqual(dl.value.path().read_text(), md)
+        with page.expect_download() as provider:
+            page.click("#download")
+        self.assertEqual(provider.value.path().read_text(), lua)
+        page.click('#install a[href="#check"]')
+        page.locator("#check").wait_for()
+        self.assertIn("1.2.1", page.inner_text("#reported"))
+
+    def test_import_error_and_strict_mode_disable_stale_exports(self):
+        page = self.page
+        page.goto(self.url + "#import")
+        page.fill("#markdown", "## 1.0.0\n### My custom section\n- Patch notes")
+        self.assertTrue(page.is_enabled("#importApply"))
+        page.click("#importSettings summary")
+        page.check("#importStrict")
+        self.assertTrue(page.is_disabled("#importApply"))
+        self.assertTrue(page.is_visible("#importError"))
+        page.uncheck("#importStrict")
+        page.fill("#markdown", "## 1.0.0\n- First\n## 1.0.0\n- Second")
+        self.assertTrue(page.is_disabled("#importApply"))
+        self.assertEqual(page.locator("#printBody button").count(), 0)
+        page.click("#goError")
+        self.assertEqual(page.eval_on_selector("#markdown", "e=>e.selectionStart"), len("## 1.0.0\n- First\n"))
+
+    def test_old_profile_and_categories_round_trip_without_reassigning_ids(self):
+        page = self.page
+        page.goto(self.url)
+        project = {"profile": {"title": "Atlas", "locale": "deDE"},
+                   "releases": [{"id": "42", "version": "v1", "new": "Pins", "improved": "Labels"}]}
+        page.set_input_files("#upload", {"name": "GazetteProject.json", "mimeType": "application/json",
+                                         "buffer": json.dumps(project).encode()})
+        page.locator("#write").wait_for()
+        page.locator("#printBody button").nth(1).click()
+        self.assertEqual(page.evaluate("document.activeElement.value"), "Labels")
+        page.fill("#note1", "Städte anzeigen")
+        page.click("#add")
+        page.fill('[name="version"]', "v2")
+        page.fill("#note0", "<b>Quest</b>")
+        self.assertEqual(page.locator("#printBody b").count(), 0)
+        with page.expect_download() as save:
+            page.click("#save")
+        result = json.loads(save.value.path().read_bytes())
+        self.assertEqual(result["profile"], project["profile"])
+        self.assertEqual([row["id"] for row in result["releases"]], ["42", "43"])
+        self.assertEqual(result["releases"][0]["changed"], "Städte anzeigen")
+        self.assertEqual(result["releases"][0]["added"], "Pins")

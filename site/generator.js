@@ -31,10 +31,10 @@ const GazetteGenerator = (() => {
         return project;
     }
 
-    function fromChangelog(text,target,locale,{strict=false}={}) {
+    function fromChangelog(text,target,locale,{strict=false,onItem=null}={}) {
         if (bytes(text)>8*1024*1024) throw Error("Choose a changelog up to 8 MiB.");
         if (!/^[a-z]{2}[A-Z]{2}$/.test(locale)) throw Error("Choose a language such as enUS.");
-        const all=markdown.parse(text,{strict});
+        const all=markdown.parse(text,{strict,onItem});
         const rows=markdown.select(all,target.trim());
         const releases=[];
         let total=0;

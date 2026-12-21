@@ -16,13 +16,23 @@ enable both addons, type `/gazette` and select the star next to Next! in the cat
 
 1. Publish a build that includes your [provider](QUICKSTART.md). Enable both addons in game and run `/gazette check MyAddon` with the actual folder name. Look for `ready` and your version.
 2. [Submit two public links](https://github.com/simonjacknine/addongazette/issues/new?template=directory.yml) for the CurseForge project and a release that includes the integration. A CurseForge file or a GitHub release with a game ZIP works. Mention the clients to check, any separate files per client and any custom provider path in the notes. One shared ZIP is enough if it contains the integration for all requested clients.
-3. After review, open **Details → Copy README badge** on your card. The badge links straight to your entry, even if the project name changes.
+3. After review, open [Provider Studio → Provider Verified badge](https://simonjacknine.github.io/addongazette/#publish).
+   Select your listed project. Link the PNG to your directory record and include the checked
+   versions and clients. The record URL stays the same when your project name changes.
+   For a smaller badge, use **Details → Copy README badge** on your directory card.
+
+To send players directly to Addon Gazette on CurseForge, [copy the player link or banner](https://simonjacknine.github.io/addongazette/#publish).
+You can use it as soon as your integration ships. Reserve **Provider Verified** for reviewed builds.
 
 **Submit once per addon.** Future releases need no new submission. Handwritten providers are welcome. Use the same form to report a rename, a broken integration or a request to archive the listing. Keep API keys and private links out of the issue. The directory uses public release information. It collects no player or installation data.
 
 ## Get the form link in your workflow
 
-In Provider Studio, open **GitHub workflow → List your addon after publishing** and enter your numeric CurseForge project ID. For an existing [workflow](GENERATION.md), add the last two inputs below to a successful `validate`, `generate` or `verify-zip` step. Replace the sample ID with your own.
+In [Automate releases](https://simonjacknine.github.io/addongazette/#workflow), open
+**Advanced settings → List your addon after publishing** and enter your numeric
+CurseForge project ID. For an existing [workflow](GENERATION.md), add the last
+two inputs below to a successful `validate`, `generate` or `verify-zip` step.
+Replace the sample ID with your own.
 
 ```yaml
 - uses: simonjacknine/addongazette@stable
@@ -44,9 +54,12 @@ Once listed, you can remove the two directory inputs. Keep your usual provider a
 
 [Addon Gazette](https://www.curseforge.com/wow/addons/addon-gazette) uses
 project ID `1870178` and slug `addon-gazette`. Players can keep using your
-addon without Gazette. In [BigWigs mode](BIGWIGS.md), the 1.4.0 Action
-adds the optional relation to the working copy of the metadata by default.
-For manual builds you can also include it in your own `.pkgmeta`.
+addon without Gazette. In CurseForge, open **Default Relations → Add related
+project**, search for `1870178` and choose **Optional Dependency**.
+
+In [BigWigs mode](BIGWIGS.md), the Gazette Action adds the optional relation
+to the working copy of the metadata by default. For manual builds you can
+also include it in your own `.pkgmeta`.
 
 ```yaml
 optional-dependencies:
@@ -111,7 +124,7 @@ The offline check prefers the client TOC (for example `MyAddon_Mainline.toc` or 
 - Add other verified clients to `additionalChecks` on the same project. Each entry has a nonempty `flavors` array of client names, `version`, `checkedOn` and its own `fileId` or `github` evidence. Group clients only when the same release evidence covers them. Each client may appear once across all checks, including the original `flavor`. See Next! in the source file for an example.
 - Only use the project's original artwork from CurseForge or GitHub when available for redistribution. Save the original bytes as `site/addons/images/PROJECT_ID.png` (or the matching JPEG or WebP extension) and record `image.source` and `image.sha256`. Place any required license notice alongside it as `PROJECT_ID.LICENSE.txt`. The build publishes both files together. Omit `image` entirely if unavailable.
 - Use `verified` for a confirmed integration, `review` for unresolved discrepancies or `archived` for dropped support. Only verified entries receive download links, badges and a place in the count and CurseForge list. Existing links use `#addon-PROJECT_ID`.
-- Run `python3 tools/build.py` and review `dist/pages/addons/`. The [provider checks](../.github/workflows/providers.yml) publish the rebuilt Studio and directory from approved changes on `main`. Copy the [generated Markdown](https://simonjacknine.github.io/addongazette/addons/CurseForge.md) into the CurseForge description or use the permanent directory link.
+- Run `python3 tools/build.py` and review `dist/pages/addons/`. The [provider checks](../.github/workflows/providers.yml) publish the rebuilt Studio and directory from approved changes on `main`. Use the [author section](CURSEFORGE.md) for Gazette’s CurseForge description. For the project list, copy the [generated Markdown](https://simonjacknine.github.io/addongazette/addons/CurseForge.md) or use the permanent directory link.
 
 ### Directory totals
 

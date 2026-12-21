@@ -97,11 +97,17 @@ function NS.SetOption(key, value)
     if NS.Refresh then NS.Refresh() end
 end
 
-function NS.CycleOption(key)
+-- The title bar stops at either end. The single settings button wraps.
+function NS.OptionSteps(key)
     local list = choices[key]
     for index, value in ipairs(list) do
         if value == NS.DB[key] then
-            return NS.SetOption(key, list[index % #list + 1])
+            return list[index - 1], defaults[key], list[index + 1]
         end
     end
+end
+
+function NS.CycleOption(key)
+    local _, _, larger = NS.OptionSteps(key)
+    NS.SetOption(key, larger or choices[key][1])
 end

@@ -468,6 +468,13 @@ class GazetteTests(unittest.TestCase):
                     assert(login:GetWidth()>login.label:GetStringWidth())
                     assert(hover(login)==NS.SettingsText.autoOpen.tip and GameTooltip.title==NS.SettingsText.shortLogin)
                     assert(GameTooltip.description:find("/reload",1,true))
+                    local text=NS.SettingsText
+                    assert(hover(w.fontSize.plus)==text.sizeControls:format("14"))
+                    assert(GameTooltip.title==text.fontSize.label:format(14))
+                    UIParent.width=792
+                    dispatch("DISPLAY_SIZE_CHANGED")
+                    assert(hover(w.windowScale.value)==text.sizeControls:format("100%").." "..text.fittedScale:format(75))
+                    assert(GameTooltip.title==text.scale.label:format(100))
                     if locale=="enUS" then englishHelp=described
                     else
                         for text in pairs(described) do
@@ -744,6 +751,37 @@ class GazetteTests(unittest.TestCase):
             assert(card:IsEnabled() and card.star:IsEnabled() and card.addon=="Two")
             click(card.star)
             assert(NS.IsSubscribed("Two") and NS.IsSubscribed("One"))
+        """)
+
+    def test_title_bar_and_settings_share_sizes_and_refresh_hovered_values(self):
+        self.open_account()
+        self.lua.execute("""
+            local font,scale=w.fontSize,w.windowScale
+            local text=NS.SettingsText
+            local function option(title)
+                for _,button in ipairs(panel.children) do
+                    if button:GetText()==title then return button end
+                end
+                error("Missing option "..title)
+            end
+            local fontOption=option(text.fontSize.label:format(14))
+            local scaleOption=option(text.scale.label:format(100))
+            font.plus.scripts.OnEnter(font.plus)
+            click(font.plus)
+            assert(fontOption:GetText()==text.fontSize.label:format(16))
+            assert(GameTooltip:IsOwned(font.plus) and GameTooltip.title==fontOption:GetText())
+            font.plus.scripts.OnLeave(font.plus)
+            click(scale.plus)
+            assert(scaleOption:GetText()==text.scale.label:format(110))
+            click(fontOption)
+            click(scaleOption)
+            assert(font.value:GetText()=="Aa 18" and not font.plus:IsEnabled())
+            assert(scale.value:GetText()=="120%" and not scale.plus:IsEnabled())
+            click(fontOption)
+            click(scaleOption)
+            assert(font.value:GetText()=="Aa 14" and not font.minus:IsEnabled())
+            assert(scale.value:GetText()=="80%" and not scale.minus:IsEnabled())
+            assert(NS.NewsCount()==1 and not NS.CanUndo())
         """)
 
     def test_temporary_position_survives_refresh_until_close_or_center(self):
@@ -1544,8 +1582,11 @@ class GazetteTests(unittest.TestCase):
                 "reading a past update jumped back to the addon header")
             click(w.undo)
             assert(w.scroll:GetVerticalScroll()==offset and find(c.labels,"Change 24"))
-            NS.SetOption("fontSize",18)
+            click(w.fontSize.plus)
+            click(w.fontSize.plus)
+            click(w.windowScale.minus)
             assert(find(c.labels,"Change 24").size==18)
+            assert(NS.UI.newsPosition().older==24 and NS.NewsCount()==40)
         """)
 
     def test_drag_to_bottom_renders_final_wrapped_release_and_clears_styles(self):

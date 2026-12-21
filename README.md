@@ -86,7 +86,13 @@ it works. Settings and tooltips follow your client language and fall back to
 English. The rest of the interface and the demo support English and German.
 Each addon chooses the language of its notes.
 
-Adjust scale and text size in settings. Drag the window to move it.
+Use **−** and **+** beside the close button on any tab. **Aa** adjusts the
+patch note text (14, 16 or 18). The window icon adjusts the whole window
+from 80% to 120%. Click either value to reset just that setting to 14 or 100%.
+Both controls stay in sync with Settings. If the window has to shrink to fit
+your screen, hover over the percentage to see the actual scale.
+
+Drag the window to move it.
 Turn off **Opening animation** in settings to open Gazette immediately.
 With **Remember window position** off, closing the window resets its position.
 Version history shows five releases per page by default.

@@ -149,6 +149,7 @@ function CreateFrame(kind,name,parent,template)
         parent.children[#parent.children+1]=f
     end
     if template=="PortraitFrameTemplate" then
+        f.TitleContainer=object()
         -- The inherited X normally sends even unregistered windows through HideUIPanel.
         f.CloseButton=object()
         f.CloseButton:SetScript("OnClick",function() HideUIPanel(f) end)

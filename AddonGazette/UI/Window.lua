@@ -91,6 +91,91 @@ local function stopDrag(self)
     end
 end
 
+-- Draw the small signs and window outline without client-specific atlases.
+local function goldMark(button, x, y, width, height)
+    local mark = button:CreateTexture(nil, "ARTWORK")
+    mark:SetSize(width, height)
+    mark:SetPoint("CENTER", x, y)
+    mark:SetColorTexture(0.92, 0.77, 0.53, 1)
+end
+
+local function sizeControl(parent, key, width)
+    local group = CreateFrame("Frame", nil, parent)
+    group:SetSize(width + 44, 20)
+    group.key = key
+    local function adjust(button)
+        if button.target and button.target ~= NS.DB[key] then
+            NS.SetOption(key, button.target)
+        end
+    end
+    local function sign(side)
+        local button = UI.newsButton(group, 22, "", adjust)
+        button:SetHeight(20)
+        button:SetPoint(side)
+        button:SetMotionScriptsWhileDisabled(true)
+        goldMark(button, 0, 0, 10, 2)
+        if side == "RIGHT" then goldMark(button, 0, 0, 2, 10) end
+        return button
+    end
+    group.minus, group.plus = sign("LEFT"), sign("RIGHT")
+    local value = UI.newsButton(group, width, "", adjust)
+    group.value = value
+    value:SetHeight(20)
+    value:SetPoint("CENTER")
+    if key == "scale" then
+        value.label:ClearAllPoints()
+        value.label:SetPoint("CENTER", 9, 0)
+        goldMark(value, -20, 4, 14, 2)
+        goldMark(value, -20, -4.5, 14, 1)
+        goldMark(value, -26.5, 0, 1, 10)
+        goldMark(value, -13.5, 0, 1, 10)
+    end
+    return group
+end
+
+local function refreshSize(group)
+    local key, text = group.key, NS.SettingsText
+    local current = NS.DB[key]
+    -- Keep the saved preference visible even if the screen temporarily
+    -- limits the window. Show the effective percentage in the tooltip.
+    local actual = key == "scale" and math.floor(w:GetScale() * 100 + 0.5)
+    if group.current == current and group.actual == actual then return end
+    group.current, group.actual = current, actual
+    local smaller, default, larger = NS.OptionSteps(key)
+    local detail, caption
+    if key == "scale" then
+        current = math.floor(current * 100 + 0.5)
+        if actual < current then detail = text.fittedScale:format(actual) end
+        caption = current .. "%"
+    else
+        caption = "Aa " .. current
+    end
+    group.value:SetText(caption)
+    group.minus.target, group.value.target, group.plus.target = smaller, default, larger
+    local title = text[key].label:format(current)
+    local reset = key == "scale" and math.floor(default * 100 + 0.5) .. "%" or tostring(default)
+    local tip = text.sizeControls:format(reset)
+    for _, button in ipairs({group.minus, group.value, group.plus}) do
+        button:SetEnabled(button.target ~= nil)
+        button:SetAlpha(button.target and 1 or 0.35)
+        UI.setHelp(button, title, tip, detail)
+    end
+end
+
+local function createSizeControls(w)
+    -- Align with the native close button across all portrait templates. The
+    -- title is shared by every tab and stays clear of the varying footer.
+    local title = w.TitleContainer or w
+    w.windowScale = sizeControl(title, "scale", 64)
+    w.windowScale:SetPoint("RIGHT", w.CloseButton, "LEFT", -8, 0)
+    w.fontSize = sizeControl(title, "fontSize", 48)
+    w.fontSize:SetPoint("RIGHT", w.windowScale, "LEFT", -16, 0)
+    local divider = w.windowScale:CreateTexture(nil, "ARTWORK")
+    divider:SetSize(1, 12)
+    divider:SetPoint("RIGHT", w.windowScale, "LEFT", -8, 0)
+    divider:SetColorTexture(0.82, 0.64, 0.37, 0.6)
+end
+
 local function createTabs(w)
     for i, data in ipairs(UI.tabs) do
         local tab = UI.sideTab(w, data)
@@ -124,6 +209,7 @@ local function createWindow()
     w:SetScript("OnDragStop", stopDrag)
     w:HookScript("OnHide", stopDrag)
     if w.SetPortraitTextureRaw then w:SetPortraitTextureRaw(UI.media .. "AddonGazette.tga") end
+    createSizeControls(w)
     createTabs(w)
 
     local scroll = CreateFrame("ScrollFrame", "AddonGazetteScrollFrame", w, "ScrollFrameTemplate")
@@ -163,6 +249,8 @@ function UI.refresh(resetScroll)
     local news = state.view == "news"
     local reading = news or (state.view == "catalog" and state.addon ~= nil)
     UI.detachNews()
+    refreshSize(w.fontSize)
+    refreshSize(w.windowScale)
     UI.beginPage()
     if w.catalogPaper then w.catalogPaper:SetShown(index) end
     if w.catalogEdge then w.catalogEdge:SetShown(index) end

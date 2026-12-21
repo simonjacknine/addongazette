@@ -95,6 +95,56 @@ class ClientTests(unittest.TestCase):
                     end
                 """)
 
+    def test_title_bar_sizes_work_across_views_without_blizzard_settings(self):
+        for client in CLIENTS:
+            with self.subTest(client=client):
+                lua = session(client, "Settings=nil")
+                login(lua)
+                lua.execute("""
+                    local font,scale=w.fontSize,w.windowScale
+                    local function expect(size,percent)
+                        assert(font:IsShown() and scale:IsShown())
+                        assert(AddonGazetteDB.fontSize==size and AddonGazetteDB.scale==percent/100)
+                        assert(font.value:GetText():find(tostring(size),1,true))
+                        assert(scale.value:GetText()==percent.."%" and w:GetScale()==percent/100)
+                        assert(font.minus:IsEnabled()==(size>14) and font.plus:IsEnabled()==(size<18))
+                        assert(scale.minus:IsEnabled()==(percent>80) and scale.plus:IsEnabled()==(percent<120))
+                    end
+                    expect(14,100)
+                    combat=true
+                    click(font.plus)
+                    click(scale.minus)
+                    expect(16,90)
+                    selectView(2)
+                    click(font.plus)
+                    click(scale.minus)
+                    expect(18,80)
+                    click(font.plus)
+                    click(scale.minus)
+                    expect(18,80)
+                    selectView(3)
+                    click(font.minus)
+                    click(scale.value)
+                    expect(16,100)
+                    combat=false
+                    SlashCmdList.ADDONGAZETTE("demo")
+                    click(scale.plus)
+                    click(scale.plus)
+                    click(w.exitDemo)
+                    click(w.CloseButton)
+                    NS.Open("news")
+                    expect(16,120)
+                    UIParent.width=792
+                    dispatch("DISPLAY_SIZE_CHANGED")
+                    assert(w:GetScale()==0.75 and AddonGazetteDB.scale==1.2)
+                    UIParent.width=1920
+                    dispatch("UI_SCALE_CHANGED")
+                    expect(16,120)
+                    click(font.value)
+                    click(scale.value)
+                    expect(14,100)
+                """)
+
     def test_minimap_only_blocks_settings_in_combat_and_never_queues_them(self):
         for client in CLIENTS:
             for locale, keyword in (("enUS", "combat"), ("deDE", "Kampf")):

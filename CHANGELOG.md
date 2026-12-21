@@ -7,6 +7,10 @@ Addon versions use three numeric components. The provider API has its own versio
 
 ## [Unreleased]
 
+### Added
+
+- Adjust text size and window scale in the title bar on any tab. Click a value to reset it to its default.
+
 ## [1.5.0] - 2026-12-20
 
 ### Added

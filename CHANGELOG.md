@@ -7,6 +7,18 @@ Addon versions use three numeric components. The provider API has its own versio
 
 ## [Unreleased]
 
+## [1.5.2] - 2026-12-22
+
+headline: Compare versions without leaving the list
+
+### Changed
+
+- In Version overview, select an entry to expand its patch notes. You can keep several entries open and close each one separately.
+- You can preview up to two lines of each update. The text stays aligned when you expand it.
+- In Daily News and the catalog, headings and line spacing now adjust to your text size.
+- Consecutive changes of the same type share one label, such as “Fixed”.
+- If an addon omits the release date, “Imported on” tells you when Gazette received the patch notes.
+
 ## [1.5.1] - 2026-12-21
 
 ### Added

@@ -61,8 +61,10 @@ cleanup. Entering or leaving the demo clears Undo.
 
 Use **…** beside a release to mark it as read, clear the addon's unread updates
 or open **Version history**. In the **Addon Catalog**, choose **Version overview**
-to jump to one release. You can mark a version unread again from **…**.
-The footer in this view applies to that addon across all pages.
+to compare updates. Select an entry to expand its notes in place. Select it
+again to close just that entry. **Patch notes** returns to the full list.
+You can mark a version unread again from **…**. The footer applies to that
+addon across all pages.
 
 **Search** looks through your local, account-wide archive by addon name, version,
 headline or text. Filter by category, change type, subscription or unread status.
@@ -194,6 +196,8 @@ Build a standard ZIP from a changelog, an annotated tag or a published GitHub re
 
 Packaging by hand? [Import a changelog](https://simonjacknine.github.io/addongazette/#import)
 or [write notes](https://simonjacknine.github.io/addongazette/#write) and download the Lua file.
+
+For help with wording, see [Writing patch notes for players](docs/PATCH_NOTES_EDITOR.md).
 
 **Before publishing**, [check the ZIP](https://simonjacknine.github.io/addongazette/#check) and confirm your version in WoW.
 Then [add the player link or badge](https://simonjacknine.github.io/addongazette/#publish) to your CurseForge page or README.

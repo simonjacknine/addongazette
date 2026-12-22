@@ -245,20 +245,22 @@ local newsTitle = {color="#FFE2A0", gap=12}
 local newsLine = {color="#FAF0DB", gap=10}
 local newsLabel = {gap=5}
 
--- A line of ~40 em fits roughly 75 Latin characters. Leave authored block
--- alignments relative to their original full-width column. Window scaling
--- changes the displayed width even though the canvas stays 860 units wide.
-local function columns(release, inset)
+-- Version numbers and change types share the same space. At small scales
+-- their text stacks even though the canvas stays 860 units wide.
+function UI.readerIndent(inset)
     local available = width - inset - margin
-    local indent = 0
-    if release.kinds then
-        local gutter = 8 * UI.readerSize(13) + 12
-        if available * UI.window:GetScale() >= 660 and available - gutter >= 34 * NS.DB.fontSize then
-            indent = gutter
-        end
-    end
+    local gutter = 8 * UI.readerSize(13) + 12
+    if available * UI.window:GetScale() < 660 or available - gutter < 34 * NS.DB.fontSize then return 0 end
+    return gutter
+end
+
+-- The archive reserves the version column even for uncategorized notes.
+-- Daily News only needs the space for named change types.
+local function columns(release, inset, historyIndent)
+    local available = width - inset - margin
+    local indent = historyIndent or (release.kinds and UI.readerIndent(inset) or 0)
     local prose = math.min(available - indent, NS.DB.fontSize * 40)
-    if release.blocks and not release.blocks[1].markdown then prose = available end
+    if release.blocks and not release.blocks[1].markdown then prose = available - indent end
     return available, indent, prose
 end
 
@@ -275,11 +277,13 @@ local function newsTag(kind)
     return kind.symbol .. " " .. L(label)
 end
 
-function UI.newsBody(release, inset, query)
-    local available, indent, prose = columns(release, inset)
+function UI.newsBody(release, inset, query, historyIndent)
+    local available, indent, prose = columns(release, inset, historyIndent)
     local c = UI.window.content
     if release.headline then
-        UI.text(NS.Highlight(release.headline, query), {size=UI.readerSize(19)}, inset, available, newsTitle)
+        local offset = historyIndent or 0
+        UI.text(NS.Highlight(release.headline, query), {size=UI.readerSize(19)},
+            inset + offset, available - offset, newsTitle)
     end
     for i, line in ipairs(release.lines) do
         local kind = startsGroup(release.kinds, i)
@@ -297,7 +301,12 @@ function UI.newsBody(release, inset, query)
         if style and style.markdown and (not query or value == safe(line)) then
             value = NS.MarkdownText(style.markdown)
         end
-        UI.text(value, style, inset + indent, prose, newsLine)
+        -- Keep intentional block alignment relative to the full page.
+        if style and (style.align == "center" or style.align == "right") then
+            UI.text(value, style, inset, available, newsLine)
+        else
+            UI.text(value, style, inset + indent, prose, newsLine)
+        end
         if labelBottom then c.offset = math.max(c.offset, labelBottom) end
     end
 end

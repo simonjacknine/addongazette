@@ -1445,7 +1445,7 @@ class ClientTests(unittest.TestCase):
                             assert(c.labels[3].size==13+delta and c.labels[4].size==19+delta)
                             assert(c.labels[5].size==13+delta and c.labels[6].size==size)
                             assert(c.labels[6].text:find("Gamepad") and c.labels[6].width<=40*size)
-                            assert(c.labels[5].point[4]==c.labels[4].point[4] and c.labels[7].text=="Release 6")
+                            assert(c.labels[4].point[4]==c.labels[6].point[4] and c.labels[7].text=="Release 6")
                             assert(c.foldCount==5 and first.row.expanded and first.more:IsShown())
                             assert(first.title.size==14+delta and first.detail.size==12+delta)
                             assert(not first.detail.text:find(GetLocale()) and not first.preview:IsShown())
@@ -1460,9 +1460,17 @@ class ClientTests(unittest.TestCase):
                         assert(c.labels[4].text=="Release 6" and NS.NewsCount()==8)
                         click(w.overview)
                         assert(c.foldCount==7 and c.labelCount==3)
+                        local caption=w.overview:GetText()
                         click(c.folds[2])
-                        assert(c.foldCount==1 and not w.approve:IsShown() and c.labels[4].text=="Release 6")
-                        click(w.back)
+                        assert(c.foldCount==7 and w.overview:GetText()==caption,
+                            "opening a preview left the version overview")
+                        assert(c.folds[1].preview:IsShown() and not c.folds[2].preview:IsShown())
+                        assert(c.folds[3].preview:IsShown() and c.labels[4].text=="Release 6")
+                        assert(w.approve:IsShown() and NS.NewsCount()==8)
+                        click(c.folds[2])
+                        assert(c.foldCount==7 and c.labelCount==3 and c.folds[2].preview:IsShown(),
+                            "closing a preview left only the selected version")
+                        assert(w.overview:GetText()==caption and NS.NewsCount()==8)
                         click(w.overview)
                         assert(not first.row.expanded and w.scroll:GetVerticalScroll()==18)
                         openMenu(first.more)[1].action()
@@ -1500,6 +1508,60 @@ class ClientTests(unittest.TestCase):
                         assert(c.folds[1].logo:IsShown() and not c.folds[1].row.history)
                     """)
 
+    def test_history_preview_and_expanded_notes_share_the_same_left_edge(self):
+        for client in CLIENTS:
+            with self.subTest(client=client):
+                lua = session(client)
+                login(lua)
+                lua.execute("""
+                    mockWrap=true
+                    local ui,c=NS.UI,w.content
+                    local changes={id=1,version="1.9.17",date="2026-12-21",headline="Tracking",
+                        kinds={"changed","changed","fixed"},lines={string.rep("RareScanner ",20),"B","C"}}
+                    local plain={id=2,version="1.9.18",lines={"Questie"}}
+                    local markdown={id=3,version="1.9.19",lines={"Maps"},blocks={{markdown="Maps"}}}
+                    local styled={id=4,version="1.9.20",lines={"Note","Right","Center"},
+                        blocks={{size=16},{align="right"},{align="center"}}}
+                    local function draw(expanded)
+                        ui.beginPage()
+                        for _,r in ipairs({changes,plain,markdown,styled}) do
+                            ui.historyRow("Next",r,expanded)
+                        end
+                        ui.endPage()
+                    end
+                    for _,size in ipairs({10,12,14,16,18}) do
+                        NS.SetOption("fontSize",size)
+                        for _,scale in ipairs({1,0.8,0.9,1.1,1.2}) do
+                            NS.SetOption("scale",scale)
+                            draw(false)
+                            local first=c.folds[1]
+                            local versionX=first.point[4]+first.title.point[2]
+                            local previewX=first.point[4]+first.preview.point[2]
+                            for _,row in ipairs(c.folds) do
+                                if row:IsShown() then
+                                    assert(row.point[4]+row.preview.point[2]==previewX)
+                                    if scale==0.8 then
+                                        assert(previewX==versionX)
+                                        local gap=row.title.point[3]-row.preview.point[3]
+                                        assert(gap>(row.title:GetStringHeight()+row.preview:GetStringHeight())/2)
+                                    else
+                                        assert(versionX+row.title.width<previewX)
+                                    end
+                                end
+                            end
+                            draw(true)
+                            for _,i in ipairs({1,3,4,6,7,8,9}) do
+                                local line=c.labels[i]
+                                assert(line.point[4]==previewX and line.align=="LEFT",
+                                    line.text.." moved when expanding at "..size.." / "..scale)
+                                assert(line.point[4]+line.width<=ui.contentWidth)
+                            end
+                            assert(c.labels[2].point[4]==versionX and c.labels[5].point[4]==versionX)
+                            assert(c.labels[10].align=="RIGHT" and c.labels[11].align=="CENTER")
+                        end
+                    end
+                """)
+
     def test_version_overview_uses_two_lines_and_distinguishes_import_dates(self):
         for client in CLIENTS:
             for locale in ("enUS", "deDE"):
@@ -1521,7 +1583,7 @@ class ClientTests(unittest.TestCase):
                             NS.SetOption("fontSize",size)
                             ui.beginPage()
                             for _,release in ipairs({old,dup,long}) do
-                                ui.historyRow("Atlas",release,false,true)
+                                ui.historyRow("Atlas",release,false)
                             end
                             ui.endPage()
                             local first,second,third=unpack(c.folds,1,3)

@@ -1,9 +1,9 @@
-# Addon Gazette 1.5.1 · Provider API v1.1
+# Addon Gazette 1.5.2 · Provider API v1.1
 
 Publish patch notes with the addon you already ship. Gazette reads them locally
 and gives players a searchable archive and an opt-in news feed.
 
-The [1.5.1 reader](../README.md#install) targets Retail, Classic Era (including
+The [1.5.2 reader](../README.md#install) targets Retail, Classic Era (including
 Hardcore), Burning Crusade Classic Anniversary, Mists of Pandaria Classic and
 WoW Forever. The same API accepts schemas `1` and `1.1` on all five clients.
 Keep your addon's own Interface values. List `GazetteProvider.lua` exactly once
@@ -218,8 +218,9 @@ still has searchable patch notes.
 ### Reading, display and retention
 
 - The catalog opens five releases at a time by default. Page size changes
-  presentation only. The version overview and search provide direct access
-  to every retained release.
+  presentation only. **Version overview** shows up to two lines from the
+  headline and first note. Players can expand several versions in place.
+  A search result opens the matching release on its own.
 - Daily News groups eligible unread releases from subscribed, registered
   providers in one scrollable list. The highest eligible unread ID leads
   each group. Its date determines group order. Earlier releases expand

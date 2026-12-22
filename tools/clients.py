@@ -21,7 +21,7 @@ class Client(NamedTuple):
         return f"{major}{minor:02}{patch:02}"
 
 
-# Blizzard live feeds, 2026-12-15. Hardcore uses the Era installation.
+# Blizzard live feeds, 2026-12-22. Hardcore uses the Era installation.
 # CurseForge gameVersionTypeID values (not game versions or Interface numbers):
 # https://github.com/BigWigsMods/packager/blob/8b152ed271e91433e57db540a0a333c818b18402/release.sh#L2903-L2910
 FOREVER_16001 = Client("WoW Forever", "wowf", "1.60.1.71346", "_forever_", 88568)
@@ -29,8 +29,8 @@ CLIENTS = (
     Client("Classic Era / Hardcore", "wow_classic_era", "1.15.9.71313", "_classic_era_", 67408),
     Client("Burning Crusade Classic Anniversary", "wow_anniversary", "2.5.6.71321", "_anniversary_", 73246),
     Client("Mists of Pandaria Classic", "wow_classic", "5.5.4.71317", "_classic_", 79434),
-    FOREVER_16001._replace(build="1.60.1.71427"),
-    Client("Retail", "wow", "12.1.7.71423", "_retail_", 517),
+    FOREVER_16001._replace(build="1.60.1.71542"),
+    Client("Retail", "wow", "12.1.7.71586", "_retail_", 517),
 )
 
 

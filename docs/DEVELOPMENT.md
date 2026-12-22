@@ -81,12 +81,18 @@ and radio buttons show that preference even when individual rows are toggled.
 Automatic chooses a layout once per opening, based on unread releases
 across subscribed addons. A saved 1.0 collapse preference becomes
 **Collapse all**. The former latest-only filter becomes **Automatic**.
-Catalog history renders one page at a time with all versions initially open.
+Catalog history renders one page at a time. **Patch notes** starts with all
+versions open. **Version overview** starts with all previews collapsed.
+Clicking a version toggles its notes in place, keeping the other rows, page
+and scroll position. Only a search hit opens a single release on its own.
 Folded rows keep version and date on opposite edges. The two-line preview
 uses the original headline and first line, omitting a duplicated headline.
+The preview, expanded headline and left-aligned text share one edge.
+In compact windows the preview starts below the version number.
 The date is marked as an import date when no publication date was supplied.
-Back restores the page, folded release IDs and scroll position. The history
-footer uses the selected addon's unread archive across all pages, including
+Returning to **Patch notes** restores the previous page, expanded rows and
+scroll position. The history footer uses the selected addon's unread
+archive across all pages, including
 versions above the installed version after a downgrade.
 Bulk actions check the exact records again on click. They apply immediately
 and keep the last change available for Undo.
@@ -110,7 +116,8 @@ Keep earlier entries intact. This module runs during Gazette startup.
 The [starter](../examples/Basic/GazetteProvider.lua) supports independent addons
 that may load before or after Gazette.
 
-Keep the in-game notes and the release draft short. Tell players what
+Use the [patch notes editor](PATCH_NOTES_EDITOR.md) to review the in-game
+notes and the release draft. Keep both short. Tell players what
 changed and where to find or disable a new feature. Leave implementation
 details and animation sequences in the development guide. Document workflow
 and API changes in the relevant guides for addon authors.
@@ -210,13 +217,13 @@ addon and lifetime partner downloads appear below the results.
 and publisher. Check Blizzard's live feeds before shipping. The links below
 use the US endpoint, which includes rows for other regions.
 
-| Target | Product | Build checked 2026-12-17 | Interface | CurseForge type |
+| Target | Product | Build checked 2026-12-22 | Interface | CurseForge type |
 | --- | --- | --- | --- | --- |
-| Retail | [wow](https://us.version.battle.net/v2/products/wow/versions) | 12.1.7.71423 | 120107 | 517 |
+| Retail | [wow](https://us.version.battle.net/v2/products/wow/versions) | 12.1.7.71586 | 120107 | 517 |
 | Classic Era and Hardcore | [wow_classic_era](https://us.version.battle.net/v2/products/wow_classic_era/versions) | 1.15.9.71313 | 11509 | 67408 |
 | Burning Crusade Classic Anniversary | [wow_anniversary](https://us.version.battle.net/v2/products/wow_anniversary/versions) | 2.5.6.71321 | 20506 | 73246 |
 | Mists of Pandaria Classic | [wow_classic](https://us.version.battle.net/v2/products/wow_classic/versions) | 5.5.4.71317 | 50504 | 79434 |
-| WoW Forever | [wowf](https://us.version.battle.net/v2/products/wowf/versions) | 1.60.1.71427 | 16001 | 88568 |
+| WoW Forever | [wowf](https://us.version.battle.net/v2/products/wowf/versions) | 1.60.1.71542 | 16001 | 88568 |
 
 Confirm the build and fourth return value of `/dump GetBuildInfo()` on each live
 client. A build-only change may keep the same Interface. When changing targets,
@@ -366,9 +373,10 @@ beta clients are out of scope.
 - Subscribe with the star or text button, search by type, open a result and go back. Switch
   pages and verify the previous position. Check collapse, read and undo.
 - Open a catalog card. Check **Subscribed** for mute and pause. Fold a
-  release, open **Version overview**, pick a version and return. Verify the
-  folded release stays closed. Confirm the footer action leaves other addons
-  unread, then undo it.
+  release, open **Version overview** and expand two previews. Close one and
+  verify the other stays open and all versions on that page remain listed.
+  Select **Patch notes** and check the original folded release stays closed.
+  Confirm the footer action leaves other addons unread, then undo it.
 - In demo Daily News, verify 30 unread updates across 15 groups. Expand
   **Quest Atlas** and its four earlier updates. A sixth, already read
   release is available through version history. Use Back, scroll by

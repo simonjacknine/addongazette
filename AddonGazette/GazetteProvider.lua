@@ -12,6 +12,27 @@ function NS.RegisterGazette()
     -- Add new releases first. Keep published IDs and translations together.
     local releases = {
         {
+            id=1005002, version="1.5.2", date="2026-12-22",
+            headline=german and "Versionen direkt in der Liste vergleichen" or "Compare versions without leaving the list",
+            changes={
+                change("changed",
+                    "In Version overview, select an entry to expand its patch notes. You can keep several entries open and close each one separately.",
+                    "Wähle in der Versionsübersicht einen Eintrag aus, um seine Patchnotes aufzuklappen. Du kannst mehrere Einträge offen lassen und einzeln schließen."),
+                change("changed",
+                    "You can preview up to two lines of each update. The text stays aligned when you expand it.",
+                    "Die Vorschau zeigt bis zu zwei Zeilen und beginnt am selben linken Rand wie die aufgeklappten Patchnotes."),
+                change("changed",
+                    "In Daily News and the catalog, headings and line spacing now adjust to your text size.",
+                    "In den Tagesmeldungen und im Katalog passen sich Überschriften und Zeilenabstände deiner Schriftgröße an."),
+                change("changed",
+                    "Consecutive changes of the same type share one label, such as “Fixed”.",
+                    "Aufeinanderfolgende Änderungen desselben Typs stehen unter einer gemeinsamen Bezeichnung wie „Behoben“."),
+                change("changed",
+                    "If an addon omits the release date, “Imported on” tells you when Gazette received the patch notes.",
+                    "Fehlt das Veröffentlichungsdatum, zeigt „Importiert am“, wann Gazette die Patchnotes übernommen hat."),
+            },
+        },
+        {
             id=1005001, version="1.5.1", date="2026-12-21",
             headline=german and "Schriftgröße, Fenstergröße und Öffnungsanimation" or "Text size, window scale and opening animation",
             changes={

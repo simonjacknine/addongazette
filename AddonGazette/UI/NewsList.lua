@@ -265,14 +265,12 @@ end
 
 -- Leave version and date on stable edges. Unread sits below the date
 -- so it never pushes the date to the left.
-function UI.historyRow(name, release, expanded, overview, query)
-    local row = {history=true, overview=overview, group={name=name}, release=release,
+function UI.historyRow(name, release, expanded, query)
+    local row = {history=true, group={name=name}, release=release,
         key=name .. ":version:" .. release.id, expanded=expanded}
     local b, width = bindRow(row)
-    b.indicator:SetPoint("LEFT", 0, 0)
     b.title:SetFont(file, UI.readerSize(14), flags)
     b.title:SetTextColor(unpack(gold))
-    b.title:SetPoint("LEFT", 20, 0)
     local version = NS.Highlight(release.version, query)
     if release.yanked then
         version = "|cffff8080[" .. L("Withdrawn") .. "]|r" .. (expanded and " " or "\n") .. version
@@ -294,22 +292,34 @@ function UI.historyRow(name, release, expanded, overview, query)
         dateWidth = math.max(dateWidth, math.ceil(b.count:GetStringWidth()))
     end
 
+    -- Version and change type share a column, as do the preview and its notes.
+    local indent = UI.readerIndent(inset)
     local room = width - 20 - 4 - dateWidth - 12
-    local versionWidth = expanded and room or UI.readerSize(14) * 9
-    b.title:SetWidth(versionWidth)
-    local height = math.max(metaHeight, math.ceil(b.title:GetStringHeight()))
+    b.title:SetWidth(not expanded and indent > 0 and indent - 12 or room)
+    local titleHeight = math.ceil(b.title:GetStringHeight())
+    local height, titleY = math.max(metaHeight, titleHeight), 0
     if not expanded then
-        b.preview:SetPoint("LEFT", 20 + versionWidth + 12, 0)
-        b.preview:SetWidth(room - versionWidth - 12)
+        b.preview:SetWidth(room - indent)
         b.preview:SetText(historyPreview(release, query))
-        height = math.max(height, math.ceil(b.preview:GetStringHeight()))
+        local previewHeight = math.ceil(b.preview:GetStringHeight())
+        local previewY = 0
+        if indent == 0 then
+            -- In compact windows stack the preview below the version.
+            titleY, previewY = (previewHeight + 3) / 2, -(titleHeight + 3) / 2
+            height = math.max(metaHeight, titleHeight + 3 + previewHeight)
+        else
+            height = math.max(height, previewHeight)
+        end
+        b.preview:SetPoint("LEFT", 20 + indent, previewY)
     end
+    b.indicator:SetPoint("LEFT", 0, titleY)
+    b.title:SetPoint("LEFT", 20, titleY)
     local hitHeight = math.max(30, height + 10)
     b:SetHeight(hitHeight)
     b:Show()
     local c = UI.window.content
     c.offset = c.offset + hitHeight + (expanded and 6 or 2)
-    if expanded then UI.newsBody(release, inset, query) end
+    if expanded then UI.newsBody(release, inset, query, indent) end
 end
 
 -- Only bind and measure rows inside the viewport and its overscan.

@@ -273,9 +273,8 @@ local errors = {
 function UI.toggleHistoryRow(row)
     local name, release = row.group.name, row.release
     if name ~= state.addon or NS.GetRelease(name, release.id) ~= release then return UI.refresh() end
-    if row.overview then return UI.navigate("catalog", name, release, true) end
-    state.folded = state.folded or {}
-    state.folded[release.id] = row.expanded or nil
+    state.expandedVersions = state.expandedVersions or {}
+    state.expandedVersions[release.id] = not row.expanded
     UI.refresh()
 end
 
@@ -316,7 +315,7 @@ end
 function UI.drawCatalog()
     local name, w = state.addon, UI.window
     if not name then return indexView() end
-    local overview = state.versions and not state.releaseId
+    local overview = state.versions
     local subscribed = NS.IsSubscribed(name)
     w.back:Show()
     w.overview:Show()
@@ -329,12 +328,12 @@ function UI.drawCatalog()
     profileHeading(name, w)
     UI.divider()
 
-    -- Open the complete page for reading. Only the version index starts
-    -- collapsed and links directly to the chosen release.
+    -- Both views expand in place. Only search hits open an isolated release.
     local function showRelease(release)
         if not overview and w.content.foldCount > 0 then UI.divider() end
-        local folded = state.folded and state.folded[release.id]
-        UI.historyRow(name, release, not overview and not folded, overview, state.releaseId and state.highlight)
+        local expanded = state.expandedVersions and state.expandedVersions[release.id]
+        if expanded == nil then expanded = not overview end
+        UI.historyRow(name, release, expanded, state.releaseId and state.highlight)
     end
     if state.releaseId then
         showRelease(NS.GetRelease(name, state.releaseId))

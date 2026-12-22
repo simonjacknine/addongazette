@@ -1,0 +1,230 @@
+"""Public GitHub discovery. Only validated identifiers enter URLs and reports."""
+
+import hashlib
+import json
+import os
+import re
+import subprocess
+import time
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from urllib.parse import quote, urlencode, urlsplit
+from urllib.request import HTTPRedirectHandler, Request, build_opener
+
+if __package__:
+    from . import directory
+else:
+    import directory
+
+
+class GitHubError(Exception):
+    """Only locally generated diagnostics are safe to show in the job summary."""
+
+
+class CodeSearchDenied(GitHubError):
+    """The built-in Actions token may lack access to the code index."""
+
+
+def github(endpoint):
+    """Retry transient errors once. Never echo CLI output or pass the CurseForge key."""
+    env = os.environ.copy()
+    env.pop("CURSEFORGE_API_KEY", None)
+    for attempt in range(2):
+        try:
+            result = subprocess.run(
+                ["gh", "api", "--method", "GET", endpoint], capture_output=True,
+                timeout=20, env=env,
+            )
+        except subprocess.TimeoutExpired:
+            reason = "request timed out"
+        except OSError:
+            raise GitHubError("GitHub CLI unavailable") from None
+        else:
+            if result.returncode == 0:
+                try:
+                    data = json.loads(result.stdout)
+                except ValueError:
+                    raise GitHubError("invalid JSON response") from None
+                if not isinstance(data, (dict, list)):
+                    raise GitHubError("unexpected response")
+                if not isinstance(data, dict) or not data.get("incomplete_results"):
+                    return data
+                reason = "incomplete search results"
+            else:
+                status = re.search(rb"HTTP (\d{3})", result.stderr)
+                code = int(status[1]) if status else None
+                if code == 429 or b"rate limit" in result.stderr.lower():
+                    if attempt:
+                        raise GitHubError("rate limit exceeded after retry")
+                    print("GitHub rate limit. Retrying once after 65 seconds.", flush=True)
+                    time.sleep(65)
+                    continue
+                if code == 403 and endpoint.startswith("search/code?") and (
+                    b"not accessible by integration" in result.stderr.lower()
+                ):
+                    raise CodeSearchDenied("HTTP 403 for the Actions integration")
+                reason = f"HTTP {code}" if code else "GitHub CLI request failed"
+                if code and code < 500:
+                    raise GitHubError(reason)
+        if not attempt:
+            time.sleep(2)
+    raise GitHubError(reason)
+
+
+def known_repositories(projects):
+    known = {"simonjacknine/addongazette"}
+    known.update(record["github"]["repository"].lower() for p in projects
+                 for _, record in directory.checks(p) if "github" in record)
+    return known
+
+
+WATCH = Path(__file__).with_name("directory_watch.json")
+
+
+def watchlist(projects, known):
+    """Stop watching as soon as the folder or repo has a directory record."""
+    folders = {item["folder"].lower() for item in projects}
+    watch = set()
+    for repo, folder in json.loads(WATCH.read_text(encoding="utf-8")).items():
+        if not re.fullmatch(directory.REPO, repo) or not re.fullmatch(r"!*\w[\w-]*", folder, re.ASCII):
+            raise ValueError("Invalid directory watch entry")
+        name = repo.lower()
+        if folder.lower() in folders:
+            known.add(name)
+        elif name not in known:
+            watch.add(name)
+    return watch
+
+
+def eligible(repo):
+    return (repo["private"] is False and repo["fork"] is False and not repo.get("archived")
+            and re.fullmatch(directory.REPO, repo["full_name"]))
+
+
+def candidate(kind, hit):
+    if kind in {"issues", "commits"}:
+        text = (hit["title"] + " " + (hit.get("body") or "")
+                if kind == "issues" else hit["commit"]["message"])
+        if not re.search(r"addon[-_ ]?gazette|gazetteprovider", text, re.I):
+            return None
+    if kind == "issues":
+        # Search returns only a repo URL. Verify visibility and fork status before reporting.
+        match = re.fullmatch(r"https://api\.github\.com/repos/(" + directory.REPO + ")", hit["repository_url"])
+        return match[1] if match and "pull_request" in hit else None
+    if kind == "code" and re.search(
+        r"(^|/)(examples?|tests?|demo|fixtures?)/", hit["path"], re.I
+    ):
+        return None
+    repo = hit if kind == "repositories" else hit["repository"]
+    if eligible(repo):
+        return repo["full_name"]
+    return None
+
+
+def search(known, report, errors, deadline=None):
+    """Keep good results even when a different query is unavailable."""
+    since = (datetime.now(timezone.utc) - timedelta(days=30)).date()
+    terms = ['"Addon Gazette"', '"AddonGazette"', '"simonjacknine/addongazette"', '"GazetteProvider.lua"']
+    sources = {
+        "commits": ("Commits", [
+            f"{term} committer-date:>={since} is:public" for term in terms
+        ]),
+        "issues": ("PRs", [
+            f"{term} is:pr in:title,body updated:>={since} is:public" for term in terms
+        ]),
+        "repositories": ("README", [
+            '"Addon Gazette" in:readme language:Lua is:public',
+            '"AddonGazette" in:readme is:public',
+        ]),
+        "code": ("Code", [
+            '"AddonGazettePendingV1" extension:lua',
+            '"X-AddonGazette" extension:toc',
+            '"simonjacknine/addongazette" extension:yml',
+            '"simonjacknine/addongazette" extension:yaml',
+        ]),
+    }
+    found = {}
+    for kind, (label, queries) in sources.items():
+        completed = 0
+        for query in queries:
+            try:
+                if deadline and time.monotonic() >= deadline:
+                    raise GitHubError("time budget exceeded")
+                data = github("search/" + kind + "?" + urlencode({"q": query, "per_page": 100}))
+                if not isinstance(data, dict) or not isinstance(data.get("items"), list):
+                    raise GitHubError("missing search results")
+                for hit in data["items"]:
+                    name = candidate(kind, hit)
+                    if name and name.lower() not in known:
+                        found.setdefault(name.lower(), set()).add(label)
+                completed += 1
+            except (GitHubError, KeyError, TypeError) as exc:
+                if isinstance(exc, CodeSearchDenied) and os.getenv("DIRECTORY_BUILTIN_TOKEN") == "true":
+                    print("::warning::GitHub code search denied to the Actions token. Public metadata search remains enabled.")
+                    report.append("- Code index denied to the Actions token (HTTP 403). "
+                                  "Using public metadata. Set DIRECTORY_GITHUB_TOKEN to enable code search.")
+                    break
+                reason = str(exc) if isinstance(exc, GitHubError) else "invalid search result"
+                errors.append(f"GitHub {label} query {completed + 1} failed ({reason}).")
+                break
+        report.append(f"- GitHub {label} · {completed}/{len(queries)} queries complete")
+    return found
+
+
+def latest_releases(name):
+    """Select by publication date. A new preview must not hide a stable build."""
+    repo = github(f"repos/{name}")
+    if not eligible(repo) or repo["full_name"].lower() != name:
+        return None
+    data = github(f"repos/{name}/releases?per_page=30")
+    if not isinstance(data, list):
+        raise GitHubError("missing release list")
+    published = [r for r in data if not r["draft"] and r["published_at"]]
+    stable = max((r for r in published if not r["prerelease"]),
+                 key=lambda r: r["published_at"], default=None)
+    latest = max(published, key=lambda r: r["published_at"], default=None)
+    selected = [stable] if stable else []
+    if latest and latest["prerelease"]:
+        selected.append(latest)
+    return selected
+
+
+def release_link(name, release):
+    tag = release["tag_name"]
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.+-]{0,127}", tag):
+        return f"[release](https://github.com/{name}/releases)"
+    return f"[{tag}](https://github.com/{name}/releases/tag/{quote(tag)})"
+
+
+class ReleaseRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        parsed = urlsplit(newurl)
+        if parsed.scheme != "https" or parsed.netloc not in {
+            "github.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com",
+        }:
+            raise GitHubError("unexpected release download host")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def asset_key(repo, asset):
+    # Replacements under the same tag must be checked again.
+    identity = [2, repo, asset["id"], asset["size"], asset["updated_at"], asset.get("digest")]
+    return hashlib.sha256(json.dumps(identity).encode()).hexdigest()
+
+
+def download(repo, release, asset, limit):
+    """Use only the public GitHub download, with no API credentials."""
+    tag, filename = release["tag_name"], asset["name"]
+    if not (0 < asset["size"] <= limit and tag not in ("", ".", "..")
+            and "/" not in filename and "\\" not in filename):
+        raise GitHubError("invalid release asset")
+    url = f"https://github.com/{repo}/releases/download/{quote(tag, safe='')}/{quote(filename, safe='')}"
+    request = Request(url, headers={"User-Agent": "AddonGazette-directory/1.0"})
+    with build_opener(ReleaseRedirect()).open(request, timeout=20) as response:
+        payload = response.read(limit + 1)
+    if len(payload) != asset["size"]:
+        raise GitHubError("download size mismatch")
+    digest = "sha256:" + hashlib.sha256(payload).hexdigest()
+    if asset.get("digest") and digest != asset["digest"]:
+        raise GitHubError("SHA-256 mismatch")
+    return payload

@@ -25,14 +25,48 @@ class CodeSearchDenied(GitHubError):
     """The built-in Actions token may lack access to the code index."""
 
 
-def github(endpoint):
-    """Retry transient errors once. Never echo CLI output or pass the CurseForge key."""
+def api_response(output):
+    """Split gh --include output without logging request or response data."""
+    if not output.startswith(b"HTTP/"):
+        return {}, output
+    parts = re.split(rb"\r?\n\r?\n", output, maxsplit=1)
+    head, body = parts if len(parts) == 2 else (output, b"")
+    headers = {}
+    for line in head.splitlines()[1:]:
+        key, _, value = line.partition(b":")
+        if value.strip().isdigit() and len(value.strip()) <= 12:
+            headers[key.lower()] = int(value)
+    return headers, body
+
+
+def rate_delay(headers, attempt):
+    # Respect the server's clock window and allow for rounding to whole seconds.
+    if b"retry-after" in headers:
+        return headers[b"retry-after"] + 1
+    if headers.get(b"x-ratelimit-remaining") == 0:
+        remaining = headers.get(b"x-ratelimit-reset", 0) - int(time.time())
+        if remaining > 0:
+            return remaining + 2
+    return 65 * (2 ** attempt)
+
+
+def github(endpoint, *, deadline=None):
+    """Pace search separately from release metadata. Never echo CLI output."""
     env = os.environ.copy()
     env.pop("CURSEFORGE_API_KEY", None)
-    for attempt in range(2):
+    search = endpoint.startswith("search/")
+    category = endpoint.partition("?")[0] if search else "release metadata"
+    if search and deadline is not None:
+        # Keep general search below 10 requests/minute and spread out the code index.
+        spacing = 15 if category == "search/code" else 6.5
+        if time.monotonic() + spacing >= deadline:
+            raise GitHubError("time budget exceeded")
+        time.sleep(spacing)
+    max_retries = 2 if search else 1
+    for attempt in range(max_retries + 1):
         try:
             result = subprocess.run(
-                ["gh", "api", "--method", "GET", endpoint], capture_output=True,
+                ["gh", "api", "--include", "--method", "GET", endpoint], capture_output=True,
                 timeout=20, env=env,
             )
         except subprocess.TimeoutExpired:
@@ -40,9 +74,10 @@ def github(endpoint):
         except OSError:
             raise GitHubError("GitHub CLI unavailable") from None
         else:
+            headers, body = api_response(result.stdout)
             if result.returncode == 0:
                 try:
-                    data = json.loads(result.stdout)
+                    data = json.loads(body)
                 except ValueError:
                     raise GitHubError("invalid JSON response") from None
                 if not isinstance(data, (dict, list)):
@@ -51,23 +86,30 @@ def github(endpoint):
                     return data
                 reason = "incomplete search results"
             else:
-                status = re.search(rb"HTTP (\d{3})", result.stderr)
+                status = re.search(rb"HTTP(?:/[0-9.]+)? (\d{3})", result.stderr)
+                if not status:
+                    status = re.match(rb"HTTP/[0-9.]+ (\d{3})", result.stdout)
                 code = int(status[1]) if status else None
-                if code == 429 or b"rate limit" in result.stderr.lower():
-                    if attempt:
+                if (code == 429 or b"rate limit" in result.stderr.lower()
+                        or code == 403 and (b"retry-after" in headers or headers.get(b"x-ratelimit-remaining") == 0)):
+                    if attempt == max_retries:
                         raise GitHubError("rate limit exceeded after retry")
-                    print("GitHub rate limit. Retrying once after 65 seconds.", flush=True)
-                    time.sleep(65)
+                    delay = rate_delay(headers, attempt)
+                    if delay > 180 or (deadline is not None and time.monotonic() + delay >= deadline):
+                        raise GitHubError("rate limit wait exceeds time budget")
+                    print(f"GitHub {category} rate limit. Retrying in {delay} seconds.", flush=True)
+                    time.sleep(delay)
                     continue
-                if code == 403 and endpoint.startswith("search/code?") and (
+                if code == 403 and category == "search/code" and (
                     b"not accessible by integration" in result.stderr.lower()
                 ):
                     raise CodeSearchDenied("HTTP 403 for the Actions integration")
                 reason = f"HTTP {code}" if code else "GitHub CLI request failed"
                 if code and code < 500:
                     raise GitHubError(reason)
-        if not attempt:
-            time.sleep(2)
+        if attempt:
+            break
+        time.sleep(2)
     raise GitHubError(reason)
 
 
@@ -150,7 +192,8 @@ def search(known, report, errors, deadline=None):
             try:
                 if deadline and time.monotonic() >= deadline:
                     raise GitHubError("time budget exceeded")
-                data = github("search/" + kind + "?" + urlencode({"q": query, "per_page": 100}))
+                endpoint = "search/" + kind + "?" + urlencode({"q": query, "per_page": 100})
+                data = github(endpoint, deadline=deadline)
                 if not isinstance(data, dict) or not isinstance(data.get("items"), list):
                     raise GitHubError("missing search results")
                 for hit in data["items"]:

@@ -587,7 +587,7 @@ class DirectoryAudit(unittest.TestCase):
             hit("author/sample"),
         ]
 
-        def respond(endpoint):
+        def respond(endpoint, **kwargs):
             return {"items": results if endpoint.startswith("search/code?") else []}
 
         with patch.object(discovery, "github", side_effect=respond):
@@ -595,7 +595,7 @@ class DirectoryAudit(unittest.TestCase):
             self.assertEqual(discovery.search(known, [], []), {"user/real": {"Code"}})
 
     def test_builtin_token_denied_uses_public_search(self):
-        def respond(endpoint):
+        def respond(endpoint, **kwargs):
             if endpoint.startswith("search/code?"):
                 raise discovery.CodeSearchDenied("HTTP 403")
             hit = {"full_name": "User/Addon", "private": False, "fork": False}
@@ -645,7 +645,7 @@ class DirectoryAudit(unittest.TestCase):
             gh.assert_called_once()
 
     def test_commits_and_prs_are_independent_case_insensitive_signals(self):
-        def respond(endpoint):
+        def respond(endpoint, **kwargs):
             if endpoint.startswith("search/commits?"):
                 return {"items": [{
                     "repository": {"full_name": "User/MyAddon", "fork": False, "private": False},
@@ -769,7 +769,7 @@ class DirectoryAudit(unittest.TestCase):
             self.assertNotIn("Incomplete discovery", contents)
 
     def test_partial_outage_keeps_working_sources_and_fails_after_reporting(self):
-        def respond(endpoint):
+        def respond(endpoint, **kwargs):
             if "commits?" in endpoint:
                 raise discovery.GitHubError("rate limit exceeded")
             return {"items": []}
@@ -817,7 +817,7 @@ class DirectoryAudit(unittest.TestCase):
         failure = discovery.subprocess.CompletedProcess([], 1, b"", b"gh: rate limit exceeded (HTTP 403)")
         success = discovery.subprocess.CompletedProcess([], 0, b'{"items":[]}', b"")
         with (
-            patch.object(discovery.subprocess, "run", side_effect=[failure, success, failure, failure]),
+            patch.object(discovery.subprocess, "run", side_effect=[failure, success, failure, failure, failure]),
             patch.object(discovery.time, "sleep") as pause,
             patch("sys.stdout", new_callable=io.StringIO),
         ):
@@ -825,4 +825,38 @@ class DirectoryAudit(unittest.TestCase):
             pause.assert_called_once_with(65)
             with self.assertRaisesRegex(discovery.GitHubError, "rate limit exceeded after retry"):
                 discovery.github("search/code?q=test")
-            self.assertEqual(pause.call_count, 2)
+            self.assertEqual([call.args[0] for call in pause.call_args_list], [65, 65, 130])
+
+    def test_search_honors_rate_headers_without_printing_them(self):
+        def response(status, headers, body=b""):
+            output = b"HTTP/2.0 " + str(status).encode() + b"\n" + headers + b"\r\n\r\n" + body
+            return discovery.subprocess.CompletedProcess([], int(status != 200), output, b"")
+        replies = [
+            response(429, b"Retry-After: 71\r\nX-Private: secret"),
+            response(403, b"X-RateLimit-Remaining: 0\r\nX-RateLimit-Reset: 1032"),
+            response(200, b"Content-Type: application/json", b'{"items":[]}'),
+        ]
+        with (
+            patch.object(discovery.subprocess, "run", side_effect=replies),
+            patch.object(discovery.time, "sleep") as sleep,
+            patch.object(discovery.time, "time", return_value=1000),
+            patch("sys.stdout", new_callable=io.StringIO) as log,
+        ):
+            self.assertEqual(discovery.github("search/code?q=secret"), {"items": []})
+            self.assertEqual([call.args[0] for call in sleep.call_args_list], [72, 34])
+            self.assertNotIn("secret", log.getvalue())
+            self.assertIn("search/code", log.getvalue())
+
+    def test_search_paces_actions_and_refuses_wait_beyond_deadline(self):
+        success = discovery.subprocess.CompletedProcess([], 0, b'{"items":[]}', b"")
+        failure = discovery.subprocess.CompletedProcess([], 1, b"", b"gh: rate limit exceeded (HTTP 403)")
+        with (
+            patch.object(discovery.subprocess, "run", side_effect=[success, failure]) as run,
+            patch.object(discovery.time, "sleep") as pause,
+            patch.object(discovery.time, "monotonic", return_value=100),
+        ):
+            discovery.github("search/commits?q=x", deadline=300)
+            with self.assertRaisesRegex(discovery.GitHubError, "time budget"):
+                discovery.github("search/code?q=x", deadline=150)
+            self.assertEqual([call.args[0] for call in pause.call_args_list], [6.5, 15])
+            self.assertEqual(run.call_count, 2)

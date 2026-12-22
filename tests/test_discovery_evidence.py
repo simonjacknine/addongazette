@@ -62,6 +62,24 @@ class DiscoveryEvidence(unittest.TestCase):
             ["My Sample", "My notes", "Maintainer", "Quests", 123],
         )
 
+    def test_global_queue_index_preserves_only_live_lua_access(self):
+        registration = "api.Register(name, provider)\n"
+        for key in ('_G["AddonGazettePendingV1"]', "_G [ 'AddonGazettePendingV1' ]"):
+            with self.subTest(key=key):
+                signal, records = audit.scan_zip(package(registration + "local q = " + key), audit.CLIENTS)
+                self.assertEqual(signal, "provider found")
+                self.assertEqual(len(records), 1)
+        for example in (
+            'local key = "AddonGazettePendingV1"',
+            'local q = other["AddonGazettePendingV1"]',
+            """local s = '_G["AddonGazettePendingV1"]'""",
+            '-- _G["AddonGazettePendingV1"]',
+            '--[=[ _G["AddonGazettePendingV1"] ]=]',
+            'local s = [[_G["AddonGazettePendingV1"] ]]',
+        ):
+            with self.subTest(example=example):
+                self.assertFalse(audit.has_provider(registration + example))
+
     def test_comments_examples_and_partial_scans_cannot_trigger_issues(self):
         for lua in (
             "local queue = AddonGazettePendingV1 -- api.Register(name, provider)",

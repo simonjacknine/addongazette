@@ -118,18 +118,20 @@ def zip_signal(payload, products):
     return scan_zip(payload, products)[0]
 
 
-# Ignore examples in strings, line comments and Lua's [=[...]=] long blocks.
-LUA_NON_CODE = re.compile(
+# Match an indexed queue as one token before its key can be stripped as a
+# string. Strings and comments starting earlier still consume the entire example.
+LUA_SCAN_TOKENS = re.compile(
     r"(?:--)?\[(=*)\[.*?(?:\]\1\]|\Z)|--[^\r\n]*"
     r'|"[^"\\]*(?:\\.[^"\\]*)*(?:"|\\?\Z)'
-    r"|'[^'\\]*(?:\\.[^'\\]*)*(?:'|\\?\Z)", re.S,
+    r"|'[^'\\]*(?:\\.[^'\\]*)*(?:'|\\?\Z)"
+    r"""|(?P<queue>(?<![\w.:])_G\s*\[\s*(?:"AddonGazettePendingV1"|'AddonGazettePendingV1')\s*\])""", re.S,
 )
 
 
 def has_provider(lua):
     if "AddonGazettePendingV1" not in lua:
         return False
-    code = LUA_NON_CODE.sub(" ", lua)
+    code = LUA_SCAN_TOKENS.sub(lambda match: " AddonGazettePendingV1 " if match["queue"] else " ", lua)
     if not re.search(r"\bAddonGazettePendingV1\b", code):
         return False
     code = re.sub(r"\bfunction\s+[\w.]+\.Register\s*\(", " ", code)

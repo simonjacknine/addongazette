@@ -250,8 +250,8 @@ class ReleaseRedirect(HTTPRedirectHandler):
 
 
 def asset_key(repo, asset):
-    # Replacements under the same tag must be checked again.
-    identity = [2, repo, asset["id"], asset["size"], asset["updated_at"], asset.get("digest")]
+    # Invalidate cached misses when provider detection changes, and recheck replaced assets.
+    identity = [3, repo, asset["id"], asset["size"], asset["updated_at"], asset.get("digest")]
     return hashlib.sha256(json.dumps(identity).encode()).hexdigest()
 
 

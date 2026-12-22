@@ -302,7 +302,7 @@ local function profileHeading(name, w)
     end
     UI.heading(name, table.concat(info, "  ·  "))
     if profile and profile.description then
-        UI.text(safe(profile.description), {size=13, color="#E8D9C5"}, 54, UI.contentWidth - 66)
+        UI.text(safe(profile.description), {size=UI.readerSize(13), color="#E8D9C5"}, 54, UI.contentWidth - 66)
     end
     if status and status.error then
         local code = status.error .. (status.detail and " / " .. status.detail or "")

@@ -1361,34 +1361,37 @@ class ClientTests(unittest.TestCase):
                             assert(not hasPanelButton(c) and w.approve.template==nil)
                             assert(w.headline.text==NS.NewsCaption(5,2))
                             assert(c.foldCount==4 and c.folds[1].logo.width==30)
-                            assert(c.folds[1].detail.size==12 and not c.folds[1].count:IsShown())
+                            local delta=(size-14)/2
+                            assert(c.folds[1].detail.size==12+delta and not c.folds[1].count:IsShown())
+                            assert(c.folds[1].title.size==16+delta and c.folds[2].title.size==13+delta)
                             assert(c.folds[1].detail.text:find(german and "16. Dez. 2026" or "Dec 16, 2026",1,true))
                             assert(not c.folds[1].detail.text:find(GetLocale()))
                             c.folds[1].scripts.OnEnter(c.folds[1])
                             assert(GameTooltip.lines[1]:find(GetLocale()))
                             c.folds[1].scripts.OnLeave(c.folds[1])
-                            assert(c.labels[1].size==size+5 and c.labels[2].size==size)
+                            assert(c.labels[1].size==19+delta and c.labels[3].size==size)
                             assert(c.labels[2].text:find(german and "Behoben" or "Fixed"))
-                            assert(c.labels[3].text:find(german and "Neu" or "Added"))
-                            assert(c.labels[4].text:find(german and "Behoben" or "Fixed"))
-                            assert(c.labels[4].text:find("Gamepad") and c.labelCount==4)
-                            assert(c.labels[1].point[4]==c.labels[4].point[4] and c.labels[4].width>750)
+                            assert(c.labels[4].text:find(german and "Neu" or "Added"))
+                            assert(c.labels[6].text:find(german and "Behoben" or "Fixed"))
+                            assert(c.labels[7].text:find("Gamepad") and c.labelCount==7)
+                            assert(c.labels[1].point[4]==c.labels[6].point[4] and c.labels[7].width<=40*size)
+                            assert(c.labels[3].point[4]==c.labels[7].point[4] and c.labels[7].point[4]>54)
                             assert(c.folds[2].title.text:find(prior.headline,1,true))
                             assert(c.folds[4].title.text==(german and "2 frühere Updates" or "2 earlier updates"))
                             assert(not c.folds[4].more:IsShown())
                             if size==14 then assert(c:GetHeight()<=w.scroll:GetHeight()) end
                         end
                         click(c.folds[2])
-                        assert(c.labels[4].text==prior.headline and NS.NewsCount()==5)
+                        assert(c.labels[6].text==prior.headline and NS.NewsCount()==5)
                         local menu=openMenu(c.folds[2].more)
                         assert(menu[1].text:find(prior.version,1,true))
                         assert(menu[2].text:find("Atlas Guide") and menu[2].text:find("2"))
                         menu[1].action()
                         assert(NS.UnreadCount("Atlas")==1 and c.folds[2].key=="Compass")
                         click(w.undo)
-                        assert(c.labels[4].text==prior.headline and NS.NewsCount()==5)
+                        assert(c.labels[6].text==prior.headline and NS.NewsCount()==5)
                         openMenu(w.newsView)[1].action()
-                        assert(c.labelCount==4 and c.foldCount==4 and NS.DB.newsLayout=="latest")
+                        assert(c.labelCount==7 and c.foldCount==4 and NS.DB.newsLayout=="latest")
                         click(c.folds[3])
                         assert(c.folds[3].preview.text:find("Gamepad") and c.folds[3].count:IsShown())
                         assert(NS.NewsCount()==5)
@@ -1437,18 +1440,23 @@ class ClientTests(unittest.TestCase):
                             assert(c.logos[1].width==30 and c.labels[1].text=="Compass")
                             assert(c.labels[2].text:find("Ada") and c.labels[2].text:find("7"))
                             assert(c.labels[3].text=="Directions" and c.labels[4].text=="Direction")
-                            assert(c.labels[4].size==size+5 and c.labels[5].size==size)
-                            assert(c.labels[5].text:find("Gamepad") and c.labels[5].width>750)
-                            assert(c.labels[5].point[4]==c.labels[4].point[4] and c.labels[6].text=="Release 6")
+                            local delta=(size-14)/2
+                            assert(c.labels[1].size==16+delta and c.labels[2].size==12+delta)
+                            assert(c.labels[3].size==13+delta and c.labels[4].size==19+delta)
+                            assert(c.labels[5].size==13+delta and c.labels[6].size==size)
+                            assert(c.labels[6].text:find("Gamepad") and c.labels[6].width<=40*size)
+                            assert(c.labels[5].point[4]==c.labels[4].point[4] and c.labels[7].text=="Release 6")
                             assert(c.foldCount==5 and first.row.expanded and first.more:IsShown())
-                            assert(first.detail.size==12 and not first.detail.text:find(GetLocale()))
+                            assert(first.title.size==14+delta and first.detail.size==12+delta)
+                            assert(not first.detail.text:find(GetLocale()) and not first.preview:IsShown())
                             assert(first.count:IsShown() and w.approve:GetText():find("7"))
                         end
                         local stale=openMenu(first.more)[1]
                         w.scroll:SetVerticalScroll(18)
                         stale.action()
                         click(first)
-                        assert(not first.row.expanded and first.title.text:find("Direction"))
+                        assert(not first.row.expanded and first.title.text=="7" and first.preview:IsShown())
+                        assert(first.preview.text:find("Direction") and first.preview.text:find("Gamepad"))
                         assert(c.labels[4].text=="Release 6" and NS.NewsCount()==8)
                         click(w.overview)
                         assert(c.foldCount==7 and c.labelCount==3)
@@ -1490,6 +1498,60 @@ class ClientTests(unittest.TestCase):
                         click(w.newsLogin)
                         assert(w.newsLogin.check:IsShown() and NS.DB.autoOpen and NS.NewsCount()==7)
                         assert(c.folds[1].logo:IsShown() and not c.folds[1].row.history)
+                    """)
+
+    def test_version_overview_uses_two_lines_and_distinguishes_import_dates(self):
+        for client in CLIENTS:
+            for locale in ("enUS", "deDE"):
+                with self.subTest(client=client, locale=locale):
+                    lua = session(client, f'function GetLocale() return "{locale}" end')
+                    login(lua)
+                    lua.execute(r"""
+                        mockWrap=true
+                        local german=GetLocale()=="deDE"
+                        local ui,c=NS.UI,w.content
+                        local longText=string.rep("Überlang |Hliteral ",90)
+                        local title="Macros"
+                        local old={id=1,version="1.0",importedOn="2026-03-04",headline=title,lines={longText}}
+                        local dup={id=2,version="2.0",date="2026-03-01",headline=title,lines={title}}
+                        local long={id=3,version=string.rep("v",80),lines={longText}}
+                        local date=german and "4. März 2026" or "Mar 4, 2026"
+                        local imported=german and "Importiert am " or "Imported on "
+                        for _,size in ipairs({10,12,14,16,18}) do
+                            NS.SetOption("fontSize",size)
+                            ui.beginPage()
+                            for _,release in ipairs({old,dup,long}) do
+                                ui.historyRow("Atlas",release,false,true)
+                            end
+                            ui.endPage()
+                            local first,second,third=unpack(c.folds,1,3)
+                            assert(first.detail.text==imported..date)
+                            assert(second.detail.text==(german and "1. März 2026" or "Mar 1, 2026"))
+                            assert(third.detail.text=="")
+                            assert(first.preview.text==title.."\n"..NS.SafeText(longText))
+                            assert(second.preview.text==title and third.preview.text==NS.SafeText(longText))
+                            assert(first.height>second.height)
+                            for _,row in ipairs({first,second,third}) do
+                                local preview=row.preview
+                                assert(preview.wordWrap and preview.maxLines==2 and preview.size==13+(size-14)/2)
+                                assert(preview:GetStringHeight()<=2*preview.size+preview.spacing)
+                                assert(row.height>=preview:GetStringHeight() and row.height>=row.title:GetStringHeight())
+                                assert(row.detail.align=="RIGHT" and row.detail.point[1]=="RIGHT")
+                                assert(row.detail.point[2]==first.detail.point[2])
+                                assert(row.title.point[2]+row.title.width<preview.point[2])
+                                assert(preview.point[2]==first.preview.point[2])
+                                assert(preview.point[2]+preview.width+row.detail.width<row.width)
+                            end
+                            first.scripts.OnEnter(first)
+                            assert(GameTooltip.lines[2]==first.preview.text)
+                            first.scripts.OnLeave(first)
+                        end
+                        NS.SetSubscribed("AddonGazette",true)
+                        NS.Open("news")
+                        openMenu(w.newsView)[3].action()
+                        local row=c.folds[1]
+                        assert(row.logo:IsShown() and row.preview:IsShown() and row.detail.align=="LEFT")
+                        assert(row.preview.maxLines==1 and not row.preview.wordWrap and row.preview.spacing==0)
                     """)
 
     def test_demo_tabs_folds_filters_and_read_undo(self):

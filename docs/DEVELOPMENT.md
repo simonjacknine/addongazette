@@ -48,7 +48,12 @@ stores IDs so navigation skips deleted details.
 Daily News keeps the native scroll frame. The list stores lightweight
 headers and expanded releases, estimates the height of unmeasured notes
 and draws only the viewport plus a small buffer. A binary search locates
-the first row. Both readers use the same headline and inline change layout.
+the first row. Both readers use the same layout for patch notes. Only
+consecutive changes of the same type share a label. A type that returns
+after another type starts a new group. The renderer keeps the original
+order, including important and security notes. Labels sit in the left
+margin or above the text in compact windows. The height estimate uses the
+same column widths, font sizes and group boundaries as the visible rows.
 Heights are cached by release and invalidated on a scale or font change.
 Stable row keys restore the reading position after a refresh or Back.
 
@@ -77,6 +82,9 @@ Automatic chooses a layout once per opening, based on unread releases
 across subscribed addons. A saved 1.0 collapse preference becomes
 **Collapse all**. The former latest-only filter becomes **Automatic**.
 Catalog history renders one page at a time with all versions initially open.
+Folded rows keep version and date on opposite edges. The two-line preview
+uses the original headline and first line, omitting a duplicated headline.
+The date is marked as an import date when no publication date was supplied.
 Back restores the page, folded release IDs and scroll position. The history
 footer uses the selected addon's unread archive across all pages, including
 versions above the installed version after a downgrade.
@@ -350,6 +358,11 @@ beta clients are out of scope.
   Repeat in the other direction and with the **Reset** button.
 - Try small and large UI scales. Drag to both edges, reload and reset the
   window. Check scrollbars, dropdowns, wrapped titles and footer spacing.
+- Open Gazette's own 1.4.1 notes. Check that the four fixes share one
+  **Fixed** label. Switch between 80% and 100% window size, then try
+  text sizes 10 and 18. Check the first and wrapped lines align, the
+  version overview shows up to two preview lines, and the date stays
+  aligned when marking a version as read.
 - Subscribe with the star or text button, search by type, open a result and go back. Switch
   pages and verify the previous position. Check collapse, read and undo.
 - Open a catalog card. Check **Subscribed** for mute and pause. Fold a

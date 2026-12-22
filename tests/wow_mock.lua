@@ -97,8 +97,15 @@ function methods:SetVerticalScroll(n)
 end
 function methods:GetVerticalScroll() return self.scrollOffset or 0 end
 function methods:SetSpacing(value) self.spacing=value end
+function methods:SetWordWrap(value) self.wordWrap=value end
+function methods:SetMaxLines(value) self.maxLines=value end
 function methods:GetStringHeight()
-    local lines = mockWrap and self.width and math.max(1,math.ceil(self:GetStringWidth()/self.width)) or 1
+    local lines = 0
+    for line in (self:GetText().."\n"):gmatch("([^\n]*)\n") do
+        local wrap = mockWrap and self.wordWrap~=false and self.width and self.width>0
+        lines = lines + (wrap and math.max(1,math.ceil(#line*7/self.width)) or 1)
+    end
+    if self.maxLines and self.maxLines>0 then lines=math.min(lines,self.maxLines) end
     return (self.size or 14)*lines + (self.spacing or 0)*(lines-1)
 end
 function methods:GetStringWidth() return #self:GetText() * 7 end

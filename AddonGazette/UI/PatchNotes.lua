@@ -70,12 +70,24 @@ function UI.divider()
     c.offset = c.offset + 20
 end
 
+-- Every two points of body text move supporting text by one point.
+function UI.readerSize(base)
+    return base + (NS.DB.fontSize - 14) / 2
+end
+
+local function textSize(style)
+    -- Markdown headings get their size from our parser. An explicit size
+    -- on a provider's custom block, even the same number, belongs to them.
+    if style and style.markdown and style.size then return NS.DB.fontSize + 2 end
+    return style and style.size or NS.DB.fontSize
+end
+
 local function applyFont(label, style, defaultColor)
     local preset = style and NS.BlockFonts[style.font] or "GameFontHighlight"
     local font = _G[preset]
     label:SetFontObject(preset)
     local file, _, flags = font:GetFont()
-    local size = style and style.size or NS.DB.fontSize
+    local size = textSize(style)
     label:SetFont(file, size, flags)
     if style and style.italicFont then
         local ok, applied = pcall(label.SetFont, label, style.italicFont, size, flags)
@@ -88,7 +100,11 @@ local function applyFont(label, style, defaultColor)
         r, g, b = math.floor(rgb / 65536) / 255, math.floor(rgb / 256) % 256 / 255, rgb % 256 / 255
     end
     label:SetTextColor(r, g, b, a)
-    return r, g, b, a
+    return r, g, b, a, size
+end
+
+local function leading(size)
+    return math.floor(size / 3 + 0.5)
 end
 
 function UI.text(value, role, inset, columnWidth, layout)
@@ -107,9 +123,9 @@ function UI.text(value, role, inset, columnWidth, layout)
     local available = columnWidth or (width - (inset or 0))
     label:SetWidth(available)
     label:SetPoint("TOPLEFT", c, "TOPLEFT", inset or 0, -c.offset)
-    local r, g, b, a = applyFont(label, style, layout and layout.color)
+    local r, g, b, a, size = applyFont(label, style, layout and layout.color)
     -- A label used for news can be reused by the catalog or search.
-    label:SetSpacing(layout and layout.spacing or 0)
+    label:SetSpacing(layout and leading(size) or 0)
     label:SetText(value)
     label:Show()
     c.offset = c.offset + math.max(14, math.ceil(label:GetStringHeight())) + (layout and layout.gap or 7)
@@ -195,12 +211,12 @@ function UI.heading(name, info)
     UI.setLogo(logo, name)
     logo:Show()
     c.offset = top + 7
-    local title = UI.text(safe(NS.Title(name)), {size=16, color="#F5D6A6"}, inset, available)
+    local title = UI.text(safe(NS.Title(name)), {size=UI.readerSize(16), color="#F5D6A6"}, inset, available)
     if info and info ~= "" then
         -- Start stacked so long names and metadata wrap without truncation.
         -- Move the byline alongside the title only if both fit on one line.
         local titleBottom = c.offset
-        local detail = UI.text(info, {size=12, color="#CFBFA8"}, inset, available)
+        local detail = UI.text(info, {size=UI.readerSize(12), color="#CFBFA8"}, inset, available)
         title:SetWidth(0)
         detail:SetWidth(0)
         local titleWidth = math.ceil(title:GetStringWidth()) + 2
@@ -225,10 +241,34 @@ function UI.releaseTitle(release, query)
     return title
 end
 
--- News and the catalog share the same reading width. Inline change tags
--- let wrapped lines return to the same edge as the headline.
-local newsTitle = {color="#FFE2A0", spacing=3, gap=12}
-local newsLine = {color="#FAF0DB", spacing=3, gap=10}
+local newsTitle = {color="#FFE2A0", gap=12}
+local newsLine = {color="#FAF0DB", gap=10}
+local newsLabel = {gap=5}
+
+-- A line of ~40 em fits roughly 75 Latin characters. Leave authored block
+-- alignments relative to their original full-width column. Window scaling
+-- changes the displayed width even though the canvas stays 860 units wide.
+local function columns(release, inset)
+    local available = width - inset - margin
+    local indent = 0
+    if release.kinds then
+        local gutter = 8 * UI.readerSize(13) + 12
+        if available * UI.window:GetScale() >= 660 and available - gutter >= 34 * NS.DB.fontSize then
+            indent = gutter
+        end
+    end
+    local prose = math.min(available - indent, NS.DB.fontSize * 40)
+    if release.blocks and not release.blocks[1].markdown then prose = available end
+    return available, indent, prose
+end
+
+-- Compare neighbouring types only, including the legacy spelling aliases.
+-- Never sort, deduplicate or move entries, even for important/security.
+local function startsGroup(kinds, i)
+    if not kinds then return end
+    local kind = NS.Changes[kinds[i]]
+    if kind ~= NS.Changes[kinds[i-1]] then return kind end
+end
 
 local function newsTag(kind)
     local label = kind == NS.Changes.added and GetLocale() == "deDE" and "New" or kind.label
@@ -236,21 +276,29 @@ local function newsTag(kind)
 end
 
 function UI.newsBody(release, inset, query)
-    local available = width - inset - margin
+    local available, indent, prose = columns(release, inset)
+    local c = UI.window.content
     if release.headline then
-        UI.text(NS.Highlight(release.headline, query), {size=NS.DB.fontSize+5}, inset, available, newsTitle)
+        UI.text(NS.Highlight(release.headline, query), {size=UI.readerSize(19)}, inset, available, newsTitle)
     end
     for i, line in ipairs(release.lines) do
+        local kind = startsGroup(release.kinds, i)
+        local labelBottom
+        if kind then
+            local top = c.offset
+            UI.text(newsTag(kind), {size=UI.readerSize(13), color=kind.color},
+                inset, indent > 0 and indent - 12 or available, newsLabel)
+            if indent > 0 then
+                labelBottom, c.offset = c.offset, top
+            end
+        end
         local style = release.blocks and release.blocks[i]
         local value = NS.Highlight(line, query)
         if style and style.markdown and (not query or value == safe(line)) then
             value = NS.MarkdownText(style.markdown)
         end
-        if release.kinds then
-            local kind = NS.Changes[release.kinds[i]]
-            value = "|cff" .. kind.color:sub(2) .. newsTag(kind) .. "|r  " .. value
-        end
-        UI.text(value, style, inset, available, newsLine)
+        UI.text(value, style, inset + indent, prose, newsLine)
+        if labelBottom then c.offset = math.max(c.offset, labelBottom) end
     end
 end
 
@@ -258,17 +306,18 @@ end
 -- replaces this estimate with the height measured at the active font scale.
 local function estimateLine(length, size, available, layout)
     local lines = math.max(1, math.ceil(length * size * 0.53 / available))
-    return math.max(14, lines * size + (lines - 1) * layout.spacing) + layout.gap
+    return math.max(14, lines * size + (lines - 1) * leading(size)) + layout.gap
 end
 
 function UI.estimateNewsHeight(release, inset)
-    local available, size = width - inset - margin, NS.DB.fontSize
-    local height = release.headline and estimateLine(#release.headline, size+5, available, newsTitle) or 0
+    local available, indent, prose = columns(release, inset)
+    local height = release.headline and estimateLine(#release.headline, UI.readerSize(19), available, newsTitle) or 0
     for i, line in ipairs(release.lines) do
         local style = release.blocks and release.blocks[i]
-        local length = #line
-        if release.kinds then length = length + #newsTag(NS.Changes[release.kinds[i]]) + 2 end
-        height = height + estimateLine(length, style and style.size or size, available, newsLine)
+        if indent == 0 and startsGroup(release.kinds, i) then
+            height = height + math.max(14, UI.readerSize(13)) + newsLabel.gap
+        end
+        height = height + estimateLine(#line, textSize(style), prose, newsLine)
     end
     return height
 end

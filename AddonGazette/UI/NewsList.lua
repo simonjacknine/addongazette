@@ -85,7 +85,9 @@ local function metadata(release, withVersion, tooltip)
     local parts = {}
     if withVersion then parts[1] = safe(release.version) end
     local date = displayDate(release)
-    if date ~= "" then parts[#parts+1] = date end
+    if date ~= "" then
+        parts[#parts+1] = release.date and date or L("Imported on %s", date)
+    end
     local locale = release.locale
     if locale and (tooltip or locale:sub(1,2) ~= GetLocale():sub(1,2)) then
         parts[#parts+1] = locale
@@ -93,13 +95,22 @@ local function metadata(release, withVersion, tooltip)
     return table.concat(parts, "  ·  ")
 end
 
+local function historyPreview(release, query)
+    local headline, first = release.headline, release.lines[1]
+    if not headline or headline == first then return NS.Highlight(first, query) end
+    return NS.Highlight(headline, query) .. "\n" .. NS.Highlight(first, query)
+end
+
 local function showDetails(button)
     local row = button.row
     if not row or not row.release then return end
     local release = row.release
     GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
-    UI.fillHelp(GameTooltip, safe(NS.Title(row.group.name)), metadata(release, true, true),
-        not row.expanded and safe(release.headline or release.lines[1]) or nil)
+    local preview
+    if not row.expanded then
+        preview = row.history and historyPreview(release) or safe(release.headline or release.lines[1])
+    end
+    UI.fillHelp(GameTooltip, safe(NS.Title(row.group.name)), metadata(release, true, true), preview)
     GameTooltip:Show()
 end
 
@@ -159,20 +170,21 @@ local function primary(button, row, width)
         button.preview:SetText(safe(release.headline or release.lines[1]))
     end
     local title, detail = button.title, button.detail
-    title:SetFont(file, 16, flags)
+    title:SetFont(file, UI.readerSize(16), flags)
     title:SetTextColor(unpack(nameColor))
     title:SetPoint("LEFT", inset, y)
     title:SetText(safe(NS.Title(group.name)))
-    local used = fit(title, room - 236)
+    detail:SetText(metadata(release, true))
+    local reserved = fit(detail, UI.readerSize(12) * 24)
+    local used = fit(title, room - reserved - 9)
     detail:SetPoint("LEFT", inset + used + 9, y)
     detail:SetWidth(room - used - 9)
-    detail:SetText(metadata(release, true))
 end
 
 local function secondary(button, row, width)
     local title, detail = button.title, button.detail
     button.indicator:SetPoint("LEFT", 0, 0)
-    title:SetFont(file, 13, flags)
+    title:SetFont(file, UI.readerSize(13), flags)
     title:SetTextColor(unpack(gold))
     title:SetPoint("LEFT", 19, 0)
     local room = width - 25
@@ -181,7 +193,7 @@ local function secondary(button, row, width)
     else
         title:SetText(row.expanded and safe(row.release.version) or UI.releaseTitle(row.release))
         detail:SetText(metadata(row.release, false))
-        room = room - fit(detail, 202) - 12
+        room = room - fit(detail, UI.readerSize(12) * 20) - 12
         detail:SetPoint("RIGHT", -5, 0)
     end
     title:SetWidth(room)
@@ -192,6 +204,16 @@ function UI.newsRowHeight(row)
     if row.kind ~= "group" then return 32 end
     local gap = row.index > 1 and 29 or 0
     return gap + (row.expanded and 48 or 58)
+end
+
+-- Archive rows are measured below. Virtual Daily News headers must
+-- return to single-line metrics when we reuse the button.
+local function resetWrapping(text, history)
+    text:ClearAllPoints()
+    text:SetWordWrap(history)
+    text:SetNonSpaceWrap(history)
+    text:SetMaxLines(history and 2 or 1)
+    text:SetSpacing(history and 3 or 0)
 end
 
 -- Both readers use the same pool. Reset positions, labels and hit areas
@@ -218,10 +240,16 @@ local function bindRow(row)
     end
     b.logo:SetShown(group)
     b.count:SetShown(group and not row.expanded)
-    b.preview:SetShown(group and not row.expanded)
+    b.preview:SetShown((group or row.history == true) and not row.expanded)
     b.detail:SetShown(row.release ~= nil)
-    b.title:ClearAllPoints()
+    b.count:ClearAllPoints()
     b.detail:ClearAllPoints()
+    b.count:SetFont(file, UI.readerSize(12), flags)
+    b.detail:SetFont(file, UI.readerSize(12), flags)
+    b.detail:SetJustifyH(row.history and "RIGHT" or "LEFT")
+    b.preview:SetFont(file, UI.readerSize(13), flags)
+    resetWrapping(b.title, row.history == true)
+    resetWrapping(b.preview, row.history == true)
     b.indicator:ClearAllPoints()
     pointArrow(b.indicator, row.expanded)
     return b, width
@@ -235,38 +263,52 @@ local function drawRow(row)
     b:Show()
 end
 
--- A version occupies a single line above the text. When folded, put its
--- headline (or first line) back on that line so it can still be found.
+-- Leave version and date on stable edges. Unread sits below the date
+-- so it never pushes the date to the left.
 function UI.historyRow(name, release, expanded, overview, query)
     local row = {history=true, overview=overview, group={name=name}, release=release,
         key=name .. ":version:" .. release.id, expanded=expanded}
     local b, width = bindRow(row)
     b.indicator:SetPoint("LEFT", 0, 0)
-    b.title:SetFont(file, 14, flags)
+    b.title:SetFont(file, UI.readerSize(14), flags)
     b.title:SetTextColor(unpack(gold))
     b.title:SetPoint("LEFT", 20, 0)
     local version = NS.Highlight(release.version, query)
-    if release.yanked then version = "|cffff8080[" .. L("Withdrawn") .. "]|r " .. version end
-    if not expanded then
-        local preview = release.headline or release.lines[1]
-        if preview then version = version .. "  ·  " .. NS.Highlight(preview, query) end
+    if release.yanked then
+        version = "|cffff8080[" .. L("Withdrawn") .. "]|r" .. (expanded and " " or "\n") .. version
     end
     b.title:SetText(version)
-    local room = width - 32
+
+    local date = metadata(release, false)
+    b.detail:SetText(date)
+    local dateWidth = fit(b.detail, UI.readerSize(12) * 20)
+    local metaHeight = date ~= "" and math.ceil(b.detail:GetStringHeight()) or 0
     local unread = NS.IsUnread(name, release.id)
     b.count:SetShown(unread)
+    local shift = unread and metaHeight > 0 and math.ceil((metaHeight + 3) / 2) or 0
+    b.detail:SetPoint("RIGHT", -4, shift)
     if unread then
-        b.count:SetPoint("RIGHT", -4, 0)
         b.count:SetText(L("Unread"))
-        room = room - b.count:GetStringWidth() - 12
+        b.count:SetPoint("RIGHT", -4, -shift)
+        metaHeight = metaHeight + (metaHeight > 0 and 3 or 0) + math.ceil(b.count:GetStringHeight())
+        dateWidth = math.max(dateWidth, math.ceil(b.count:GetStringWidth()))
     end
-    b.detail:SetText(metadata(release, false))
-    local dateWidth = fit(b.detail, 208)
-    local used = fit(b.title, room - dateWidth - 12)
-    b.detail:SetPoint("LEFT", 20 + used + 10, 0)
+
+    local room = width - 20 - 4 - dateWidth - 12
+    local versionWidth = expanded and room or UI.readerSize(14) * 9
+    b.title:SetWidth(versionWidth)
+    local height = math.max(metaHeight, math.ceil(b.title:GetStringHeight()))
+    if not expanded then
+        b.preview:SetPoint("LEFT", 20 + versionWidth + 12, 0)
+        b.preview:SetWidth(room - versionWidth - 12)
+        b.preview:SetText(historyPreview(release, query))
+        height = math.max(height, math.ceil(b.preview:GetStringHeight()))
+    end
+    local hitHeight = math.max(30, height + 10)
+    b:SetHeight(hitHeight)
     b:Show()
     local c = UI.window.content
-    c.offset = c.offset + (expanded and 36 or 32)
+    c.offset = c.offset + hitHeight + (expanded and 6 or 2)
     if expanded then UI.newsBody(release, inset, query) end
 end
 

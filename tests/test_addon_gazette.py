@@ -1539,7 +1539,7 @@ class GazetteTests(unittest.TestCase):
             assert(w.scroll:GetVerticalScroll()==offset and NS.NewsCount()==40)
         """)
 
-    def test_daily_news_localizes_inline_types_and_handles_long_metadata_and_author_styles(self):
+    def test_daily_news_localizes_types_and_handles_long_metadata_and_author_styles(self):
         self.open_ui()
         self.lua.execute("""
             local p=source(3,function() return {
@@ -1560,19 +1560,72 @@ class GazetteTests(unittest.TestCase):
             assert(head.title.width+head.detail.width<head.width-54)
             assert(head.detail.text:find("4. März 2026",1,true) and head.detail.text:find("enUS"))
             assert(c.labels[1].text=="Patch ||r")
-            assert(c.labels[2].text:find("Sicherheit") and c.labels[2].text:find("||Hlinks",1,true))
-            assert(c.labels[3].text:find("Wichtig") and c.labels[3].spacing>0)
+            assert(c.labels[2].text:find("Sicherheit") and c.labels[3].text=="Do not hide ||Hlinks")
+            assert(c.labels[4].text:find("Wichtig") and c.labels[5].text=="Warning" and c.labels[5].spacing>0)
             head.more.scripts.OnEnter(head.more)
             assert(GameTooltip.title=="Aktionen zum Update")
             openMenu(w.newsView)[2].action()
-            assert(c.labels[4].align=="RIGHT" and c.labels[4].underline:IsShown() and c.labels[4].size==20)
-            assert(c.labels[5].text:find("|cffffd100strong|r",1,true))
+            assert(c.labels[6].align=="RIGHT" and c.labels[6].underline:IsShown() and c.labels[6].size==20)
+            assert(c.labels[7].text:find("|cffffd100strong|r",1,true))
             openMenu(w.newsView)[3].action()
             assert(head.preview.text=="Patch ||r" and c.labelCount==0)
             openMenu(head.more)[3].action()
             assert(w.back:IsShown() and c.labels[1].spacing==0)
             click(w.back)
             assert(head.preview:IsShown() and NS.NewsCount()==3)
+        """)
+
+    def test_only_adjacent_changes_share_a_label_and_release_order_survives_redraws(self):
+        self.open_ui()
+        self.lua.execute("""
+            local ui, c = NS.UI, w.content
+            local lines={"A", "B", "C", "D", "E", "F", "G", "H"}
+            local kinds={"new", "added", "fixed", "fixed", "added", "important", "security", "added"}
+            local release={lines=lines, kinds=kinds}
+            local expected={"+ Neu", "A", "B", "• Behoben", "C", "D", "+ Neu", "E",
+                "! Wichtig", "F", "! Sicherheit", "G", "+ Neu", "H"}
+            for _,scale in ipairs({1,0.8,1}) do
+                NS.SetOption("scale", scale)
+                ui.beginPage()
+                ui.newsBody(release,54)
+                ui.newsBody({lines={"I"}, kinds={"added"}},54)
+                ui.endPage()
+                assert(c.labelCount==#expected+2)
+                for i,text in ipairs(expected) do assert(c.labels[i].text==text, "order at "..i) end
+                assert(c.labels[#expected+1].text=="+ Neu" and c.labels[#expected+2].text=="I")
+                local tag,a,b,nextTag=unpack(c.labels,1,4)
+                if scale==1 then
+                    assert(a.point[4]>tag.point[4] and a.point[5]==tag.point[5])
+                else
+                    assert(a.point[4]==tag.point[4] and a.point[5]<tag.point[5])
+                end
+                assert(b.point[4]==a.point[4] and b.point[5]<a.point[5] and nextTag.point[5]<b.point[5])
+                assert(-c.labels[#expected+1].point[5]==ui.estimateNewsHeight(release,54))
+            end
+            assert(table.concat(lines)=="ABCDEFGH")
+            assert(table.concat(kinds,",")=="new,added,fixed,fixed,added,important,security,added")
+        """)
+
+    def test_reader_wraps_text_and_scales_markdown_headings_but_respects_custom_block_sizes(self):
+        self.open_ui()
+        self.lua.execute("""
+            mockWrap=true
+            local ui, c = NS.UI, w.content
+            local heading={markdown="Title", size=16, color="#FFD100"}
+            local prose=string.rep("words ",45)
+            for _,size in ipairs({10,14,18}) do
+                NS.SetOption("fontSize",size)
+                ui.beginPage()
+                ui.newsBody({lines={"Title",prose},blocks={heading,{markdown=prose}}},54)
+                ui.newsBody({lines={"Custom"},blocks={{size=16,align="right",underline=true}}},54)
+                ui.endPage()
+                local title,paragraph,custom=unpack(c.labels,1,3)
+                assert(heading.size==16 and title.size==size+2 and paragraph.size==size)
+                assert(paragraph.spacing>=size*.3 and paragraph.spacing<=size*.45)
+                assert(paragraph.width<=size*40 and paragraph:GetStringHeight()>size)
+                assert(-paragraph.point[5]+paragraph:GetStringHeight() < -custom.point[5])
+                assert(custom.size==16 and custom.align=="RIGHT" and custom.underline:IsShown())
+            end
         """)
 
     def test_scrolled_older_version_advances_in_place_and_undo_restores_it(self):
@@ -1954,7 +2007,7 @@ class GazetteTests(unittest.TestCase):
             assert(card.logo.atlas=="QuestNormal" and w.content.labels[1].text:find("developer"))
         """)
 
-    def test_catalog_alignment_and_inline_patch_notes(self):
+    def test_catalog_alignment_and_patch_note_columns(self):
         self.open_ui()
         self.lua.execute("""
             NS.Open("catalog")
@@ -1970,19 +2023,20 @@ class GazetteTests(unittest.TestCase):
             ui.historyRow("Next", {id=1,version="1",headline="First release",
                 lines={"First", "Second"}, kinds={"new", "improved"}}, true, false, "first")
             ui.endPage()
-            local title, first, second = unpack(c.labels, 1, 3)
-            assert(c.labelCount==3 and title.text=="|cff70dd70First|r release")
-            assert(first.text:find("Neu|r  |cff70dd70First|r",1,true))
-            assert(second.text:find("Geändert|r  Second",1,true))
+            local title, added, first, changed, second = unpack(c.labels, 1, 5)
+            assert(c.labelCount==5 and title.text=="|cff70dd70First|r release")
+            assert(added.text:find("Neu") and first.text=="|cff70dd70First|r")
+            assert(changed.text:find("Geändert") and second.text=="Second")
             assert(title.point[5] > first.point[5] and first.point[5] > second.point[5])
-            assert(first.point[4] == 54 and second.point[4] == title.point[4])
-            assert(first.width + first.point[4] == ui.contentWidth - 12)
+            assert(added.point[4]==54 and added.point[5]==first.point[5])
+            assert(first.point[4] > added.point[4]+added.width and first.point[4]==second.point[4])
+            assert(first.width + first.point[4] <= ui.contentWidth - 12)
             ui.beginPage()
             ui.newsBody({lines={"First", "Second"},
                 blocks={{markdown="**First**"},{markdown="**Second**"}}}, 54, "first")
             ui.endPage()
-            assert(title.text=="|cff70dd70First|r" and first.text=="|cffffd100Second|r")
-            assert(not second:IsShown())
+            assert(title.text=="|cff70dd70First|r" and added.text=="|cffffd100Second|r")
+            assert(not first:IsShown() and not second:IsShown())
         """)
 
     def test_structured_changes_diagnostics_and_live_status(self):
@@ -2446,11 +2500,12 @@ class GazetteTests(unittest.TestCase):
                 "a three-release history should fit on the first page in descending order")
             assert(window.overview:IsShown())
             window.overview.scripts.OnClick(window.overview)
-            assert(not textPosition("Change 3") and window.content.folds[1].title.text == "3  ·  Change 3")
+            local row=window.content.folds[1]
+            assert(not textPosition("Change 3") and row.title.text=="3" and row.preview.text=="Change 3")
             clickRow(2)
             assert(textPosition("Change 2") and not textPosition("Change 3"))
             window.back.scripts.OnClick(window.back)
-            assert(window.content.folds[1].title.text == "3  ·  Change 3" and not textPosition("Change 2"))
+            assert(row.title.text=="3" and row.preview.text=="Change 3" and not textPosition("Change 2"))
             window.overview.scripts.OnClick(window.overview)
             assert(textPosition("Change 3") and textPosition("Change 1"))
             NS.SetSubscribed("Next", true)

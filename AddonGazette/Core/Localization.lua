@@ -79,6 +79,7 @@ local de = {
     ["All categories"]="Alle Kategorien",
     ["All changes"]="Alle Änderungen",
     ["Unread"]="Ungelesen",
+    ["Imported on %s"]="Importiert am %s",
     ["Date"]="Datum",
     ["Addon name"]="Addon-Name",
     ["Search by addon, version, headline or text, or choose a filter."]="Suche nach Addon, Version, Überschrift oder Text oder wähle einen Filter.",

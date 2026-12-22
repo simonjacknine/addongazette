@@ -12,7 +12,7 @@ from urllib.error import HTTPError
 
 from tools import audit_directory as audit
 from tools import directory
-from tools import directory_downloads
+from tools import directory_downloads, github_discovery as discovery
 
 
 def project(**values):
@@ -438,7 +438,7 @@ class DirectoryAudit(unittest.TestCase):
         with (
             tempfile.TemporaryDirectory() as tmp,
             patch.object(directory, "load") as listings,
-            patch.object(audit, "github") as gh,
+            patch.object(discovery, "github") as gh,
             patch.object(audit, "curseforge_get") as cf,
             patch("sys.stdout", new_callable=io.StringIO) as output,
         ):
@@ -515,21 +515,22 @@ class DirectoryAudit(unittest.TestCase):
             tempfile.TemporaryDirectory() as tmp,
             patch.object(audit, "OUTPUT", Path(tmp)),
             patch.object(directory, "load", return_value=projects),
-            patch.object(audit, "github", return_value={"items": []}) as gh,
+            patch.object(discovery, "watchlist", return_value=set()),
+            patch.object(discovery, "github", return_value={"items": []}) as gh,
             patch.object(audit, "curseforge_get", return_value=hits) as cf,
             patch.object(audit, "fetch_curseforge_zip") as fetch,
             patch.dict("os.environ", CURSEFORGE_API_KEY="test-key"),
             patch("sys.stdout", new_callable=io.StringIO),
         ):
             audit.main(["--discover", "--curseforge-discover"])
-            self.assertEqual(gh.call_count, 3)
-            self.assertTrue(all(call.args[0].startswith("search/code?") for call in gh.call_args_list))
+            self.assertEqual(gh.call_count, 14)
+            self.assertTrue(all(call.args[0].startswith("search/") for call in gh.call_args_list))
             cf.assert_called_once()
             self.assertTrue(cf.call_args.args[0].startswith("/v1/mods/search?"))
             fetch.assert_not_called()
             self.assertEqual(json.dumps(projects), initial)
             self.assertEqual(
-                {p.name for p in Path(tmp).iterdir()}, {"report.md", "curseforge-seen.json"}
+                {p.name for p in Path(tmp).iterdir()}, {"report.md", "curseforge-seen.json", "github-seen.json"}
             )
             self.assertNotIn("sample-2000", (Path(tmp) / "report.md").read_text(encoding="utf-8"))
 
@@ -537,17 +538,20 @@ class DirectoryAudit(unittest.TestCase):
         with (
             tempfile.TemporaryDirectory() as tmp,
             patch.object(audit, "OUTPUT", Path(tmp)),
-            patch.object(audit, "github", side_effect=OSError("test-key")),
+            patch.object(discovery, "github", side_effect=discovery.GitHubError("HTTP 503")),
             patch.object(audit, "curseforge_recent", side_effect=HTTPError("", 403, "test-key", {}, None)),
             patch.dict("os.environ", CURSEFORGE_API_KEY="test-key"),
             patch("sys.stdout", new_callable=io.StringIO) as output,
         ):
             cache = Path(tmp) / "curseforge-seen.json"
             cache.write_text("[21]")
-            audit.main(["--discover", "--curseforge-discover"])
+            with self.assertRaises(SystemExit) as failure:
+                audit.main(["--discover", "--curseforge-discover"])
+            self.assertEqual(failure.exception.code, 1)
+            self.assertIn("Incomplete discovery", (Path(tmp) / "report.md").read_text())
             self.assertEqual(json.loads(cache.read_text()), [21])
             self.assertNotIn("test-key", output.getvalue())
-            self.assertIn("GitHub code search unavailable", output.getvalue())
+            self.assertIn("GitHub Code query 1 failed (HTTP 503)", output.getvalue())
             self.assertIn("CurseForge API unavailable", output.getvalue())
 
     def test_no_api_key_skips_curseforge_and_bounds_the_file_cache(self):
@@ -560,7 +564,9 @@ class DirectoryAudit(unittest.TestCase):
         ):
             cache = Path(tmp) / "curseforge-seen.json"
             cache.write_text(json.dumps(list(range(1, 2003))))
-            audit.main(["--curseforge-discover"])
+            with self.assertRaises(SystemExit):
+                audit.main(["--curseforge-discover"])
+            self.assertIn("No active source", output.getvalue())
             self.assertEqual(json.loads(cache.read_text()), list(range(2002, 2, -1)))
             cf.assert_not_called()
             self.assertIn("CURSEFORGE_API_KEY is not configured", output.getvalue())
@@ -580,5 +586,243 @@ class DirectoryAudit(unittest.TestCase):
             hit("u/private", private=True),
             hit("author/sample"),
         ]
-        with patch.object(audit, "github", return_value={"items": results}):
-            self.assertEqual(audit.discover([self.item]), ["user/real"])
+
+        def respond(endpoint):
+            return {"items": results if endpoint.startswith("search/code?") else []}
+
+        with patch.object(discovery, "github", side_effect=respond):
+            known = discovery.known_repositories([self.item])
+            self.assertEqual(discovery.search(known, [], []), {"user/real": {"Code"}})
+
+    def test_builtin_token_denied_uses_public_search(self):
+        def respond(endpoint):
+            if endpoint.startswith("search/code?"):
+                raise discovery.CodeSearchDenied("HTTP 403")
+            hit = {"full_name": "User/Addon", "private": False, "fork": False}
+            return {"items": [hit] if "repositories?" in endpoint else []}
+
+        report, errors = [], []
+        with (
+            patch.object(discovery, "github", side_effect=respond),
+            patch.dict("os.environ", DIRECTORY_BUILTIN_TOKEN="true"),
+            patch("sys.stdout", new_callable=io.StringIO) as log,
+        ):
+            self.assertEqual(discovery.search(set(), report, errors), {"user/addon": {"README"}})
+        self.assertFalse(errors)
+        self.assertIn("Code index denied", str(report))
+        self.assertIn("::warning::", log.getvalue())
+        with (
+            patch.object(discovery, "github", side_effect=respond),
+            patch.dict("os.environ", DIRECTORY_BUILTIN_TOKEN="false"),
+        ):
+            discovery.search(set(), report, errors)
+        self.assertIn("HTTP 403", str(errors))
+
+    def test_watchlist_stops_when_listed_by_folder_or_repository(self):
+        projects = directory.load()
+        known = discovery.known_repositories(projects)
+        watched = discovery.watchlist(projects, known)
+        self.assertIn("tythompson/justlevel", known)
+        self.assertIn("tythompson/tygear", known)
+        self.assertNotIn("tythompson/justlevel", watched)
+        known.add("cjber/ledger-forever")
+        watched = discovery.watchlist([project(folder="HUDforever")], known)
+        self.assertNotIn("cjber/hud-forever", watched)
+        self.assertNotIn("cjber/ledger-forever", watched)
+
+    def test_release_watch_compares_published_dates_not_api_order(self):
+        repo = {"full_name": "User/Addon", "private": False, "fork": False}
+        stable = dict(draft=False, published_at="2026-12-03", prerelease=False)
+        preview = dict(stable, published_at="2026-12-04", prerelease=True)
+        items = [dict(stable, published_at="2026-11-02"), preview,
+                 dict(preview, published_at="2026-12-05", draft=True), stable]
+        with patch.object(discovery, "github", side_effect=[repo, items]):
+            self.assertEqual(discovery.latest_releases("user/addon"), [stable, preview])
+        with patch.object(discovery, "github", side_effect=[repo, [stable, dict(preview, published_at="2026-11-04")]]):
+            self.assertEqual(discovery.latest_releases("user/addon"), [stable])
+        with patch.object(discovery, "github", return_value=dict(repo, private=True)) as gh:
+            self.assertIsNone(discovery.latest_releases("user/addon"))
+            gh.assert_called_once()
+
+    def test_commits_and_prs_are_independent_case_insensitive_signals(self):
+        def respond(endpoint):
+            if endpoint.startswith("search/commits?"):
+                return {"items": [{
+                    "repository": {"full_name": "User/MyAddon", "fork": False, "private": False},
+                    "commit": {"message": "Support Addon Gazette"},
+                }]}
+            if endpoint.startswith("search/issues?"):
+                def pr(url, title):
+                    return {"repository_url": url, "pull_request": {}, "title": title}
+                return {"items": [
+                    pr("https://api.github.com/repos/USER/myaddon", "Add GazetteProvider.lua"),
+                    pr("https://api.github.com/repos/USER/another", "Unrelated gazette"),
+                    pr("https://api.github.com/repos/other/fake?bad", "AddonGazette"),
+                    pr("https://example.org/repos/other/fake", "AddonGazette"),
+                ]}
+            return {"items": []}
+        errors = []
+        with patch.object(discovery, "github", side_effect=respond):
+            results = discovery.search(set(), [], errors)
+        self.assertFalse(errors)
+        self.assertEqual(results, {"user/myaddon": {"Commits", "PRs"}})
+
+    def test_github_package_scans_all_clients_and_only_live_provider_entries(self):
+        for name, interface in [
+            ("Mainline", "120107"), ("Classic", "11509"), ("TBC", "20506"),
+            ("Mists", "50504"), ("Camelot", "16002"),
+        ]:
+            entry = f"Sample_{name}.toc"
+            payload = package(interface=interface, toc_name=entry)
+            self.assertEqual(audit.zip_signal(payload, audit.CLIENTS), "provider found")
+            shadow = f"## Interface: {interface}\nOther.lua"
+            payload = package(interface=interface, extra_tocs=[(entry, shadow)])
+            self.assertIsNone(audit.zip_signal(payload, audit.CLIENTS))
+        self.assertEqual(audit.zip_signal(package(entry="## X-AddonGazette: 1"), audit.CLIENTS), "marker only")
+        self.assertIsNone(audit.zip_signal(package(entry="# GazetteProvider.lua"), audit.CLIENTS))
+
+    def test_github_zip_cache_reports_same_hit_and_rechecks_replaced_asset(self):
+        asset = dict(id=73, state="uploaded", name="Sample.zip", updated_at="first", size=len(self.payload))
+        release = dict(prerelease=False, tag_name="v1", assets=[asset])
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch.object(audit, "OUTPUT", Path(tmp)),
+            patch.object(discovery, "latest_releases", return_value=[release]),
+            patch.object(discovery, "download", return_value=self.payload) as fetch,
+        ):
+            for count, current in [(1, "first"), (1, "first"), (2, "second")]:
+                asset["updated_at"] = current
+                report, errors = [], []
+                audit.github_releases({"user/sample"}, {}, report, errors)
+                self.assertFalse(errors)
+                self.assertIn("provider found", str(report))
+                self.assertEqual(fetch.call_count, count)
+
+    def test_release_download_checks_size_digest_and_host(self):
+        release = dict(tag_name="v1")
+        asset = dict(name="Sample.zip", size=len(self.payload),
+                     digest="sha256:" + hashlib.sha256(self.payload).hexdigest())
+        with patch.object(discovery, "build_opener") as opener:
+            opener.return_value.open.return_value.__enter__.return_value.read.return_value = self.payload
+            self.assertEqual(discovery.download("u/addon", release, asset, audit.MAX_ZIP), self.payload)
+            for change in (dict(size=42), dict(digest="sha256:wrong"), dict(size=audit.MAX_ZIP + 1)):
+                with self.assertRaises(discovery.GitHubError):
+                    discovery.download("u/addon", release, dict(asset, **change), audit.MAX_ZIP)
+        for url in ["https://example.org/a", "http://github.com/x", "https://github.com@example.org/a"]:
+            with self.assertRaises(discovery.GitHubError):
+                discovery.ReleaseRedirect().redirect_request(None, None, 302, "", {}, url)
+
+    def test_large_provider_limits_and_commented_registration(self):
+        lua = "AddonGazette.Register()\nlocal q = AddonGazettePendingV1"
+        big = package(code=" " * (1024 * 1024 + 1) + lua)
+        self.assertEqual(audit.zip_signal(big, audit.CLIENTS), "provider found")
+        with patch.object(audit, "MAX_TEXT", 512):
+            self.assertEqual(audit.zip_signal(big, audit.CLIENTS), "partial scan")
+        comments = package(code="-- AddonGazette.Register()\n   -- local q = AddonGazettePendingV1")
+        self.assertIsNone(audit.zip_signal(comments, audit.CLIENTS))
+
+    def test_many_client_zips_and_failed_download_retried(self):
+        assets = [dict(id=i, state="uploaded", name=f"Sample{i}.zip", updated_at="first",
+                       size=len(self.payload)) for i in range(8)]
+        release = dict(prerelease=False, tag_name="v1", assets=assets)
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch.object(audit, "OUTPUT", Path(tmp)),
+            patch.object(discovery, "latest_releases", return_value=[release]),
+            patch.object(discovery, "download", side_effect=[OSError("sensitive")] +
+                         [package(entry="Main.lua")] * 6 + [self.payload, self.payload]) as fetch,
+        ):
+            report, errors = [], []
+            audit.github_releases({"user/sample"}, {}, report, errors)
+            self.assertEqual(len(errors), 1)
+            self.assertNotIn("sensitive", str(errors))
+            self.assertIn("asset 7 · provider found", str(report))
+            self.assertEqual(fetch.call_count, 8)
+            report, errors = [], []
+            audit.github_releases({"user/sample"}, {}, report, errors)
+            self.assertFalse(errors)
+            self.assertEqual(fetch.call_count, 9)
+            self.assertIn("asset 0 · provider found", str(report))
+            self.assertIn("asset 7 · provider found (cached)", str(report))
+
+    def test_no_curseforge_key_still_runs_github_and_tolerates_malformed_caches(self):
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch.object(audit, "OUTPUT", Path(tmp)),
+            patch.object(discovery, "github", return_value={"items": []}) as gh,
+            patch.object(discovery, "watchlist", return_value={"user/fixture"}),
+            patch.object(discovery, "latest_releases", return_value=[]) as releases,
+            patch.object(audit, "curseforge_recent") as cf,
+            patch.dict("os.environ", CURSEFORGE_API_KEY=""),
+            patch("sys.stdout", new_callable=io.StringIO),
+        ):
+            for name in ("github-seen.json", "curseforge-seen.json"):
+                (Path(tmp) / name).write_text("{")
+            audit.main(["--discover", "--curseforge-discover"])
+            self.assertTrue(gh.called)
+            self.assertTrue(releases.called)
+            cf.assert_not_called()
+            contents = (Path(tmp) / "report.md").read_text()
+            self.assertIn("Optional source disabled", contents)
+            self.assertIn("Invalid GitHub cache", contents)
+            self.assertIn("Invalid CurseForge cache", contents)
+            self.assertNotIn("Incomplete discovery", contents)
+
+    def test_partial_outage_keeps_working_sources_and_fails_after_reporting(self):
+        def respond(endpoint):
+            if "commits?" in endpoint:
+                raise discovery.GitHubError("rate limit exceeded")
+            return {"items": []}
+
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch.object(audit, "OUTPUT", Path(tmp)),
+            patch.object(discovery, "github", side_effect=respond),
+            patch.object(discovery, "watchlist", return_value={"user/fixture"}),
+            patch.object(discovery, "latest_releases", return_value=[]) as releases,
+            patch("sys.stdout", new_callable=io.StringIO),
+        ):
+            with self.assertRaises(SystemExit) as failure:
+                audit.main(["--discover"])
+            self.assertEqual(failure.exception.code, 1)
+            self.assertTrue(releases.called)
+            contents = (Path(tmp) / "report.md").read_text()
+            self.assertIn("GitHub Commits query 1 failed (rate limit exceeded)", contents)
+            self.assertIn("GitHub PRs · 4/4", contents)
+            self.assertIn("GitHub Code · 4/4", contents)
+
+    def test_cli_retry_sanitizes_errors_and_omits_curseforge_secret(self):
+        failure = discovery.subprocess.CompletedProcess([], 1, b"", b"gh: private info (HTTP 503)")
+        success = discovery.subprocess.CompletedProcess([], 0, b'{"items":[]}', b"")
+        with (
+            patch.object(discovery.subprocess, "run", side_effect=[failure, success, failure, failure]) as run,
+            patch.object(discovery.time, "sleep"),
+            patch.dict("os.environ", CURSEFORGE_API_KEY="secret"),
+        ):
+            self.assertEqual(discovery.github("search/code?q=test"), {"items": []})
+            self.assertNotIn("CURSEFORGE_API_KEY", run.call_args.kwargs["env"])
+            with self.assertRaisesRegex(discovery.GitHubError, "^HTTP 503$"):
+                discovery.github("search/code?q=test")
+            self.assertEqual(run.call_count, 4)
+
+    def test_release_deadline_leaves_a_reportable_error(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(audit, "OUTPUT", Path(tmp)):
+            errors = []
+            with patch.object(discovery, "latest_releases") as releases:
+                audit.github_releases({"user/sample"}, {}, [], errors, deadline=-1)
+                releases.assert_not_called()
+            self.assertIn("time budget", str(errors))
+
+    def test_api_rate_limit_waits_for_a_new_search_window_then_stops(self):
+        failure = discovery.subprocess.CompletedProcess([], 1, b"", b"gh: rate limit exceeded (HTTP 403)")
+        success = discovery.subprocess.CompletedProcess([], 0, b'{"items":[]}', b"")
+        with (
+            patch.object(discovery.subprocess, "run", side_effect=[failure, success, failure, failure]),
+            patch.object(discovery.time, "sleep") as pause,
+            patch("sys.stdout", new_callable=io.StringIO),
+        ):
+            self.assertEqual(discovery.github("search/code?q=test"), {"items": []})
+            pause.assert_called_once_with(65)
+            with self.assertRaisesRegex(discovery.GitHubError, "rate limit exceeded after retry"):
+                discovery.github("search/code?q=test")
+            self.assertEqual(pause.call_count, 2)

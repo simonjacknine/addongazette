@@ -6,7 +6,7 @@ import io
 import json
 import os
 import re
-import subprocess
+import time
 import zipfile
 import zlib
 from datetime import datetime, timezone
@@ -16,9 +16,10 @@ from urllib.parse import urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 if __package__:
-    from . import directory
+    from . import directory, github_discovery
 else:
     import directory
+    import github_discovery
 
 OUTPUT = directory.SOURCE.parents[1] / "dist/directory-review"
 MAX_ZIP = 32 * 1024 * 1024
@@ -32,7 +33,7 @@ TOC_SUFFIXES = {
     "wow_classic": ("Mists",),
     "wowf": ("Camelot",),
 }
-UNAVAILABLE = (OSError, HTTPException, subprocess.SubprocessError, KeyError, ValueError, TypeError)
+UNAVAILABLE = (OSError, HTTPException, KeyError, ValueError, TypeError)
 
 
 class Review(Exception):
@@ -42,13 +43,6 @@ class Review(Exception):
 def check(condition, reason):
     if not condition:
         raise Review(reason)
-
-
-def github(endpoint):
-    result = subprocess.run(
-        ["gh", "api", "--method", "GET", endpoint], capture_output=True, timeout=30, check=True
-    )
-    return json.loads(result.stdout)
 
 
 def curseforge_get(path, key):
@@ -116,18 +110,27 @@ def client_toc(index, folder, product):
 
 
 def curseforge_zip_signal(payload):
-    """Review only Lua directly listed in a Forever TOC. Never execute it."""
+    return zip_signal(payload, ("wowf",))
+
+
+def zip_signal(payload, products):
+    """Inspect only Lua directly listed by an applicable TOC. Never execute it."""
     marker = False
-    budget = MAX_TEXT
+    limited = False
+    budget = 64 * 1024 * 1024
     with zipfile.ZipFile(io.BytesIO(payload)) as archive:
         check(len(archive.infolist()) <= 4000, "ZIP has too many entries")
         index = zip_index(archive)
 
         def read(name):
-            nonlocal budget
+            nonlocal budget, limited
             info = index.get(name.casefold())
-            if info is None or info.filename != name or info.file_size > min(budget, 1024 * 1024):
+            if info is None or info.filename != name:
                 return ""
+            if info.file_size > min(MAX_TEXT, budget):
+                limited = True
+                return ""
+            check(info.compress_type in (0, 8), "Unsupported ZIP compression")
             budget -= info.file_size
             return archive.read(info).decode("utf-8-sig", errors="replace")
 
@@ -135,31 +138,48 @@ def curseforge_zip_signal(payload):
             item.filename.partition("/")[0] for item in index.values()
             if item.filename.count("/") == 1 and item.filename.lower().endswith(".toc")
         )
+        paths = {}
         for folder in folders:
-            toc = read(client_toc(index, folder, "wowf"))
-            if not re.search(r"^##\s*Interface\s*:[^\r\n]*\b16001\b", toc, re.I | re.M):
-                continue
-            marker = marker or bool(re.search(r"^##\s*X-AddonGazette\s*:", toc, re.I | re.M))
-            paths = [line.strip().replace("\\", "/") for line in toc.splitlines()]
-            # Check the usual filename first, but include other TOC-listed Lua.
-            paths.sort(key=lambda path: "gazette" not in path.lower())
-            for path in paths:
-                if path.startswith(("#", "/")) or ".." in path.split("/") or not path.lower().endswith(".lua"):
+            manifests = {}
+            for product in products:
+                name = client_toc(index, folder, product)
+                # Discovery also covers patch-level interface bumps before a reader release.
+                manifests.setdefault(name, set()).add(CLIENTS[product].interface[:-2])
+            for name, prefixes in manifests.items():
+                toc = read(name)
+                versions = re.findall(r"^##\s*Interface\s*:([^\r\n]*)", toc, re.I | re.M)
+                if not any(v.strip()[:-2] in prefixes and v.strip().isdigit()
+                           for field in versions for v in field.split(",")):
                     continue
-                lua = read(folder + "/" + path)
-                if "AddonGazettePendingV1" in lua and re.search(
-                    r"\.Register\s*\(|pcall\s*\(\s*[\w.]+\.Register\s*,", lua
-                ):
-                    return "provider found"
-    return "marker only" if marker else None
+                marker |= bool(re.search(r"^##\s*X-AddonGazette\s*:", toc, re.I | re.M))
+                for line in toc.splitlines():
+                    path = line.strip().replace("\\", "/")
+                    if path.startswith(("#", "/")) or ".." in path.split("/") or not path.lower().endswith(".lua"):
+                        continue
+                    paths[folder + "/" + path] = None
+        # Check provider names first across all TOCs, including multi-addon ZIPs.
+        for path in sorted(paths, key=lambda p: "gazette" not in p.lower()):
+            lua = read(path)
+            if "AddonGazettePendingV1" not in lua:
+                continue
+            lua = re.sub(r"(?m)^[ \t]*--[^\n]*", "", lua)
+            if "AddonGazettePendingV1" in lua and re.search(
+                r"\.Register\s*\(|pcall\s*\(\s*[\w.]+\.Register\s*,", lua
+            ):
+                return "provider found"
+    if marker:
+        return "marker only"
+    return "partial scan" if limited else None
 
 
-def discover_curseforge(projects, key, seen):
+def discover_curseforge(projects, key, seen, deadline=None):
     known = {p["projectId"] for p in projects}
     results = []
-    stats = dict(checked=0, seen=0, unavailable=0)
+    stats = dict(checked=0, seen=0, unavailable=0, failed=0, partial=0)
     seen = set(seen)
     for project in curseforge_recent(key):
+        if deadline and time.monotonic() >= deadline:
+            raise TimeoutError
         project_id, slug = project["id"], project["slug"]
         if project_id in known:
             stats["seen"] += 1
@@ -188,12 +208,15 @@ def discover_curseforge(projects, key, seen):
             if digest and hashlib.sha1(payload).hexdigest() != digest:
                 raise Review("CurseForge SHA-1 mismatch")
             signal = curseforge_zip_signal(payload)
-        except (OSError, Review, zipfile.BadZipFile, RuntimeError, NotImplementedError, zlib.error):
+        except (OSError, HTTPException, Review, zipfile.BadZipFile, RuntimeError, EOFError, zlib.error):
             stats["unavailable"] += 1
+            stats["failed"] += 1
             continue
         seen.add(file_id)
         stats["checked"] += 1
-        if signal:
+        if signal == "partial scan":
+            stats["partial"] += 1
+        elif signal:
             results.append(f"- [{slug}](https://www.curseforge.com/wow/addons/{slug}/files/{file_id}) · {signal} · manual review required")
     return results, stats, seen
 
@@ -249,32 +272,104 @@ def verify_zip(path, folder, product="wowf"):
     print("sha256:" + hashlib.sha256(payload).hexdigest())
 
 
-def discover(projects):
-    known = {"simonjacknine/addongazette"}
-    known.update(record["github"]["repository"].lower() for p in projects
-                 for _, record in directory.checks(p) if "github" in record)
-    found = set()
-    for term in (
-        '"AddonGazettePendingV1" extension:lua',
-        '"X-AddonGazette" extension:toc',
-        '"simonjacknine/addongazette" extension:yml',
-    ):
-        params = urlencode({"q": term, "per_page": 100})
-        for hit in github("search/code?" + params)["items"]:
-            repo = hit["repository"]
-            name = repo["full_name"]
-            if (
-                not repo["private"]
-                and not repo["fork"]
-                and not repo.get("archived")
-                and re.fullmatch(directory.REPO, name)
-                and name.lower() not in known
-                and not re.search(
-                    r"(^|/)(examples?|tests?|demo|fixtures?)/", hit["path"], re.IGNORECASE
-                )
-            ):
-                found.add(name)
-    return sorted(found, key=str.lower)
+class ReleaseReview:
+    """A bounded cache of static findings, independent of the current search sample."""
+
+    def __init__(self, report, errors):
+        self.report, self.errors = report, errors
+        self.path = OUTPUT / "github-seen.json"
+        self.attempts = self.checked = 0
+        self.hits = []
+        self.seen = {}
+        if self.path.is_file():
+            try:
+                previous = json.loads(self.path.read_text())
+                if not isinstance(previous, dict):
+                    raise ValueError
+                self.seen = {key: value for key, value in previous.items()
+                             if re.fullmatch(r"[a-f0-9]{64}", key)
+                             and value in ("provider found", "marker only", "no signal", "partial scan")}
+            except (OSError, ValueError):
+                report.append("- Invalid GitHub cache. Rechecking packages.")
+
+    def inspect(self, repo, release, asset, title):
+        if type(asset["id"]) is not int or type(asset["size"]) is not int:
+            raise github_discovery.GitHubError("invalid ZIP metadata")
+        label = f"{title} · asset {asset['id']}"
+        if asset["size"] > MAX_ZIP:
+            self.report.append(f"{label} · skipped (over 32 MiB)")
+            return
+        key = github_discovery.asset_key(repo, asset)
+        signal = self.seen.pop(key, None)
+        cached = signal is not None
+        if not cached:
+            if self.attempts >= 32:
+                self.report.append(f"{label} · deferred (download limit)")
+                return
+            self.attempts += 1
+            try:
+                data = github_discovery.download(repo, release, asset, MAX_ZIP)
+                signal = zip_signal(data, CLIENTS) or "no signal"
+            except (github_discovery.GitHubError, *UNAVAILABLE, Review, zipfile.BadZipFile,
+                    RuntimeError, EOFError, zlib.error) as exc:
+                reason = str(exc) if isinstance(exc, github_discovery.GitHubError) else "unreadable ZIP"
+                self.errors.append(f"{repo} asset {asset['id']} failed ({reason}). Will retry.")
+                return
+        self.seen[key] = signal
+        self.checked += 1
+        line = f"{label} · {signal}" + (" (cached)" if cached else "")
+        if signal in ("no signal", "partial scan"):
+            self.report.append(line)
+        else:
+            self.hits.append(line)
+
+    def finish(self):
+        self.report.extend(["", f"### ZIP signals for manual review · {len(self.hits)}", *self.hits])
+        self.report.append(f"\n{self.checked} GitHub ZIPs covered, {self.attempts} downloads attempted. "
+                           "A marker alone does not establish a working provider. "
+                           "Partial scans skipped one or more files due to size limits.")
+        recent = dict(list(self.seen.items())[-2000:])
+        self.path.write_text(json.dumps(recent) + "\n")
+
+
+def github_releases(watch, results, report, errors, deadline=None):
+    """Review watched repos first. Rotate a bounded sample of additional leads daily."""
+    review = ReleaseReview(report, errors)
+    extra = sorted(results)
+    if len(extra) > 12:
+        start = datetime.now(timezone.utc).date().toordinal() * 12 % len(extra)
+        report.append(f"- Sampling 12 of {len(extra)} additional leads today.")
+        extra = (extra + extra)[start:start + 12]
+
+    for repo in sorted(watch) + extra:
+        if deadline and time.monotonic() >= deadline:
+            errors.append("GitHub release review exceeded the time budget.")
+            break
+        try:
+            releases = github_discovery.latest_releases(repo)
+            if releases is None:
+                if repo in watch:
+                    errors.append(f"{repo} is no longer an eligible public repository.")
+                continue
+            sources = "watch" if repo in watch else ", ".join(sorted(results[repo]))
+            prefix = f"- [{repo}](https://github.com/{repo}) · {sources}"
+            if not releases:
+                report.append(f"{prefix} · no public release yet")
+            for release in releases:
+                channel = "preview" if release["prerelease"] else "stable"
+                title = f"{prefix} · {channel} {github_discovery.release_link(repo, release)}"
+                assets = [a for a in release["assets"] if a["state"] == "uploaded"
+                          and a["name"].lower().endswith(".zip")]
+                if not assets:
+                    report.append(f"{title} · no published ZIP")
+                for asset in assets:
+                    if deadline and time.monotonic() >= deadline:
+                        raise github_discovery.GitHubError("time budget exceeded")
+                    review.inspect(repo, release, asset, title)
+        except (github_discovery.GitHubError, KeyError, TypeError, AttributeError) as exc:
+            reason = str(exc) if isinstance(exc, github_discovery.GitHubError) else "invalid release metadata"
+            errors.append(f"GitHub releases for {repo} failed ({reason}).")
+    review.finish()
 
 
 def run_discovery(projects, search, search_curseforge):
@@ -282,38 +377,56 @@ def run_discovery(projects, search, search_curseforge):
     report = [f"## Addon Gazette directory discovery · {today}", ""]
     report.append("Review new candidates manually before listing them.")
     OUTPUT.mkdir(parents=True, exist_ok=True)
+    errors = []
+    # Leave time for the job to summarize failures and upload artifacts.
+    deadline = time.monotonic() + 9 * 60
     if search:
         report.extend(["", "### GitHub discovery"])
-        try:
-            results = discover(projects)
-            report.extend(
-                [f"- [{repo}](https://github.com/{repo})" for repo in results]
-                or ["No new candidates in the sampled code results."]
-            )
-        except UNAVAILABLE:
-            report.append("GitHub code search unavailable. Retry with an authenticated gh session.")
+        known = github_discovery.known_repositories(projects)
+        watch = github_discovery.watchlist(projects, known)
+        results = github_discovery.search(known | watch, report, errors, deadline)
+        report.extend(["", f"### Releases · {len(watch)} watched + public search leads"])
+        github_releases(watch, results, report, errors, deadline)
     if search_curseforge:
         state = OUTPUT / "curseforge-seen.json"
-        previous = json.loads(state.read_text()) if state.exists() else []
+        try:
+            previous = json.loads(state.read_text()) if state.exists() else []
+            if not isinstance(previous, list):
+                raise ValueError
+        except (OSError, ValueError):
+            report.append("- Invalid CurseForge cache. Rechecking packages.")
+            previous = []
         seen = {value for value in previous if type(value) is int and value > 0}
-        key = os.environ.get("CURSEFORGE_API_KEY")
+        key = os.environ.get("CURSEFORGE_API_KEY", "").strip()
         report.extend(["", "### CurseForge discovery · up to 30 recently updated Forever projects"])
         if not key:
-            report.append("Skipped because CURSEFORGE_API_KEY is not configured.")
+            report.append("Optional source disabled. CURSEFORGE_API_KEY is not configured.")
+            if not search:
+                errors.append("No active source. Enable --discover or configure the CurseForge developer key.")
         else:
             try:
-                results, stats, seen = discover_curseforge(projects, key, seen)
+                results, stats, seen = discover_curseforge(projects, key, seen, deadline)
                 report.append(
                     f"Checked {stats['checked']} new packages. Skipped {stats['seen']} "
-                    f"previously seen or listed and {stats['unavailable']} unavailable packages."
+                    f"previously seen or listed and {stats['unavailable']} unavailable packages. "
+                    f"Partial scans: {stats['partial']}."
                 )
-                report.extend(results or ["No new signals in the checked sample."])
+                report.extend(results)
+                if stats["failed"]:
+                    errors.append(f"CurseForge failed to inspect {stats['failed']} available ZIP(s). Will retry.")
+            except TimeoutError:
+                errors.append("CurseForge review timed out. Kept prior file IDs.")
             except UNAVAILABLE:
-                report.append("CurseForge API unavailable. Kept prior file IDs.")
+                errors.append("CurseForge API unavailable. Kept prior file IDs.")
         state.write_text(json.dumps(sorted(seen, reverse=True)[:2000]) + "\n")
+    if errors:
+        report.insert(2, "**Incomplete discovery. Check the errors below before interpreting these results.**\n")
+        report.extend(["", "### Errors", *("- " + error for error in errors)])
     summary = "\n".join(report) + "\n"
     (OUTPUT / "report.md").write_text(summary, encoding="utf-8")
     print(summary)
+    if errors:
+        raise SystemExit(1)
 
 
 def main(argv=None):

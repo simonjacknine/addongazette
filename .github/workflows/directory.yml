@@ -7,6 +7,11 @@ on:
     paths:
       - '.github/workflows/directory.yml'
       - 'tools/audit_directory.py'
+      - 'tools/github_discovery.py'
+      - 'tools/directory_watch.json'
+      - 'tools/clients.py'
+      - 'tools/directory.py'
+      - 'site/addons/addons.json'
   workflow_dispatch:
 permissions:
   contents: read
@@ -25,37 +30,59 @@ jobs:
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.12'
-      - name: Restore previously inspected candidate file IDs
+      - name: Restore inspected release assets and candidate file IDs
         env:
           GH_TOKEN: ${{ github.token }}
-          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          REVIEW_BRANCH: ${{ github.ref_name }}
         run: |
-          previous="$(gh run list --workflow directory.yml --branch "$DEFAULT_BRANCH" --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')" || {
+          previous="$(timeout 30s gh run list --workflow directory.yml --branch "$REVIEW_BRANCH" --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')" || {
             echo "::warning::Could not find the previous audit; some file IDs may be checked again."
             exit 0
           }
           if [[ -n "$previous" ]]; then
-            gh run download "$previous" --name directory-review --dir "$RUNNER_TEMP/previous-directory-review" || {
+            timeout 45s gh run download "$previous" --name directory-review --dir "$RUNNER_TEMP/previous-directory-review" || {
               echo "::warning::Previous audit artifact unavailable; some file IDs may be checked again."
               exit 0
             }
-            if [[ -f "$RUNNER_TEMP/previous-directory-review/curseforge-seen.json" ]]; then
-              mkdir -p dist/directory-review
-              cp "$RUNNER_TEMP/previous-directory-review/curseforge-seen.json" dist/directory-review/
-            fi
+            mkdir -p dist/directory-review
+            for cache in github-seen.json curseforge-seen.json; do
+              if [[ -f "$RUNNER_TEMP/previous-directory-review/$cache" ]]; then
+                cp "$RUNNER_TEMP/previous-directory-review/$cache" dist/directory-review/
+              fi
+            done
           fi
       - name: Discover unlisted addons
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.DIRECTORY_GITHUB_TOKEN || github.token }}
+          DIRECTORY_BUILTIN_TOKEN: ${{ !secrets.DIRECTORY_GITHUB_TOKEN }}
           CURSEFORGE_API_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
+        id: scan
+        timeout-minutes: 11
+        run: python3 tools/audit_directory.py --discover --curseforge-discover
+      - name: Summarize coverage and failures
+        if: always()
+        env:
+          SCAN_RESULT: ${{ steps.scan.outcome }}
         run: |
-          python3 tools/audit_directory.py --discover --curseforge-discover
-          cat dist/directory-review/report.md >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+          if [[ -s dist/directory-review/report.md ]]; then
+            cat dist/directory-review/report.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            mkdir -p dist/directory-review
+            echo "Directory discovery did not produce a report. See the failed step log." |
+              tee dist/directory-review/report.md >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::Missing directory discovery report."
+            exit 1
+          fi
+          if [[ "$SCAN_RESULT" != success ]]; then
+            echo "::error::Directory discovery incomplete. See the run summary for failed sources."
+          fi
+      - if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: directory-review
           path: |
             dist/directory-review/report.md
+            dist/directory-review/github-seen.json
             dist/directory-review/curseforge-seen.json
           if-no-files-found: error
           retention-days: 14

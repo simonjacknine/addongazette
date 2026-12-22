@@ -144,10 +144,27 @@ The offline build uses [downloads.json](../site/addons/downloads.json). To refre
 
 ### Daily discovery
 
-[Directory discovery](../.github/workflows/directory.yml) searches for **unlisted addons** daily at 06:27 UTC, on demand and after changes to the workflow or discovery script on `main`. It skips known CurseForge project IDs and recorded GitHub repositories, including archived entries. New versions trigger no directory checks or changes to existing listings.
+[Directory discovery](../.github/workflows/directory.yml) runs daily at 06:27 UTC, on demand and when its inputs change on `main`. **No CurseForge key is required.** The job has read-only access. It never publishes listings, opens issues or runs code from downloaded addons.
 
-Run `python3 tools/audit_directory.py --discover --curseforge-discover` with Python 3.10+ and authenticated GitHub CLI access. Results go to `dist/directory-review/`. The `directory-review` artifact contains a candidate report and the file ID cache. Maintainers review each candidate before publication.
+Run the same check locally with Python 3.10+ and an authenticated GitHub CLI.
 
-- Code search samples the first 100 results per query for the pending queue, TOC metadata and Action usage. Private projects, forks, tests, examples and known repositories are filtered out. Unindexed and generated code may be missed.
-- With the optional Actions secret `CURSEFORGE_API_KEY` for the [CurseForge REST API](https://docs.curseforge.com/rest-api/), the job samples up to 30 recently updated WoW Forever projects. Use a developer API key separate from the author's upload token. For unlisted projects, the job inspects the latest stable Forever ZIP when downloads are permitted. A marker or TOC-loaded provider is a lead for manual review.
-- The cache retains up to 2,000 inspected candidate file IDs. Unavailable archives remain eligible for a later attempt. GitHub discovery works independently of the CurseForge API.
+```sh
+python3 tools/audit_directory.py --discover --curseforge-discover
+```
+
+Check the Actions summary or `dist/directory-review/report.md`. Start with **ZIP signals for manual review**. A provider signal means a TOC loads Lua containing a registration call and the pending queue. A marker alone can appear before the first working release. Check the actual ZIP using [the offline verifier](#maintain-the-list) before listing a project.
+
+#### How candidates are found
+
+- **GitHub.** The job searches public commits and pull requests from the past 30 days, READMEs and indexed code. It samples up to 100 results per query, excludes private repositories, forks, archived repositories and known projects, and combines matching sources. Code hits in tests, demos, fixtures and examples are ignored. Up to 12 additional repositories are sampled each day, rotating through larger result sets.
+- **Release watch.** [The watchlist](../tools/directory_watch.json) maps GitHub repositories to installed addon folders. Entries are checked independently of search results. A matching directory folder or recorded repository stops the watch automatically. Keep mappings for projects listed with only CurseForge evidence to avoid duplicate suggestions.
+- **Game ZIPs.** The job checks the most recently published stable release and any newer latest preview among the first 30 releases. Drafts are excluded. It checks uploaded ZIP assets for all five clients, giving each client's specific TOC precedence. It verifies file size and GitHub's SHA-256 digest when supplied. XML-only registration, indirect loading and custom adapters may require manual checks.
+- **Optional CurseForge sample.** Set `CURSEFORGE_API_KEY` only if you have a [developer API key](https://docs.curseforge.com/rest-api/). Keep the author upload token separate. The job samples up to 30 recently updated WoW Forever projects and checks permitted stable downloads. Without the key, GitHub still runs. Projects published solely on CurseForge may go undetected.
+
+#### Coverage and failures
+
+If GitHub explicitly denies the built-in Actions token access to the code index, the summary flags reduced coverage. Commits, PRs, READMEs and release checks continue. To enable the index, supply an optional read-only `DIRECTORY_GITHUB_TOKEN` with public code search access. No write permission is needed.
+
+An unavailable active source, incomplete API response or failed package check fails the job after collecting other results. The summary and the 14-day `directory-review` artifact retain diagnostics. GitHub API calls retry transient errors once and wait 65 seconds on a rate limit. If a failure persists, check the named source and rerun. Running only `--curseforge-discover` with no key fails because there is no active source.
+
+The job attempts up to 32 new GitHub downloads per run. Each ZIP is limited to 32 MiB and 4,000 entries. The scanner reads up to 8 MiB per file and 64 MiB total. It marks partial scans, oversized packages and deferred downloads in the summary. Each branch restores up to 2,000 GitHub asset findings and 2,000 CurseForge file IDs from its last successful run. Replaced assets are checked again even when the tag is unchanged. Failed checks are retried on later runs.

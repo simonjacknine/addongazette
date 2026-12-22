@@ -848,6 +848,25 @@ class DirectoryAudit(unittest.TestCase):
             self.assertNotIn("secret", log.getvalue())
             self.assertIn("search/code", log.getvalue())
 
+    def test_long_server_backoff_uses_remaining_scan_budget(self):
+        limited = discovery.subprocess.CompletedProcess(
+            [], 1, b"HTTP/2.0 429\r\nRetry-After: 210\r\n\r\n", b""
+        )
+        success = discovery.subprocess.CompletedProcess([], 0, b'{"items":[]}', b"")
+        with (
+            patch.object(discovery.subprocess, "run", side_effect=[limited, success, limited, limited]) as run,
+            patch.object(discovery.time, "sleep") as pause,
+            patch.object(discovery.time, "monotonic", return_value=100),
+            patch("sys.stdout", new_callable=io.StringIO),
+        ):
+            self.assertEqual(discovery.github("search/code?q=test", deadline=400), {"items": []})
+            with self.assertRaisesRegex(discovery.GitHubError, "time budget"):
+                discovery.github("search/code?q=test", deadline=300)
+            with self.assertRaisesRegex(discovery.GitHubError, "time budget"):
+                discovery.github("search/code?q=test")
+            self.assertEqual([call.args[0] for call in pause.call_args_list], [15, 211, 15])
+            self.assertEqual(run.call_count, 4)
+
     def test_search_paces_actions_and_refuses_wait_beyond_deadline(self):
         success = discovery.subprocess.CompletedProcess([], 0, b'{"items":[]}', b"")
         failure = discovery.subprocess.CompletedProcess([], 1, b"", b"gh: rate limit exceeded (HTTP 403)")

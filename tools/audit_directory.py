@@ -466,7 +466,7 @@ def run_discovery(projects, search, search_curseforge):
     errors = []
     candidates = []
     # Leave time for the job to summarize failures and upload artifacts.
-    deadline = time.monotonic() + 9 * 60
+    deadline = time.monotonic() + 12 * 60
     if search:
         report.extend(["", "### GitHub discovery"])
         known = github_discovery.known_repositories(projects)

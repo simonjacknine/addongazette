@@ -24,7 +24,7 @@ concurrency:
 jobs:
   discover:
     runs-on: ubuntu-latest
-    timeout-minutes: 18
+    timeout-minutes: 21
     outputs:
       has_candidates: ${{ steps.preview.outputs.has_candidates }}
     steps:
@@ -61,7 +61,7 @@ jobs:
           DIRECTORY_BUILTIN_TOKEN: ${{ !secrets.DIRECTORY_GITHUB_TOKEN }}
           CURSEFORGE_API_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
         id: scan
-        timeout-minutes: 11
+        timeout-minutes: 14
         run: python3 tools/audit_directory.py --discover --curseforge-discover
       - name: Summarize coverage and failures
         if: always()

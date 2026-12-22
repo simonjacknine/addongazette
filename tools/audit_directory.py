@@ -16,9 +16,10 @@ from urllib.parse import urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 if __package__:
-    from . import directory, github_discovery
+    from . import directory, discovery_drafts, github_discovery
 else:
     import directory
+    import discovery_drafts
     import github_discovery
 
 OUTPUT = directory.SOURCE.parents[1] / "dist/directory-review"
@@ -114,9 +115,51 @@ def curseforge_zip_signal(payload):
 
 
 def zip_signal(payload, products):
+    return scan_zip(payload, products)[0]
+
+
+# Match an indexed queue as one token before its key can be stripped as a
+# string. Strings and comments starting earlier still consume the entire example.
+LUA_SCAN_TOKENS = re.compile(
+    r"(?:--)?\[(=*)\[.*?(?:\]\1\]|\Z)|--[^\r\n]*"
+    r'|"[^"\\]*(?:\\.[^"\\]*)*(?:"|\\?\Z)'
+    r"|'[^'\\]*(?:\\.[^'\\]*)*(?:'|\\?\Z)"
+    r"""|(?P<queue>(?<![\w.:])_G\s*\[\s*(?:"AddonGazettePendingV1"|'AddonGazettePendingV1')\s*\])""", re.S,
+)
+
+
+def has_provider(lua):
+    if "AddonGazettePendingV1" not in lua:
+        return False
+    code = LUA_SCAN_TOKENS.sub(lambda match: " AddonGazettePendingV1 " if match["queue"] else " ", lua)
+    if not re.search(r"\bAddonGazettePendingV1\b", code):
+        return False
+    code = re.sub(r"\bfunction\s+[\w.]+\.Register\s*\(", " ", code)
+    return bool(re.search(r"\.Register\s*\(|\bpcall\s*\(\s*[\w.]+\.Register\s*,", code))
+
+
+def valid_id(value):
+    return type(value) is int and 0 < value <= 2147483647
+
+
+def toc_metadata(toc):
+    fields = {"version": "version", "title": "name", "notes": "description",
+              "author": "author", "category": "category", "x-category": "category"}
+    metadata = {"version": ""}
+    for key, value in re.findall(r"^##[ \t]*([\w-]+)[ \t]*:([^\r\n]*)", toc, re.M):
+        key, value = key.lower(), value.strip()
+        if key in fields and 0 < len(value) <= 256:
+            metadata[fields[key]] = value
+        elif key == "x-curse-project-id" and re.fullmatch(r"[1-9][0-9]{0,9}", value) and valid_id(int(value)):
+            metadata["projectId"] = int(value)
+    return metadata
+
+
+def scan_zip(payload, products):
     """Inspect only Lua directly listed by an applicable TOC. Never execute it."""
     marker = False
     limited = False
+    providers = []
     budget = 64 * 1024 * 1024
     with zipfile.ZipFile(io.BytesIO(payload)) as archive:
         check(len(archive.infolist()) <= 4000, "ZIP has too many entries")
@@ -144,35 +187,43 @@ def zip_signal(payload, products):
             for product in products:
                 name = client_toc(index, folder, product)
                 # Discovery also covers patch-level interface bumps before a reader release.
-                manifests.setdefault(name, set()).add(CLIENTS[product].interface[:-2])
-            for name, prefixes in manifests.items():
+                manifests.setdefault(name, []).append(product)
+            for name, targets in manifests.items():
                 toc = read(name)
                 versions = re.findall(r"^##\s*Interface\s*:([^\r\n]*)", toc, re.I | re.M)
-                if not any(v.strip()[:-2] in prefixes and v.strip().isdigit()
-                           for field in versions for v in field.split(",")):
+                prefixes = {v.strip()[:-2] for field in versions for v in field.split(",") if v.strip().isdigit()}
+                clients = [p for p in targets if CLIENTS[p].interface[:-2] in prefixes]
+                if not clients:
                     continue
                 marker |= bool(re.search(r"^##\s*X-AddonGazette\s*:", toc, re.I | re.M))
+                metadata = toc_metadata(toc)
                 for line in toc.splitlines():
                     path = line.strip().replace("\\", "/")
                     if path.startswith(("#", "/")) or ".." in path.split("/") or not path.lower().endswith(".lua"):
                         continue
-                    paths[folder + "/" + path] = None
+                    full = folder + "/" + path
+                    if full.casefold() not in index:
+                        continue
+                    variants = paths.setdefault(full, {})
+                    key = metadata["version"], metadata.get("projectId")
+                    record = variants.setdefault(key, dict(metadata, folder=folder, provider=path, clients=[]))
+                    record["clients"].extend(p for p in clients if p not in record["clients"])
         # Check provider names first across all TOCs, including multi-addon ZIPs.
         for path in sorted(paths, key=lambda p: "gazette" not in p.lower()):
-            lua = read(path)
-            if "AddonGazettePendingV1" not in lua:
-                continue
-            lua = re.sub(r"(?m)^[ \t]*--[^\n]*", "", lua)
-            if "AddonGazettePendingV1" in lua and re.search(
-                r"\.Register\s*\(|pcall\s*\(\s*[\w.]+\.Register\s*,", lua
-            ):
-                return "provider found"
+            if has_provider(read(path)):
+                providers.extend(paths[path].values())
+    if providers:
+        if limited:
+            return "provider found", []
+        digest = "sha256:" + hashlib.sha256(payload).hexdigest()
+        checked = datetime.now(timezone.utc).date().isoformat()
+        return "provider found", [dict(p, digest=digest, checkedOn=checked) for p in providers]
     if marker:
-        return "marker only"
-    return "partial scan" if limited else None
+        return "marker only", []
+    return ("partial scan" if limited else None), []
 
 
-def discover_curseforge(projects, key, seen, deadline=None):
+def discover_curseforge(projects, key, seen, deadline=None, candidates=None):
     known = {p["projectId"] for p in projects}
     results = []
     stats = dict(checked=0, seen=0, unavailable=0, failed=0, partial=0)
@@ -184,11 +235,12 @@ def discover_curseforge(projects, key, seen, deadline=None):
         if project_id in known:
             stats["seen"] += 1
             continue
-        if slug == "addon-gazette" or not re.fullmatch(r"[a-z0-9][a-z0-9-]*", slug):
+        if not valid_id(project_id) or slug == "addon-gazette" or not re.fullmatch(r"[a-z0-9][a-z0-9-]*", slug):
             continue
         choices = [
             file for file in project.get("latestFiles", [])
-            if file["modId"] == project_id and file["isAvailable"] and file["releaseType"] == 1
+            if valid_id(file["id"]) and file["modId"] == project_id
+            and file["isAvailable"] and file["releaseType"] == 1
             and any(re.fullmatch(r"1\.60\.\d+", v) for v in file["gameVersions"])
         ]
         if not choices:
@@ -207,12 +259,15 @@ def discover_curseforge(projects, key, seen, deadline=None):
             digest = next((h["value"].lower() for h in file.get("hashes", []) if h["algo"] == 1), None)
             if digest and hashlib.sha1(payload).hexdigest() != digest:
                 raise Review("CurseForge SHA-1 mismatch")
-            signal = curseforge_zip_signal(payload)
+            signal, records = scan_zip(payload, ("wowf",))
         except (OSError, HTTPException, Review, zipfile.BadZipFile, RuntimeError, EOFError, zlib.error):
             stats["unavailable"] += 1
             stats["failed"] += 1
             continue
         seen.add(file_id)
+        if candidates is not None:
+            candidates.extend(dict(record, projectId=project_id, slug=slug, fileId=file_id)
+                              for record in records if record.get("projectId", project_id) == project_id)
         stats["checked"] += 1
         if signal == "partial scan":
             stats["partial"] += 1
@@ -272,6 +327,21 @@ def verify_zip(path, folder, product="wowf"):
     print("sha256:" + hashlib.sha256(payload).hexdigest())
 
 
+def valid_cached_record(record):
+    """Cache only ZIP evidence. Resolve release identifiers afresh from GitHub."""
+    required = {"folder", "provider", "version", "clients", "checkedOn", "digest"}
+    optional = {"name", "author", "category", "description", "projectId"}
+    return (
+        isinstance(record, dict)
+        and required <= record.keys() <= required | optional
+        and all(isinstance(v, str) for k, v in record.items() if k not in ("clients", "projectId"))
+        and re.fullmatch(r"sha256:[0-9a-f]{64}", record["digest"])
+        and isinstance(record["clients"], list) and record["clients"]
+        and all(isinstance(p, str) and p in CLIENTS for p in record["clients"])
+        and ("projectId" not in record or valid_id(record["projectId"]))
+    )
+
+
 class ReleaseReview:
     """A bounded cache of static findings, independent of the current search sample."""
 
@@ -280,15 +350,21 @@ class ReleaseReview:
         self.path = OUTPUT / "github-seen.json"
         self.attempts = self.checked = 0
         self.hits = []
+        self.candidates = []
         self.seen = {}
         if self.path.is_file():
             try:
                 previous = json.loads(self.path.read_text())
                 if not isinstance(previous, dict):
                     raise ValueError
-                self.seen = {key: value for key, value in previous.items()
-                             if re.fullmatch(r"[a-f0-9]{64}", key)
-                             and value in ("provider found", "marker only", "no signal", "partial scan")}
+                for key, value in previous.items():
+                    if not re.fullmatch(r"[a-f0-9]{64}", key):
+                        continue
+                    # Old "provider found" strings lack evidence. Download those once more.
+                    if value in ("marker only", "no signal", "partial scan") or (
+                        isinstance(value, list) and value and all(map(valid_cached_record, value))
+                    ):
+                        self.seen[key] = value
             except (OSError, ValueError):
                 report.append("- Invalid GitHub cache. Rechecking packages.")
 
@@ -300,8 +376,12 @@ class ReleaseReview:
             self.report.append(f"{label} · skipped (over 32 MiB)")
             return
         key = github_discovery.asset_key(repo, asset)
-        signal = self.seen.pop(key, None)
-        cached = signal is not None
+        previous = self.seen.pop(key, None)
+        records = previous if isinstance(previous, list) else []
+        signal = "provider found" if records else previous
+        cached = signal is not None and not any(
+            asset.get("digest") and p["digest"] != asset["digest"] for p in records
+        )
         if not cached:
             if self.attempts >= 32:
                 self.report.append(f"{label} · deferred (download limit)")
@@ -309,13 +389,18 @@ class ReleaseReview:
             self.attempts += 1
             try:
                 data = github_discovery.download(repo, release, asset, MAX_ZIP)
-                signal = zip_signal(data, CLIENTS) or "no signal"
+                signal, records = scan_zip(data, CLIENTS)
+                signal = signal or "no signal"
             except (github_discovery.GitHubError, *UNAVAILABLE, Review, zipfile.BadZipFile,
                     RuntimeError, EOFError, zlib.error) as exc:
                 reason = str(exc) if isinstance(exc, github_discovery.GitHubError) else "unreadable ZIP"
                 self.errors.append(f"{repo} asset {asset['id']} failed ({reason}). Will retry.")
                 return
-        self.seen[key] = signal
+        self.seen[key] = records or ("partial scan" if signal == "provider found" else signal)
+        if not release["prerelease"] and not release.get("draft"):
+            for record in records:
+                github = dict(repository=repo, tag=release["tag_name"], asset=asset["name"], digest=record["digest"])
+                self.candidates.append(dict(record, github=github))
         self.checked += 1
         line = f"{label} · {signal}" + (" (cached)" if cached else "")
         if signal in ("no signal", "partial scan"):
@@ -370,6 +455,7 @@ def github_releases(watch, results, report, errors, deadline=None):
             reason = str(exc) if isinstance(exc, github_discovery.GitHubError) else "invalid release metadata"
             errors.append(f"GitHub releases for {repo} failed ({reason}).")
     review.finish()
+    return review.candidates
 
 
 def run_discovery(projects, search, search_curseforge):
@@ -378,15 +464,16 @@ def run_discovery(projects, search, search_curseforge):
     report.append("Review new candidates manually before listing them.")
     OUTPUT.mkdir(parents=True, exist_ok=True)
     errors = []
+    candidates = []
     # Leave time for the job to summarize failures and upload artifacts.
-    deadline = time.monotonic() + 9 * 60
+    deadline = time.monotonic() + 12 * 60
     if search:
         report.extend(["", "### GitHub discovery"])
         known = github_discovery.known_repositories(projects)
         watch = github_discovery.watchlist(projects, known)
         results = github_discovery.search(known | watch, report, errors, deadline)
         report.extend(["", f"### Releases · {len(watch)} watched + public search leads"])
-        github_releases(watch, results, report, errors, deadline)
+        candidates.extend(github_releases(watch, results, report, errors, deadline))
     if search_curseforge:
         state = OUTPUT / "curseforge-seen.json"
         try:
@@ -405,7 +492,7 @@ def run_discovery(projects, search, search_curseforge):
                 errors.append("No active source. Enable --discover or configure the CurseForge developer key.")
         else:
             try:
-                results, stats, seen = discover_curseforge(projects, key, seen, deadline)
+                results, stats, seen = discover_curseforge(projects, key, seen, deadline, candidates)
                 report.append(
                     f"Checked {stats['checked']} new packages. Skipped {stats['seen']} "
                     f"previously seen or listed and {stats['unavailable']} unavailable packages. "
@@ -418,7 +505,19 @@ def run_discovery(projects, search, search_curseforge):
                 errors.append("CurseForge review timed out. Kept prior file IDs.")
             except UNAVAILABLE:
                 errors.append("CurseForge API unavailable. Kept prior file IDs.")
+        # A seen ID alone cannot replay a failed delivery. Retain positive ZIPs for reinspection.
+        seen.difference_update(p["fileId"] for p in candidates if "fileId" in p)
         state.write_text(json.dumps(sorted(seen, reverse=True)[:2000]) + "\n")
+    eligible = []
+    for candidate in candidates:
+        try:
+            discovery_drafts.validate(candidate)
+        except ValueError:
+            # Unsupported names and paths still have a ZIP signal in the report.
+            report.append(f"- Manual review only · unsupported directory metadata · `{candidate['digest']}`")
+        else:
+            eligible.append(candidate)
+    (OUTPUT / "candidates.json").write_text(json.dumps(eligible) + "\n", encoding="utf-8")
     if errors:
         report.insert(2, "**Incomplete discovery. Check the errors below before interpreting these results.**\n")
         report.extend(["", "### Errors", *("- " + error for error in errors)])

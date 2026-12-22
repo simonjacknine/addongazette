@@ -95,7 +95,10 @@ def github(endpoint, *, deadline=None):
                     if attempt == max_retries:
                         raise GitHubError("rate limit exceeded after retry")
                     delay = rate_delay(headers, attempt)
-                    if delay > 180 or (deadline is not None and time.monotonic() + delay >= deadline):
+                    # A scheduled scan has a shared deadline. Keep the standalone
+                    # cap only when there is no overall budget for the caller.
+                    if ((deadline is None and delay > 180)
+                            or (deadline is not None and time.monotonic() + delay >= deadline)):
                         raise GitHubError("rate limit wait exceeds time budget")
                     print(f"GitHub {category} rate limit. Retrying in {delay} seconds.", flush=True)
                     time.sleep(delay)
@@ -250,8 +253,8 @@ class ReleaseRedirect(HTTPRedirectHandler):
 
 
 def asset_key(repo, asset):
-    # Replacements under the same tag must be checked again.
-    identity = [2, repo, asset["id"], asset["size"], asset["updated_at"], asset.get("digest")]
+    # Invalidate cached misses when provider detection changes, and recheck replaced assets.
+    identity = [3, repo, asset["id"], asset["size"], asset["updated_at"], asset.get("digest")]
     return hashlib.sha256(json.dumps(identity).encode()).hexdigest()
 
 

@@ -144,15 +144,25 @@ The offline build uses [downloads.json](../site/addons/downloads.json). To refre
 
 ### Daily discovery
 
-[Directory discovery](../.github/workflows/directory.yml) runs daily at 06:27 UTC, on demand and when its inputs change on `main`. **No CurseForge key is required.** The job has read-only access. It never publishes listings, opens issues or runs code from downloaded addons.
+[Directory discovery](../.github/workflows/directory.yml) runs daily at 06:27 UTC and when its inputs change on `main`. **No CurseForge key is required.** The read-only scanner never executes addon code. [Run the workflow manually](https://github.com/simonjacknine/addongazette/actions/workflows/directory.yml) to preview issues without posting them.
 
 Run the same check locally with Python 3.10+ and an authenticated GitHub CLI.
 
 ```sh
 python3 tools/audit_directory.py --discover --curseforge-discover
+python3 tools/discovery_issues.py
 ```
 
-Check the Actions summary or `dist/directory-review/report.md`. Start with **ZIP signals for manual review**. A provider signal means a TOC loads Lua containing a registration call and the pending queue. A marker alone can appear before the first working release. Check the actual ZIP using [the offline verifier](#maintain-the-list) before listing a project.
+The second command previews issues by default. Find `report.md`, `candidates.json` and `issue-previews.md` in `dist/directory-review/` or the `directory-review` artifact.
+
+#### Review issues and notifications
+
+Only a successful scheduled or push scan of the current `main` in `simonjacknine/addongazette` can start the separate `issues: write` job. It posts only in this repository. A candidate needs a public stable release ZIP from GitHub or CurseForge with a TOC that directly loads Lua containing both provider registration and the pending queue.
+
+- New issues are assigned to `simonjacknine`. If an open listing request already covers the addon, the job adds one draft comment per new addon and mentions `@simonjacknine`. GitHub delivers notifications according to the account’s [notification settings](https://github.com/settings/notifications).
+- Known projects, closed matches and subsequent releases do not trigger new issues. **Keep the hidden HTML markers** when editing issues or comments so later scans can recognize the addon.
+- Each run sends up to ten notifications. The summary flags additional candidates for the next scan and conflicting project IDs for manual review. If a GitHub write times out, the next run checks both issues and comments before attempting another write.
+- Each draft starts with `status: review`. When the TOC supplies a project ID, [CFWidget](https://cfwidget.com/#api) can fill in public details for an exact match without an API key. Missing fields stay `null`. Check the ZIP with [the offline verifier](#maintain-the-list) and complete the entry before adding it. Discovery never publishes listings.
 
 #### How candidates are found
 
@@ -165,6 +175,6 @@ Check the Actions summary or `dist/directory-review/report.md`. Start with **ZIP
 
 If GitHub explicitly denies the built-in Actions token access to the code index, the summary flags reduced coverage. Commits, PRs, READMEs and release checks continue. To enable the index, supply an optional read-only `DIRECTORY_GITHUB_TOKEN` with public code search access. No write permission is needed.
 
-An unavailable active source, incomplete API response or failed package check fails the job after collecting other results. The summary and the 14-day `directory-review` artifact retain diagnostics. The scanner spaces out search requests and follows GitHub’s rate-limit headers. If no delay is supplied, search retries after 65 seconds and then 130 seconds, within the time budget. Other transient errors get one retry. If a failure persists, check the named source and rerun. Running only `--curseforge-discover` with no key fails because there is no active source.
+An unavailable active source, incomplete API response or failed package check fails the job after collecting other results. The summary and the 14-day `directory-review` artifact retain diagnostics. The scanner spaces out requests and honors GitHub’s rate-limit headers within the shared 12-minute scan budget. If no delay is supplied, search retries after 65 seconds and then 130 seconds. Other transient errors get one retry. If a failure persists, check the named source and rerun. Running only `--curseforge-discover` with no key fails because there is no active source.
 
 The job attempts up to 32 new GitHub downloads per run. Each ZIP is limited to 32 MiB and 4,000 entries. The scanner reads up to 8 MiB per file and 64 MiB total. It marks partial scans, oversized packages and deferred downloads in the summary. Each branch restores up to 2,000 GitHub asset findings and 2,000 CurseForge file IDs from its last successful run. Replaced assets are checked again even when the tag is unchanged. Failed checks are retried on later runs.

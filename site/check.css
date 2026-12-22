@@ -1,0 +1,13 @@
+#check #chooseFolder { display: block; margin-top: 14px; }
+#check .subrow { margin-top: 15px; }
+#check #useMeta { margin: 0; }
+#check .spread a { display: inline-flex; align-items: center; gap: 12px; text-decoration: none; }
+#check .spread a svg { color: var(--brass); }
+#check .tasks label:has(input:checked) b { color: inherit; }
+#check #copyCmd:disabled { opacity: .8; }
+#check #copyCmd:disabled svg { display: none; }
+#check #packName { min-width: 0; overflow-wrap: anywhere; }
+@media (prefers-reduced-motion:no-preference) {
+    html:not(.reduce) #check #findings article { animation: checkAppear .28s var(--swap); }
+    @keyframes checkAppear { from { opacity: .4; transform: translateY(5px); } }
+}

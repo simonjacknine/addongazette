@@ -1,0 +1,88 @@
+<section id="publish" class="view chapter desk" hidden>
+    <div class="copy">
+        <div class="eyebrow"><span class="starline"></span>Distribution</div>
+        <h1 tabindex="-1">Share the <em>link.</em></h1>
+        <p class="intro">Publish your tested ZIP. Add this link to your project page.</p>
+        <label class="inplace">Public addon name
+            <input id="display" placeholder="MyAddon" maxlength="96" autocomplete="off">
+        </label>
+        <div class="method" role="group" aria-label="Publish to">
+            <button data-channel="cf" aria-pressed="true">CurseForge</button>
+            <button data-channel="gh" aria-pressed="false">GitHub README</button>
+        </div>
+        <div class="actions" id="publishActions">
+            <button class="primary" id="copyMessage">Copy for CurseForge</button>
+            <button class="textAction" id="openListing" data-dialog="listing">List your addon <svg aria-hidden="true"><use href="#arrow"/></svg></button>
+        </div>
+        <div class="subrow" id="publishOptions">
+            <button data-dialog="relation">Optional dependency</button>
+            <button id="openVerified" data-dialog="verified"><svg aria-hidden="true"><use href="#seal"/></svg>Provider Verified badge</button>
+        </div>
+    </div>
+    <div class="bench examplePage">
+        <div class="fileTop"><svg aria-hidden="true"><use href="#seal"/></svg><span id="platform">CurseForge</span><small>Description preview</small></div>
+        <div id="snippet">
+            <h2 id="projectTitle">MyAddon</h2>
+            <p id="message"><span id="publishLead"></span><a id="readerLink" href="https://www.curseforge.com/wow/addons/addon-gazette" target="_blank" rel="noopener">Addon Gazette</a>.</p>
+            <div class="artPreview">
+                <a id="previewLink" href="https://www.curseforge.com/wow/addons/addon-gazette" target="_blank" rel="noopener">
+                    <img id="picture" alt="Read patch notes in WoW with Addon Gazette" src="@@asset:badges/read-in-wow.png@@" data-banner="@@asset:badges/feature.png@@" width="268">
+                </a>
+            </div>
+        </div>
+        <div class="artSelect" role="group" aria-label="Artwork">
+            <button data-art="none" aria-pressed="false">Text</button>
+            <button data-art="short" aria-pressed="true">Badge</button>
+            <button data-art="long" aria-pressed="false">Banner</button>
+        </div>
+        <div class="subrow">
+            <button id="copyImageUrl"><svg aria-hidden="true"><use href="#copyIcon"/></svg>Copy PNG URL</button>
+            <button id="copyReaderLink"><svg aria-hidden="true"><use href="#copyIcon"/></svg>Copy CurseForge URL</button>
+        </div>
+        <p class="micro" id="imageHint"></p>
+        <p class="micro" role="status" id="publishStatus"></p>
+    </div>
+</section>
+<dialog id="listing">
+    <h2>List your addon.</h2>
+    <p>Submit your CurseForge project page and a specific CurseForge file or GitHub release containing the game ZIP. Include the clients to check.</p>
+    <p>Apply once per addon. The request is public and requires a GitHub account.</p>
+    <a class="primary" href="https://github.com/simonjacknine/addongazette/issues/new?template=directory.yml" target="_blank" rel="noopener">Open request <svg aria-hidden="true"><use href="#external"/></svg></a>
+    <button data-dialog="verified">Already listed?</button>
+</dialog>
+<dialog id="relation">
+    <h2>Keep Gazette optional.</h2>
+    <p>CurseForge → Default Relations → Optional Dependency</p>
+    <pre>Addon Gazette · 1870178
+addon-gazette</pre>
+    <p>In BigWigs mode, the Gazette Action adds this relation to the working copy of the metadata by default. For a custom uploader, merge the <code>curseforge-relation</code> output into <code>metadata.relations.projects</code> before publishing.</p>
+    <a href="https://github.com/simonjacknine/addongazette/blob/main/docs/DIRECTORY.md#optional-curseforge-dependency" target="_blank" rel="noopener">Upload instructions</a>
+</dialog>
+<dialog id="verified">
+    <h2>Provider Verified</h2>
+    <label>Verified in the Directory
+        <select id="project"><option value="">Select your listed project</option></select>
+    </label>
+    <div id="record" hidden>
+        <a id="proofLink" href="https://simonjacknine.github.io/addongazette/addons/" target="_blank" rel="noopener">
+            <img id="verifiedBadge" width="268" alt="Addon Gazette · Provider verified · Open Directory record" src="@@asset:badges/provider-verified.png@@">
+        </a>
+        <p id="scope" aria-live="polite"></p>
+        <p>Insert the PNG by URL. Link it to your Directory record and include the checked versions.</p>
+        <div class="resources">
+            <button id="copyVerifiedImage">Copy PNG URL</button>
+            <button id="copyRecord">Copy record link</button>
+            <button id="copyVerified">Copy README Markdown</button>
+            <button id="copyScope">Copy checked versions</button>
+        </div>
+        <p class="micro" id="verifiedStatus" role="status"></p>
+    </div>
+    <p>Verification covers the listed builds. Confirm support in the <a id="directoryLink" href="https://simonjacknine.github.io/addongazette/addons/" target="_blank" rel="noopener">live Directory</a> before using the badge.</p>
+    <button data-dialog="listing">Request a review <svg aria-hidden="true"><use href="#arrow"/></svg></button>
+</dialog>
+<dialog id="publishCopy">
+    <h2>Copy selection</h2>
+    <label>Use your device’s Copy command.
+        <textarea id="publishClipboard" rows="8" readonly></textarea>
+    </label>
+</dialog>

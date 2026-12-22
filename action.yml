@@ -1,0 +1,207 @@
+name: Addon Gazette providers
+description: Validate, preview, migrate or generate a WoW Gazette provider with the Lua 5.1 API v1.1 receiver
+inputs:
+  mode:
+    description: validate, generate, preview, lint, release-notes, migrate or verify-zip
+    required: false
+    default: validate
+  packager:
+    description: 'Set bigwigs to prepare a disposable Git checkout or verify packaged variants'
+    required: false
+  pkgmeta:
+    description: 'BigWigs metadata file if using -m. Defaults to .pkgmeta or pkgmeta.yaml'
+    required: false
+  optional-dependency:
+    description: 'Add addon-gazette as an optional CurseForge relation. Set false to preserve existing relations only'
+    required: false
+    default: 'true'
+  required-folders:
+    description: 'Extra installed addon folders to require in every BigWigs ZIP, one per line'
+    required: false
+  provider:
+    description: Provider path. Defaults to GazetteProvider.lua (beside the TOC in generation modes).
+    required: false
+  toc:
+    description: Path to the packaged TOC or BigWigs source TOC (auto-detected for BigWigs)
+    required: false
+  locale:
+    description: Simulated WoW client locale for validation
+    required: false
+    default: enUS
+  previous:
+    description: Optional trusted previous provider
+    required: false
+  addon-name:
+    description: Technical folder name, overriding the TOC stem
+    required: false
+  source:
+    description: changelog, notes, github, tag, commits or bigwigs
+    required: false
+    default: changelog
+  release-file:
+    description: GitHub release or event JSON. Omit to use gh api.
+    required: false
+  allow-drafts:
+    description: Explicitly accept a GitHub release marked as a draft
+    required: false
+    default: 'false'
+  tag-suffix:
+    description: Optional literal tag suffix such as -hotfix to remove for version selection
+    required: false
+  repository:
+    description: Owner/repo for gh api, defaults to GITHUB_REPOSITORY
+    required: false
+  from-tag:
+    description: Exclusive start tag for the commits source
+    required: false
+  format-check:
+    description: Flexible changelog import (off), report style warnings (warn), or fail on warnings (strict). Lint always checks.
+    required: false
+    default: 'off'
+  changelog:
+    description: Markdown input. Changelog imports accept plain lists, standard categories and custom sections.
+    required: false
+    default: CHANGELOG.md
+  tag:
+    description: Target version, defaults to the triggering tag, TOC or newest entry
+    required: false
+  content-locale:
+    description: Language of the source notes
+    required: false
+    default: enUS
+  id-strategy:
+    description: numeric for X.Y.Z or sequence for a persistent counter
+    required: false
+    default: numeric
+  state:
+    description: Path to a persistent local JSON ledger
+    required: false
+  state-branch:
+    description: Shared Git branch gazette-state/NAME on origin. BigWigs also accepts auto
+    required: false
+  init-state:
+    description: Initialize a new ledger once. Supply previous to migrate existing IDs.
+    required: false
+    default: 'false'
+  translations:
+    description: Additional changelogs, one locale=path per line
+    required: false
+  locale-aliases:
+    description: Client locale to content language, one mapping such as esMX=esES per line
+    required: false
+  confirm-migration:
+    description: Allow migrate to execute a detected trusted provider and export its data
+    required: false
+    default: 'false'
+  migration-dir:
+    description: New output folder for a migration, must not already exist
+    required: false
+    default: gazette-migration
+  migration-locales:
+    description: Additional client locales to probe during migration, one per line
+    required: false
+  history-limit:
+    description: auto, all or a number from 1 to 256
+    required: false
+    default: auto
+  allow-trim:
+    description: Allow validation to omit only an old prefix of the previous history
+    required: false
+    default: 'false'
+  archive:
+    description: Final game ZIP for verify-zip. BigWigs also accepts a glob and defaults to .release/*.zip
+    required: false
+  directory-registration:
+    description: Prepare a link for the one-time directory submission after a successful check
+    required: false
+    default: 'false'
+  curseforge-project-id:
+    description: Numeric CurseForge ID of your addon for directory-registration
+    required: false
+  gazette-curseforge-slug:
+    description: Custom slug for the relation JSON in non-BigWigs workflows (default addon-gazette)
+    required: false
+outputs:
+  archive-digests:
+    description: JSON map of verified BigWigs ZIP paths to SHA-256 digests
+    value: ${{ steps.gazette.outputs.archive-digests }}
+  release-notes-path:
+    description: Markdown file for the selected tag in release-notes mode
+    value: ${{ steps.gazette.outputs.release-notes-path }}
+  directory-url:
+    description: Prefilled GitHub issue link for the addon author to review and submit
+    value: ${{ steps.directory.outputs.directory-url }}
+  curseforge-relation:
+    description: JSON entry to merge into the upload metadata relations.projects array
+    value: ${{ steps.directory.outputs.curseforge-relation }}
+  migration-dir:
+    description: Reviewable project files produced by migrate
+    value: ${{ steps.gazette.outputs.migration-dir }}
+  provider-path:
+    description: Path of the generated Lua file
+    value: ${{ steps.gazette.outputs.provider-path }}
+  release-id:
+    description: Installed release ID
+    value: ${{ steps.gazette.outputs.release-id }}
+  version:
+    description: Installed version
+    value: ${{ steps.gazette.outputs.version }}
+  release-count:
+    description: Number of bundled releases
+    value: ${{ steps.gazette.outputs.release-count }}
+runs:
+  using: composite
+  steps:
+    - name: Run Addon Gazette
+      id: gazette
+      shell: bash
+      env:
+        GAZETTE_MODE: ${{ inputs.mode }}
+        GAZETTE_PACKAGER: ${{ inputs.packager }}
+        GAZETTE_PKGMETA: ${{ inputs.pkgmeta }}
+        GAZETTE_DEPENDENCY: ${{ inputs.optional-dependency }}
+        GAZETTE_FOLDERS: ${{ inputs.required-folders }}
+        GAZETTE_SLUG: ${{ inputs.gazette-curseforge-slug }}
+        GAZETTE_ACTION_REF: ${{ github.action_ref }}
+        GAZETTE_PROVIDER: ${{ inputs.provider }}
+        GAZETTE_TOC: ${{ inputs.toc }}
+        GAZETTE_LOCALE: ${{ inputs.locale }}
+        GAZETTE_PREVIOUS: ${{ inputs.previous }}
+        GAZETTE_NAME: ${{ inputs.addon-name }}
+        GAZETTE_FORMAT_CHECK: ${{ inputs.format-check }}
+        GAZETTE_CHANGELOG: ${{ inputs.changelog }}
+        GAZETTE_SOURCE: ${{ inputs.source }}
+        GAZETTE_RELEASE: ${{ inputs.release-file }}
+        GAZETTE_ALLOW_DRAFTS: ${{ inputs.allow-drafts }}
+        GAZETTE_TAG_SUFFIX: ${{ inputs.tag-suffix }}
+        GAZETTE_REPO: ${{ inputs.repository }}
+        GAZETTE_FROM: ${{ inputs.from-tag }}
+        GAZETTE_TAG: ${{ inputs.tag }}
+        GAZETTE_CONTENT_LOCALE: ${{ inputs.content-locale }}
+        GAZETTE_ID_STRATEGY: ${{ inputs.id-strategy }}
+        GAZETTE_STATE: ${{ inputs.state }}
+        GAZETTE_STATE_BRANCH: ${{ inputs.state-branch }}
+        GAZETTE_INIT: ${{ inputs.init-state }}
+        GAZETTE_TRANSLATIONS: ${{ inputs.translations }}
+        GAZETTE_ALIASES: ${{ inputs.locale-aliases }}
+        GAZETTE_CONFIRM_MIGRATION: ${{ inputs.confirm-migration }}
+        GAZETTE_MIGRATION_DIR: ${{ inputs.migration-dir }}
+        GAZETTE_MIGRATION_LOCALES: ${{ inputs.migration-locales }}
+        GAZETTE_HISTORY_LIMIT: ${{ inputs.history-limit }}
+        GAZETTE_ALLOW_TRIM: ${{ inputs.allow-trim }}
+        GAZETTE_ARCHIVE: ${{ inputs.archive }}
+      run: bash "$GITHUB_ACTION_PATH/tools/action.sh"
+    - name: Prepare optional directory and CurseForge links
+      id: directory
+      shell: bash
+      env:
+        GAZETTE_MODE: ${{ inputs.mode }}
+        GAZETTE_DEPENDENCY: ${{ inputs.optional-dependency }}
+        GAZETTE_NAME: ${{ inputs.addon-name }}
+        GAZETTE_PRIVATE: ${{ github.event.repository.private }}
+        GAZETTE_DIRECTORY: ${{ inputs.directory-registration }}
+        GAZETTE_PROJECT_ID: ${{ inputs.curseforge-project-id }}
+        GAZETTE_REPO: ${{ inputs.repository }}
+        GAZETTE_TAG: ${{ inputs.tag }}
+        GAZETTE_SLUG: ${{ inputs.gazette-curseforge-slug }}
+      run: python3 -I "$GITHUB_ACTION_PATH/tools/registration.py"

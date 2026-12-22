@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="234" height="44" viewBox="0 0 234 44" role="img" aria-labelledby="title">
+  <title id="title">Open Provider Studio</title>
+  <rect x=".5" y=".5" width="233" height="43" rx="8" fill="#122c30" stroke="#40867e"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <g transform="translate(13 10) scale(.75)" stroke="#ffda95" stroke-width="2">
+      <path d="M16 9Q10 4 2 6v20q8-2 14 2 6-4 14-2V6Q22 4 16 9v19M6 11l6 1.5M6 16l6 1.5M6 21l6 1.5M20 12.5l6-1.5M20 17.5l6-1.5M20 22.5l6-1.5"/>
+    </g>
+    <path d="M205 27l11-11m-10 0h10v10" stroke="#6edbc3" stroke-width="2"/>
+  </g>
+  <text x="120" y="27.5" text-anchor="middle" fill="#fff4db" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="bold">Open Provider Studio</text>
+</svg>

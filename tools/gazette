@@ -1,0 +1,178 @@
+#!/usr/bin/env python3
+"""Check a standalone Gazette provider with the addon's Lua 5.1 receiver."""
+
+import argparse
+import json
+import re
+import subprocess
+import sys
+import zipfile
+from pathlib import Path
+
+TOOLS = Path(__file__).resolve().parent
+CORE = TOOLS.parent / "AddonGazette" / "Core"
+
+
+def read_source(path):
+    if path.stat().st_size > 8 * 1024 * 1024:
+        raise ValueError(f"{path.name} exceeds 8 MiB")
+    return path.read_text(encoding="utf-8-sig")
+
+
+def check_toc(path, provider, entries=None):
+    if entries is None:
+        entries = read_source(path).splitlines()
+    else:
+        entries = list(entries)
+    files = [
+        line.strip().replace("\\", "/")
+        for line in entries
+        if line.strip() and not line.lstrip().startswith("#")
+    ]
+    relative = provider.resolve().relative_to(path.resolve().parent).as_posix()
+    if files.count(relative) != 1:
+        raise ValueError(f"TOC must list {relative} exactly once")
+    versions = [
+        match[1].strip()
+        for line in entries
+        if (match := re.fullmatch(r"##\s*Version:\s*(.*)", line.strip(), re.IGNORECASE))
+    ]
+    if len(versions) > 1 or versions == [""]:
+        raise ValueError("Expected one non-empty TOC version")
+    return versions[0] if versions else None
+
+
+def validate(args, manifest=check_toc):
+    from lupa.lua51 import LuaError, LuaRuntime
+
+    version = manifest(args.toc, args.provider) if args.toc else None
+    name = args.name or (args.toc.stem if args.toc else "MyAddon")
+    if not re.fullmatch("[a-z]{2}[A-Z]{2}", args.locale):
+        raise ValueError("Invalid locale. Use enUS, deDE or another WoW locale.")
+    lua = LuaRuntime(register_eval=False, register_builtins=False, max_memory=64 * 1024 * 1024)
+    ns = lua.table()
+    for module in ("Database", "Provider", "Archive"):
+        lua.execute(read_source(CORE / (module + ".lua")), "AddonGazette", ns)
+    try:
+        result = lua.execute(
+            read_source(TOOLS / "validate.lua"),
+            ns,
+            name,
+            args.locale,
+            read_source(args.provider),
+            read_source(args.previous) if args.previous else None,
+            version,
+            args.allow_trim,
+            args.snapshot,
+        )
+        if args.snapshot:
+            from history import snapshot
+
+            return json.dumps(snapshot(name, *result), ensure_ascii=False)
+        return result
+    except LuaError as exc:
+        raise ValueError(str(exc).split("\n")[0] or "Lua execution failed") from exc
+
+
+def write_markdown(output, notes):
+    if output:
+        with output.open("xb") as file:
+            file.write(notes.encode())
+    else:
+        sys.stdout.buffer.write(notes.encode())
+
+
+def main():
+    sys.path.insert(0, str(TOOLS))
+    import generate
+    import migrate
+
+    parser = argparse.ArgumentParser(prog="gazette", description=__doc__)
+    sub = parser.add_subparsers(required=True, dest="command")
+    generate.arguments(sub)
+    migrate.arguments(sub)
+    export = sub.add_parser("export", help="export a trusted Lua provider as a Markdown changelog")
+    export.add_argument("provider", type=Path)
+    export.add_argument("--name", required=True, help="technical addon folder")
+    export.add_argument("--locale", default="enUS")
+    export.add_argument("--output", type=Path, help="new Markdown file, defaults to stdout")
+    check = sub.add_parser("validate", help="test a trusted, standalone Lua provider")
+    generate.packaging_arguments(check)
+    check.add_argument("--tag", help="BigWigs release tag for @project-version@")
+    check.add_argument("provider", nargs="?", type=Path)
+    check.add_argument(
+        "--toc", type=Path, help="check the provider entry and version in this manifest"
+    )
+    check.add_argument(
+        "--name", help="technical addon folder name (defaults to TOC stem or MyAddon)"
+    )
+    check.add_argument("--locale", default="enUS", help="simulated GetLocale() value")
+    check.add_argument(
+        "--previous", type=Path, help="compare IDs and content with a published provider"
+    )
+    check.add_argument(
+        "--allow-trim",
+        action="store_true",
+        help="permit removal strictly below the oldest bundled ID",
+    )
+    check.add_argument("--snapshot", action="store_true", help=argparse.SUPPRESS)
+    args = parser.parse_args()
+    try:
+        if args.command == "export":
+            snapshot = generate.validate_file(args.provider, args.name, args.locale, snapshot=True)
+            return write_markdown(args.output, migrate.markdown(snapshot, migration=False))
+        if args.command == "release-notes":
+            target = generate.sources.target_version(args.tag, args.tag_suffix)
+            if not target:
+                raise ValueError("Provide a release tag")
+            notes, = generate.parse([dict(file=str(args.changelog), source=read_source(args.changelog),
+                                          notes=True, target=target, tagSuffix=args.tag_suffix)])
+            return write_markdown(args.output, notes)
+        if args.command == "lint":
+            generate.parse([dict(file=str(args.changelog), source=read_source(args.changelog),
+                                 numeric=args.id_strategy == "numeric", lint=True,
+                                 tagSuffix=args.tag_suffix, check="strict" if args.strict else "warn")])
+            print(f"OK · checked {args.changelog}")
+            return
+        if args.command == "migrate":
+            return migrate.migrate(args, check_toc)
+        if args.packager == "bigwigs":
+            from bigwigs import run
+            return run(args, read_source, check_toc, validate)
+        if args.pkgmeta or args.no_optional_dependency or getattr(args, "require_folder", None):
+            parser.error("BigWigs inputs require --packager bigwigs")
+        if args.command == "verify-zip":
+            if not args.toc:
+                parser.error("--toc is required without --packager bigwigs")
+            if args.tag or args.locale:
+                parser.error("--tag and --locale on verify-zip require --packager bigwigs")
+            return generate.verify_zip(args, check_toc)
+        if args.command != "validate":
+            return generate.generate(args, read_source, check_toc)
+        if not args.provider or args.tag:
+            parser.error("validate requires a provider path and accepts --tag only with --packager bigwigs")
+        result = validate(args)
+        print(result if args.snapshot else "OK · " + result)
+    except ImportError:
+        parser.exit(2, "Install Lupa with python3 -m pip install -r tests/requirements.txt\n")
+    except (OSError, ValueError, MemoryError, zipfile.BadZipFile, subprocess.TimeoutExpired) as exc:
+        message = str(exc) or "Lua memory limit exceeded"
+        parser.exit(1, "ERROR · " + re.sub(r"[\x00-\x1f\x7f]", " ", message[:512]) + "\n")
+
+
+if __name__ == "__main__":
+    if sys.argv[1:2] == ["--worker"]:
+        del sys.argv[1]
+        main()
+    else:
+        try:
+            timeout = 10 if sys.argv[1:2] == ["validate"] else 180
+            # Isolated mode ignores PYTHONUTF8. Keep the parent process's
+            # encoding for localized provider output on Windows.
+            process = subprocess.run(
+                [sys.executable, "-I", "-X", f"utf8={sys.flags.utf8_mode}",
+                 __file__, "--worker", *sys.argv[1:]], timeout=timeout
+            )
+        except subprocess.TimeoutExpired:
+            sys.exit(f"ERROR · command exceeded {timeout} seconds")
+        sys.exit(process.returncode if process.returncode >= 0 else 1)

@@ -1,0 +1,525 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta
+            name="description"
+            content="Add searchable WoW patch notes to an existing GitHub Actions job in two steps. Use BigWigs Packager or create a new ZIP workflow in Addon Gazette Provider Studio."
+        />
+        <title>Provider Studio · Addon Gazette</title>
+        <link rel="icon" href="@@asset:art/AddonGazette-Minimap.png@@" />
+        <script src="theme.js"></script>
+        <link rel="stylesheet" href="style.css">
+    </head>
+    <body data-chapter="start">
+        <svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+                <symbol id="arrow" viewBox="0 0 24 24"><path d="M2 12h19m-8-8 8 8-8 8" /></symbol>
+                <symbol id="external" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13" /></symbol>
+                <symbol id="diamond" viewBox="0 0 24 24">
+                    <path
+                        d="M12 0C11 9 10 11 0 12c10 1 11 3 12 12 1-9 2-11 12-12C14 11 13 9 12 0Z"
+                        fill="currentColor"
+                        stroke="none"
+                    />
+                </symbol>
+                <symbol id="uploadIcon" viewBox="0 0 24 24"><path d="M4 16v5h16v-5M12 16V3L6 9m6-6 6 6" /></symbol>
+                <symbol id="copyIcon" viewBox="0 0 24 24">
+                    <path d="M6 15H3V3h12v3" />
+                    <rect x="8" y="8" width="13" height="13" rx="1" />
+                </symbol>
+                <symbol id="theme" viewBox="0 0 24 24">
+                    <circle cx="12" cy="12" r="4.25" />
+                    <path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2" />
+                </symbol>
+                <symbol id="feather" viewBox="0 0 32 32">
+                    <path d="M3 29 22 10M8 24C10 10 16 6 29 3c-1 6-2 9-5 12l-5 1 3 1c-4 5-7 6-14 7Z" />
+                </symbol>
+                <symbol id="parcel" viewBox="0 0 32 32">
+                    <path d="m3 9 13-6 13 6v14l-13 6-13-6V9Zm0 0 13 7 13-7M16 16v13M10 6l12 6.5v5" />
+                </symbol>
+                <symbol id="glass" viewBox="0 0 32 32">
+                    <circle cx="14" cy="14" r="10" />
+                    <path d="m21 21 8 8M9 14l3 3 6-6" />
+                </symbol>
+                <symbol id="seal" viewBox="0 0 32 32">
+                    <circle cx="16" cy="12" r="10" />
+                    <path d="m10 20-3 10 9-5 9 5-3-10M16 6c1 4 2 5 6 6-4 1-5 2-6 6-1-4-2-5-6-6 4-1 5-2 6-6Z" />
+                </symbol>
+                <symbol id="cross" viewBox="0 0 24 24"><path d="M4 4l16 16M20 4 4 20" /></symbol>
+                <symbol id="back" viewBox="0 0 24 24"><path d="M22 12H3m8 8-8-8 8-8" /></symbol>
+                <symbol id="checkmark" viewBox="0 0 24 24"><path d="m3 12 6 6L21 5" /></symbol>
+                <symbol id="replay" viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 2 8M3 3v7h7" /></symbol>
+                <symbol id="folder" viewBox="0 0 24 24"><path d="M3 19V5h7l2 3h9v3H6l-3 8h16l3-8" /></symbol>
+            </defs>
+        </svg>
+        <div class="field" aria-hidden="true">
+            <canvas id="vista"></canvas>
+            <div id="halo"></div>
+            <div class="grain"></div>
+            <div id="embers"></div>
+        </div>
+
+        <div class="bounds">
+            <header>
+                <a id="home" href="#start" aria-label="Provider Studio home">
+                    <img src="@@asset:art/AddonGazette-Minimap.png@@" alt="" />
+                    <span>Addon Gazette</span>
+                </a>
+                <div class="headright">
+                    <button id="open">
+                        <svg aria-hidden="true"><use href="#folder" /></svg>
+                        Open project
+                    </button>
+                    <input id="upload" type="file" accept=".json,application/json" hidden />
+                    <a href="addons/index.html" target="_blank" rel="noopener">
+                        Directory
+                        <svg aria-hidden="true"><use href="#external" /></svg>
+                    </a>
+                    <button id="tools" data-dialog="library" aria-label="Resources" aria-haspopup="dialog">
+                        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4v16M8 4v16m5-15 7 15" /></svg>
+                        <span>Resources</span>
+                    </button>
+                    <button type="button" id="themeSwitch" role="switch" aria-label="Dark mode" aria-checked="true">
+                        <svg aria-hidden="true"><use href="#theme" /></svg>
+                    </button>
+                </div>
+            </header>
+            <main>
+                <noscript>
+                    Enable JavaScript for Studio or use the
+                    <a href="https://github.com/simonjacknine/addongazette/blob/main/docs/QUICKSTART.md">Lua quickstart</a>
+                    .
+                </noscript>
+                <section id="start" class="view chapter">
+                    <div id="lead">
+                        <div class="eyebrow">
+                            <span class="starline"></span>
+                            Provider Studio
+                        </div>
+                        <h1 tabindex="-1">
+                            Patch notes
+                            <br />
+                            <em>belong in WoW.</em>
+                        </h1>
+                        <p>
+                            Keep your GitHub Actions workflow.
+                            <br />
+                            Ship searchable patch notes in two steps.
+                        </p>
+                        <div class="actions">
+                            <a href="#existing" class="primary">
+                                Get the two steps
+                                <svg aria-hidden="true"><use href="#arrow" /></svg>
+                            </a>
+                            <a href="#bigwigs" class="textAction">BigWigs Packager <svg aria-hidden="true"><use href="#arrow" /></svg></a>
+                            <a href="#workflow" class="textAction">New workflow <svg aria-hidden="true"><use href="#arrow" /></svg></a>
+                        </div>
+                        <div class="manualBuild">
+                            <span>By hand</span>
+                            <a href="#import" class="textAction">
+                                <svg aria-hidden="true"><use href="#uploadIcon" /></svg>
+                                Import changelog
+                            </a>
+                            <a href="#write" class="textAction">
+                                <svg aria-hidden="true"><use href="#feather" /></svg>
+                                <span id="writeAction">Write notes</span>
+                            </a>
+                        </div>
+                        <div class="dropHint">
+                            Drop a
+                            <b>.md</b>
+                            ,
+                            <b>.toc</b>
+                            or
+                            <b>.zip</b>
+                            anywhere
+                            <i></i>
+                            Processed locally
+                        </div>
+                    </div>
+                    <div class="art">
+                        <div class="scene">
+                            <canvas id="compass" width="1240" height="1240" aria-hidden="true"></canvas>
+                            <button class="paperbutton" id="example" aria-label="Open the sample release">
+                                <span class="stack">
+                                    <span class="sheet"></span>
+                                    <span class="sheet"></span>
+                                    <canvas width="512" height="512" id="front"></canvas>
+                                </span>
+                            </button>
+                            <canvas id="well" width="180" height="226" aria-hidden="true"></canvas>
+                            <img id="quill" src="@@asset:art/TravelQuill.png@@" alt="" draggable="false" />
+                        </div>
+                        <div class="caption">
+                            <button id="again" aria-label="Replay ink animation">
+                                <svg><use href="#replay" /></svg>
+                            </button>
+                            <button id="exampleText">
+                                Open sample release
+                                <svg><use href="#arrow" /></svg>
+                            </button>
+                        </div>
+                    </div>
+                </section>
+
+                <section id="import" class="view chapter desk" hidden>
+                    <div class="copy">
+                        <div class="eyebrow">
+                            <span class="starline"></span>
+                            Markdown
+                        </div>
+                        <h1 tabindex="-1">
+                            Import
+                            <em>changelog.</em>
+                        </h1>
+                        <div class="manuscript">
+                            <div class="strip">
+                                <span id="filename">CHANGELOG.md</span>
+                                <button id="browse">
+                                    <svg aria-hidden="true"><use href="#uploadIcon" /></svg>
+                                    Choose file
+                                </button>
+                            </div>
+                            <input type="file" id="markdownFile" accept=".md,text/markdown,text/plain" hidden />
+                            <textarea
+                                id="markdown"
+                                aria-label="Changelog"
+                                rows="8"
+                                spellcheck="false"
+                                placeholder="Paste Markdown or drop your CHANGELOG.md"
+                            ></textarea>
+                        </div>
+                        <div class="subrow">
+                            <button id="template">Use template</button>
+                            <button id="saveTemplate">Download template</button>
+                            <button id="checkFormat">Check format</button>
+                        </div>
+                        <p id="formatReport" class="feedback micro" role="status" hidden></p>
+                        <p id="importError" class="feedback micro err" role="alert" hidden></p>
+                        <button id="goError" class="link" hidden></button>
+                        <details id="importSettings">
+                            <summary>Import settings</summary>
+                            <div class="pair">
+                                <label>
+                                    Target version
+                                    <input id="importTag" placeholder="Latest version" />
+                                </label>
+                                <label>
+                                    Content language
+                                    <input id="importLocale" list="locales" value="enUS" />
+                                </label>
+                            </div>
+                            <label class="opt-in">
+                                <input type="checkbox" id="importStrict" />
+                                Strict Keep a Changelog checks
+                            </label>
+                            <p class="micro">
+                                Dates and standard headings are optional by default. Custom headings are kept under Changed.
+                                Drafts stay out of Lua.
+                            </p>
+                        </details>
+                        <div class="actions">
+                            <button class="primary" id="importApply">
+                                Import into editor
+                                <svg aria-hidden="true"><use href="#arrow" /></svg>
+                            </button>
+                            <a class="textAction" href="#workflow" data-automate>Automate releases</a>
+                        </div>
+                        <a
+                            class="subtle"
+                            href="https://github.com/simonjacknine/addongazette/blob/main/docs/GENERATION.md#migrate-a-provider"
+                            target="_blank"
+                            rel="noopener"
+                        >
+                            Already shipping a provider? Preserve your IDs.
+                        </a>
+                    </div>
+                    <div class="reader"></div>
+                </section>
+                <section id="write" class="view chapter desk" hidden>
+                    <div class="copy">
+                        <div class="eyebrow">
+                            <span class="starline"></span>
+                            Release notes
+                            <small id="sampleLabel" hidden>Sample</small>
+                        </div>
+                        <h1 tabindex="-1" id="editorTitle">
+                            Edit
+                            <em>patch notes.</em>
+                        </h1>
+                        <div class="editorTools">
+                            <button id="save">Save project</button>
+                            <button id="fresh">Start fresh</button>
+                            <a id="returnImport" href="#import">Back to Markdown</a>
+                        </div>
+                        <div class="pair">
+                            <label>
+                                Version
+                                <input name="version" placeholder="1.0.0" required spellcheck="false" />
+                            </label>
+                            <div class="releaseActions"><button id="add">＋ Add release</button></div>
+                        </div>
+                        <div class="history" hidden>
+                            <select id="history" aria-label="Select a release"></select>
+                            <button id="remove" class="text">Remove</button>
+                        </div>
+                        <div id="groups"></div>
+                        <template id="noteGroup">
+                            <div class="group">
+                                <div class="strip">
+                                    <select aria-label="Note type"></select>
+                                    <button class="text" aria-label="Remove category">Remove</button>
+                                </div>
+                                <textarea rows="3" placeholder="One change per line"></textarea>
+                            </div>
+                        </template>
+                        <select id="moreKinds" aria-label="Add category" hidden></select>
+                        <details id="settings">
+                            <summary>Release settings</summary>
+                            <label>
+                                Headline
+                                <input name="headline" placeholder="Release title" />
+                            </label>
+                            <div class="pair">
+                                <label>
+                                    Date
+                                    <input name="date" type="date" />
+                                </label>
+                                <label>
+                                    Release ID
+                                    <input name="id" inputmode="numeric" placeholder="1" aria-describedby="idHint" />
+                                </label>
+                            </div>
+                            <p class="hint" id="idHint"></p>
+                            <label class="check">
+                                <input type="checkbox" id="yanked" />
+                                Withdrawn release [YANKED]
+                            </label>
+                            <p class="hint">Only older releases can be withdrawn.</p>
+                        </details>
+                        <details id="profile">
+                            <summary>Addon profile</summary>
+                            <p class="hint">
+                                WoW supplies your addon folder name. Add details here to customize the catalog listing.
+                            </p>
+                            <label>
+                                Display name
+                                <input name="title" placeholder="Use the TOC title" />
+                            </label>
+                            <label>
+                                Author
+                                <input name="author" placeholder="Your name or team" />
+                            </label>
+                            <label>
+                                Category
+                                <select name="category">
+                                    <option value="other">Other</option>
+                                    <option value="quests">Quests &amp; leveling</option>
+                                    <option value="combat">Combat</option>
+                                    <option value="interface">Interface</option>
+                                    <option value="utility">Utilities</option>
+                                </select>
+                            </label>
+                            <label>
+                                Content language
+                                <input name="locale" list="locales" placeholder="e.g. enUS" />
+                            </label>
+                            <datalist id="locales">
+                                <option>enUS</option>
+                                <option>deDE</option>
+                                <option>frFR</option>
+                                <option>esES</option>
+                                <option>esMX</option>
+                                <option>itIT</option>
+                                <option>ptBR</option>
+                                <option>koKR</option>
+                                <option>zhCN</option>
+                                <option>zhTW</option>
+                                <option>ruRU</option>
+                            </datalist>
+                            <p class="hint">
+                                Describes the text you supply. For multiple languages use the
+                                <a href="https://github.com/simonjacknine/addongazette/tree/main/examples/Localized">
+                                    localized example
+                                </a>
+                                .
+                            </p>
+                            <label>
+                                Logo
+                                <input name="logo" placeholder="Media/Logo.tga or file ID" />
+                            </label>
+                            <label>
+                                Description
+                                <input name="description" placeholder="One line for the catalog" />
+                            </label>
+                        </details>
+
+                        <div id="status" class="micro" role="status"></div>
+                        <div class="actions">
+                            <button id="download" class="primary" disabled>
+                                <svg class="down" aria-hidden="true"><use href="#uploadIcon" /></svg>
+                                Download Lua
+                            </button>
+                            <button id="copy" disabled>Copy Lua</button>
+                            <button id="exportLog" disabled>Export Markdown</button>
+                        </div>
+                        <div class="subrow">
+                            <a href="#workflow" data-automate>Automate releases</a>
+                            <button data-dialog="install">Install &amp; test</button>
+                        </div>
+                    </div>
+                    <div class="reader">
+                        <div id="proofView">
+                            <div id="proofStack" class="imprint">
+                                <article id="paper" class="proof" aria-label="Release preview">
+                                    <canvas class="bannerArt" width="512" height="96" aria-hidden="true"></canvas>
+                                    <div class="storyhead">
+                                        <span id="printTitle">Your addon</span>
+                                        <span id="printDate"></span>
+                                    </div>
+                                    <h2 id="printLead">Release notes</h2>
+                                    <div id="printBody"></div>
+                                    <div class="folio">
+                                        <span id="folioCount">Draft</span>
+                                        <svg aria-hidden="true"><use href="#diamond" /></svg>
+                                        <span id="byline"></span>
+                                    </div>
+                                </article>
+                                <div class="readerNav">
+                                    <button id="older" aria-label="Previous release">
+                                        <svg aria-hidden="true"><use href="#back" /></svg>
+                                    </button>
+                                    <span id="proofIndex"></span>
+                                    <button id="newer" aria-label="Next release">
+                                        <svg aria-hidden="true"><use href="#arrow" /></svg>
+                                    </button>
+                                </div>
+                            </div>
+                            <pre id="code" tabindex="0" hidden></pre>
+                            <div id="toggle" class="method">
+                                <button id="showNotes" aria-pressed="true">Notes</button>
+                                <button id="showLua" aria-pressed="false">Lua</button>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+                <!-- automation -->
+                <!-- check -->
+                <!-- publish -->
+            </main>
+            <nav id="trail" aria-label="Release steps" hidden>
+                <a href="#write">
+                    <svg aria-hidden="true"><use href="#feather" /></svg>
+                    <span>
+                        <small>I</small>
+                        Notes
+                    </span>
+                </a>
+                <i></i>
+                <a href="#workflow" id="buildStep">
+                    <svg aria-hidden="true"><use href="#parcel" /></svg>
+                    <span>
+                        <small>II</small>
+                        Build
+                    </span>
+                </a>
+                <i></i>
+                <a href="#check">
+                    <svg aria-hidden="true"><use href="#glass" /></svg>
+                    <span>
+                        <small>III</small>
+                        Check
+                    </span>
+                </a>
+                <i></i>
+                <a href="#publish">
+                    <svg aria-hidden="true"><use href="#seal" /></svg>
+                    <span>
+                        <small>IV</small>
+                        Publish
+                    </span>
+                </a>
+            </nav>
+        </div>
+        <div id="drop" hidden>
+            <div>
+                <svg aria-hidden="true"><use href="#uploadIcon" /></svg>
+                <span>Drop files to inspect</span>
+                <small>Markdown · Project JSON · TOC · Release ZIP</small>
+            </div>
+        </div>
+        <div id="notice" role="status"></div>
+        <dialog id="selection">
+            <h2>Copy selection</h2>
+            <textarea rows="7" readonly id="clipboard" aria-label="Text to copy"></textarea>
+        </dialog>
+        <dialog id="library">
+            <h2>Resources</h2>
+            <div class="resources">
+                <a href="#check">ZIP inspector</a>
+                <a href="#publish">Publish &amp; badges</a>
+                <a href="#existing">Existing workflow · two steps</a>
+                <a href="#bigwigs">BigWigs Packager</a>
+                <a href="#workflow">New ZIP workflow</a>
+                <a href="https://github.com/simonjacknine/addongazette/blob/main/docs/API.md">Provider API v1.1</a>
+                <a href="https://github.com/simonjacknine/addongazette/blob/main/docs/QUICKSTART.md">Quickstart</a>
+                <a href="addons/index.html" target="_blank" rel="noopener">Directory</a>
+                <a href="https://github.com/simonjacknine/addongazette/blob/main/docs/GENERATION.md#migrate-a-provider">
+                    Migrate a provider
+                </a>
+                <a href="https://github.com/simonjacknine/addongazette/blob/main/docs/VALIDATION.md">
+                    Command-line validation
+                </a>
+                <a href="https://github.com/simonjacknine/addongazette/blob/main/docs/PROVIDER_TEMPLATE.md">Lua templates</a>
+                <a href="https://github.com/simonjacknine/addongazette/blob/main/docs/GENERATION.md#add-to-an-existing-build">
+                    Extend a build
+                </a>
+                <button data-dialog="promptBox">Coding assistant prompt</button>
+                <button id="motion">Reduce motion</button>
+            </div>
+        </dialog>
+        <dialog id="install">
+            <h2>Install the provider.</h2>
+            <p>
+                Save
+                <code>GazetteProvider.lua</code>
+                beside your TOC. Include it once in every supported TOC and in your release ZIP.
+            </p>
+            <button id="toc" aria-label="Copy TOC line">
+                <code id="tocLine">GazetteProvider.lua</code>
+                <svg aria-hidden="true"><use href="#copyIcon" /></svg>
+            </button>
+            <p>Keep Gazette optional. Save your project JSON for the next update.</p>
+            <button id="keepProject">Save project</button>
+            <a class="primary" href="#check">
+                Check a ZIP
+                <svg aria-hidden="true"><use href="#arrow" /></svg>
+            </a>
+            <p role="status" id="installStatus"></p>
+        </dialog>
+        <dialog id="promptBox">
+            <h2>Coding assistant</h2>
+            <pre id="prompt"></pre>
+            <button class="primary" id="copyPrompt">Copy prompt</button>
+            <a href="https://github.com/simonjacknine/addongazette/blob/main/docs/AI_START.md">Full guide</a>
+            <p role="status" id="promptStatus"></p>
+        </dialog>
+        <div hidden>
+            <img id="paperSource" alt="" src="@@asset:art/TravelCover.png@@" />
+            <img id="inkSource" alt="" src="@@asset:art/TravelInk.png@@" />
+            <img id="potSource" alt="" src="@@asset:art/TravelInkwell.png@@" />
+        </div>
+        <script src="adapter.js"></script>
+        <script src="changelog.js"></script>
+        <script src="generator.js"></script>
+        <script src="workflow.js"></script>
+        <script src="scene.js"></script>
+        <script src="inspect.js"></script>
+        <script src="automation.js"></script>
+        <script src="check.js"></script>
+        <script src="publish.js"></script>
+        <script src="app.js"></script>
+    </body>
+</html>

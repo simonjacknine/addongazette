@@ -530,7 +530,8 @@ class DirectoryAudit(unittest.TestCase):
             fetch.assert_not_called()
             self.assertEqual(json.dumps(projects), initial)
             self.assertEqual(
-                {p.name for p in Path(tmp).iterdir()}, {"report.md", "curseforge-seen.json", "github-seen.json"}
+                {p.name for p in Path(tmp).iterdir()},
+                {"report.md", "candidates.json", "curseforge-seen.json", "github-seen.json"},
             )
             self.assertNotIn("sample-2000", (Path(tmp) / "report.md").read_text(encoding="utf-8"))
 

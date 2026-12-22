@@ -8,6 +8,7 @@ on:
       - '.github/workflows/directory.yml'
       - 'tools/audit_directory.py'
       - 'tools/github_discovery.py'
+      - 'tools/discovery_*.py'
       - 'tools/directory_watch.json'
       - 'tools/clients.py'
       - 'tools/directory.py'
@@ -16,13 +17,16 @@ on:
 permissions:
   contents: read
   actions: read
+  issues: read
 concurrency:
   group: directory-review-${{ github.ref }}
   cancel-in-progress: false
 jobs:
   discover:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 18
+    outputs:
+      has_candidates: ${{ steps.preview.outputs.has_candidates }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -76,13 +80,47 @@ jobs:
           if [[ "$SCAN_RESULT" != success ]]; then
             echo "::error::Directory discovery incomplete. See the run summary for failed sources."
           fi
+      - name: Preview directory issues and check existing requests
+        id: preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/discovery_issues.py
       - if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: directory-review
           path: |
             dist/directory-review/report.md
+            dist/directory-review/candidates.json
+            dist/directory-review/issue-previews.md
             dist/directory-review/github-seen.json
             dist/directory-review/curseforge-seen.json
           if-no-files-found: error
           retention-days: 14
+  notify:
+    needs: discover
+    if: >-
+      needs.discover.outputs.has_candidates == 'true' &&
+      github.repository == 'simonjacknine/addongazette' && github.repository_id == '1477102888' &&
+      github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'push')
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: directory-review
+          path: dist/directory-review
+      - name: Recheck issue history and notify the directory maintainer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/discovery_issues.py --publish

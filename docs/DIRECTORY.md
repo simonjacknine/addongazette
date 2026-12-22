@@ -144,15 +144,25 @@ The offline build uses [downloads.json](../site/addons/downloads.json). To refre
 
 ### Daily discovery
 
-[Directory discovery](../.github/workflows/directory.yml) runs daily at 06:27 UTC, on demand and when its inputs change on `main`. **No CurseForge key is required.** The job has read-only access. It never publishes listings, opens issues or runs code from downloaded addons.
+[Directory discovery](../.github/workflows/directory.yml) runs daily at 06:27 UTC and when its inputs change on `main`. **No CurseForge key is required.** The read-only scanner never executes addon code. [Run the workflow manually](https://github.com/simonjacknine/addongazette/actions/workflows/directory.yml) to preview issues without posting them.
 
 Run the same check locally with Python 3.10+ and an authenticated GitHub CLI.
 
 ```sh
 python3 tools/audit_directory.py --discover --curseforge-discover
+python3 tools/discovery_issues.py
 ```
 
-Check the Actions summary or `dist/directory-review/report.md`. Start with **ZIP signals for manual review**. A provider signal means a TOC loads Lua containing a registration call and the pending queue. A marker alone can appear before the first working release. Check the actual ZIP using [the offline verifier](#maintain-the-list) before listing a project.
+The second command previews issues by default. Find `report.md`, `candidates.json` and `issue-previews.md` in `dist/directory-review/` or the `directory-review` artifact.
+
+#### Review issues and notifications
+
+Only a successful scheduled or push scan of the current `main` in `simonjacknine/addongazette` can start the separate `issues: write` job. It posts only in this repository. A candidate needs a public stable release ZIP from GitHub or CurseForge with a TOC that directly loads Lua containing both provider registration and the pending queue.
+
+- New issues are assigned to `simonjacknine`. If an open listing request already covers the addon, the job adds one draft comment per new addon and mentions `@simonjacknine`. GitHub delivers notifications according to the account’s [notification settings](https://github.com/settings/notifications).
+- Known projects, closed matches and subsequent releases do not trigger new issues. **Keep the hidden HTML markers** when editing issues or comments so later scans can recognize the addon.
+- Each run sends up to ten notifications. The summary flags additional candidates for the next scan and conflicting project IDs for manual review. If a GitHub write times out, the next run checks both issues and comments before attempting another write.
+- Each draft starts with `status: review`. When the TOC supplies a project ID, [CFWidget](https://cfwidget.com/#api) can fill in public details for an exact match without an API key. Missing fields stay `null`. Check the ZIP with [the offline verifier](#maintain-the-list) and complete the entry before adding it. Discovery never publishes listings.
 
 #### How candidates are found
 

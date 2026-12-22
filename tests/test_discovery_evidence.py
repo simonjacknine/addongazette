@@ -1,0 +1,148 @@
+"""Offline evidence checks for discovery. No Lua or network calls are required."""
+
+import hashlib
+import io
+import json
+import tempfile
+import unittest
+import zipfile
+from datetime import date
+from pathlib import Path
+from unittest.mock import patch
+
+from tools import audit_directory as audit
+from tools import github_discovery as github
+
+
+PROVIDER = """error("never execute")
+local api = _G.AddonGazette
+if api then return api.Register(addonName, provider) end
+local queue = _G.AddonGazettePendingV1
+queue[#queue + 1] = {addonName, provider}
+"""
+MANIFEST = "## Interface: 16001\n## Version: 1.0\nGazetteProvider.lua\n"
+
+
+def package(lua=PROVIDER, toc=MANIFEST, extra=None):
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr("Sample/Sample.toc", toc)
+        archive.writestr("Sample/GazetteProvider.lua", lua)
+        for path, content in (extra or {}).items():
+            archive.writestr(path, content)
+    return buffer.getvalue()
+
+
+class DiscoveryEvidence(unittest.TestCase):
+    def test_group_clients_by_loaded_path_and_version_across_all_folders(self):
+        toc = ("## Interface: 16001, 120107, 50504\n## Title: My Sample\n## Notes: My notes\n"
+               "## Author: Maintainer\n## X-Category: Quests\n## X-Curse-Project-ID: 123\n"
+               "## Version: v3\nGazetteProvider.lua\nGazetteProvider.lua\n")
+        payload = package(toc=toc, extra={
+            "Sample/Sample_Mists.toc": "## Interface: 50504\nMain.lua",
+            "Sample/Sample_Vanilla.toc": "## Interface: 11509\n## Version: v2\nGazetteProvider.lua",
+            "Second/Second_BCC.toc": "## Interface: 20506\n## X-Curse-Project-ID: 0\nCore\\Notes.lua",
+            "Second/Core/Notes.lua": PROVIDER.replace("api.Register(", "pcall(api.Register, "),
+        })
+        signal, records = audit.scan_zip(payload, audit.CLIENTS)
+        self.assertEqual(signal, "provider found")
+        self.assertEqual(len(records), 3)
+        for record in records:
+            self.assertEqual(record["digest"], "sha256:" + hashlib.sha256(payload).hexdigest())
+            date.fromisoformat(record["checkedOn"])
+        versions = {r["version"]: r for r in records}
+        self.assertCountEqual(versions["v3"]["clients"], ["wow", "wowf"])
+        self.assertEqual(versions["v2"]["clients"], ["wow_classic_era"])
+        self.assertEqual(versions[""]["clients"], ["wow_anniversary"])
+        self.assertEqual(versions[""]["provider"], "Core/Notes.lua")
+        self.assertEqual(versions[""]["folder"], "Second")
+        self.assertNotIn("projectId", versions[""])
+        self.assertEqual(
+            [versions["v3"][k] for k in ("name", "description", "author", "category", "projectId")],
+            ["My Sample", "My notes", "Maintainer", "Quests", 123],
+        )
+
+    def test_comments_examples_and_partial_scans_cannot_trigger_issues(self):
+        for lua in (
+            "local queue = AddonGazettePendingV1 -- api.Register(name, provider)",
+            "api.Register(name, provider) --[=[ AddonGazettePendingV1 ]=]",
+            'local example = "api.Register(name, provider)"\nlocal q = AddonGazettePendingV1',
+            "local sample = [==[" + PROVIDER + "]==]",
+            "function api.Register() end\nlocal queue = AddonGazettePendingV1",
+            "api.Register(name, provider)\nlocal queue = AddonGazettePendingV11",
+        ):
+            with self.subTest(lua=lua):
+                self.assertEqual(audit.scan_zip(package(lua), audit.CLIENTS), (None, []))
+        marker = package(toc="## Interface: 16001\n## X-AddonGazette: 1\n# GazetteProvider.lua")
+        self.assertEqual(audit.scan_zip(marker, audit.CLIENTS), ("marker only", []))
+        partial = package(toc=MANIFEST + "Big.lua", extra={"Sample/Big.lua": " " * 2048})
+        with patch.object(audit, "MAX_TEXT", 512):
+            self.assertEqual(audit.scan_zip(partial, audit.CLIENTS), ("provider found", []))
+
+    def test_github_rechecks_legacy_hits_and_replays_only_public_stable_evidence(self):
+        payload = package()
+        digest = "sha256:" + hashlib.sha256(payload).hexdigest()
+        asset = dict(id=45, name="Sample.zip", state="uploaded", size=len(payload), updated_at="first", digest=digest)
+        release = dict(prerelease=True, draft=False, tag_name="v1", assets=[asset])
+        with (
+            tempfile.TemporaryDirectory() as output,
+            patch.object(audit, "OUTPUT", Path(output)),
+            patch.object(github, "watchlist", return_value={"user/sample"}),
+            patch.object(github, "search", return_value={}),
+            patch.object(github, "latest_releases", return_value=[release]),
+            patch.object(github, "download", return_value=payload) as fetch,
+            patch("sys.stdout", new_callable=io.StringIO),
+        ):
+            key = github.asset_key("user/sample", asset)
+            cache = Path(output) / "github-seen.json"
+            cache.write_text(json.dumps({key: "provider found"}))
+            candidates = Path(output) / "candidates.json"
+            for preview, draft in [(True, False), (False, True), (False, False), (False, False)]:
+                release.update(prerelease=preview, draft=draft)
+                audit.run_discovery([], True, False)
+                records = json.loads(candidates.read_text())
+                if preview or draft:
+                    self.assertEqual(records, [])
+                else:
+                    record, = records
+                    self.assertEqual(record["github"], dict(
+                        repository="user/sample", asset="Sample.zip", tag="v1", digest=digest,
+                    ))
+                    self.assertEqual(record["digest"], digest)
+                    self.assertNotIn("slug", record)
+                    self.assertNotIn("fileId", record)
+            fetch.assert_called_once()
+            for change in ({"fileId": 20}, {"digest": "sha256:" + "0" * 64}):
+                previous = json.loads(cache.read_text())
+                previous[key][0].update(change)
+                cache.write_text(json.dumps(previous))
+                audit.run_discovery([], True, False)
+                self.assertEqual(json.loads(candidates.read_text()), [record])
+            self.assertEqual(fetch.call_count, 3)
+            release["assets"].append(dict(asset, name="Unsupported&Name.zip", id=46))
+            audit.run_discovery([], True, False)
+            self.assertEqual(json.loads(candidates.read_text()), [record])
+            self.assertIn("Manual review only", (Path(output) / "report.md").read_text())
+
+    def test_curseforge_positive_can_be_retried_without_rechecking_negatives(self):
+        release = dict(id=20, modId=10, isAvailable=True, releaseType=1, gameVersions=["1.60.1"],
+                       fileDate="2026-10-10", downloadUrl="https://mediafilez.forgecdn.net/files/0/20/Sample.zip")
+        projects = [
+            dict(id=10, slug="sample", latestFiles=[release]),
+            dict(id=11, slug="other", latestFiles=[dict(release, id=21, modId=11)]),
+        ]
+        with (
+            tempfile.TemporaryDirectory() as output,
+            patch.object(audit, "OUTPUT", Path(output)),
+            patch.dict("os.environ", CURSEFORGE_API_KEY="test-key"),
+            patch.object(audit, "curseforge_recent", return_value=projects),
+            patch.object(audit, "fetch_curseforge_zip", side_effect=[package(), package(""), package()]) as fetch,
+            patch("sys.stdout", new_callable=io.StringIO),
+        ):
+            for _ in range(2):
+                audit.run_discovery([], False, True)
+                record, = json.loads((Path(output) / "candidates.json").read_text())
+                self.assertEqual((record["projectId"], record["slug"], record["fileId"]), (10, "sample", 20))
+                self.assertNotIn("github", record)
+                self.assertEqual(json.loads((Path(output) / "curseforge-seen.json").read_text()), [21])
+            self.assertEqual(fetch.call_count, 3)

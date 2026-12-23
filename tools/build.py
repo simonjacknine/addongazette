@@ -17,7 +17,7 @@ MARKER = "-- Addon Gazette API v1.1."
 LICENSE = (ROOT / "LICENSE").read_text().strip()
 EDITION_FILES = ("AddonGazette/Media/TravelCover.tga", "AddonGazette/Media/TravelSpread.tga",
                  "site/art/TravelCover.png")
-MEDIA = {"AddonGazette", "AddonGazette-Minimap", "TravelCover", "TravelSpread",
+MEDIA = {"AddonGazette", "AddonGazette-Minimap", "NewsWatermark", "TravelCover", "TravelSpread",
          "TravelInk", "TravelQuill", "TravelInkwell"}
 
 

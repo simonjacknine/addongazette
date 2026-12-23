@@ -58,6 +58,7 @@ local de = {
     ["Try the demo"]="Demo ansehen",
     ["Exit demo"]="Demo beenden",
     ["No unread news from your subscriptions."]="Keine ungelesenen Meldungen aus deinen Abos.",
+    ["All caught up!"]="Alles gelesen!",
     ["Manage subscriptions"]="Abos verwalten",
     ["1 unread update"]="1 ungelesenes Update",
     ["%d unread updates"]="%d ungelesene Updates",
@@ -125,6 +126,7 @@ end
 
 
 function NS.NewsCaption(updates, addons)
+    if updates == 0 then return NS.L("No unread news from your subscriptions.") end
     local notes = updates == 1 and NS.L("1 unread update") or NS.L("%d unread updates", updates)
     local sources = addons == 1 and NS.L("1 addon") or NS.L("%d addons", addons)
     return notes .. "  ·  " .. sources

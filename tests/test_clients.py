@@ -1314,6 +1314,80 @@ class ClientTests(unittest.TestCase):
                     assert(NS.IsSubscribed("AddonGazette") and NS.NewsCount()==1)
                 """)
 
+    def test_watermark_only_appears_on_empty_daily_news(self):
+        for client in CLIENTS:
+            with self.subTest(client=client):
+                lua = session(client, 'AddonGazetteDB={openingAnimation="never"}')
+                login(lua)
+                lua.execute("""
+                    local c,art=w.content,w.newsWatermark
+                    assert(art.parent==c and art.layer=="BACKGROUND" and art:IsShown())
+                    assert(art.asset==NS.UI.media.."NewsWatermark.tga")
+                    assert(art:GetWidth()==3*art:GetHeight() and art:GetHeight()>0)
+                    assert(art:GetAlpha()>0 and art:GetAlpha()<.5)
+                    assert(w.newsLinks[1]:IsShown() and not w.manageNews:IsShown())
+                    assert(w.newsLinks[1].point[4]<0 and w.newsLinks[2].point[4]==0 and w.newsLinks[3].point[4]>0)
+                    click(w.newsLinks[1])
+                    assert(w.newsList and not art:IsShown())
+                    markAll(w)
+                    assert(art:IsShown() and w.manageNews:IsShown() and w.undo:IsShown())
+                    assert(c.labels[1].text=="All caught up!" and c.labels[1].align=="CENTER")
+                    click(w.undo)
+                    assert(w.newsList and not art:IsShown() and not w.manageNews:IsShown())
+                    markAll(w)
+                    click(w.manageNews)
+                    assert(NS.UI.state.view=="catalog" and not art:IsShown())
+                    selectView(1)
+                    assert(art:IsShown() and w.newsWatermark==art)
+                    selectView(3)
+                    assert(not art:IsShown())
+                    selectView(1)
+                    NS.SetSubscribed("AddonGazette",false)
+                    NS.Refresh()
+                    assert(art:IsShown() and w.headline.text=="No subscribed addons.")
+                    assert(w.manageNews:IsShown() and not w.newsLinks[1]:IsShown())
+                    NS.SetSubscribed("Late",true)
+                    assert(AddonGazette.Register("Late",{
+                        schemaVersion=1.1, currentVersion="1", currentReleaseId=1,
+                        getReleases=function() return {{id=1,version="1",lines={"News"}}} end,
+                    }))
+                    flush()
+                    assert(w.newsList and not art:IsShown() and c.labels[1].align=="LEFT")
+                """)
+
+    def test_empty_news_layout_scales_and_missing_art_keeps_actions(self):
+        for missing in (False, True):
+            with self.subTest(missing=missing):
+                setup = 'function GetLocale() return "deDE" end\nmockWrap=true\n'
+                lua = session("Forever", setup + (missing_texture("NewsWatermark") if missing else ""))
+                login(lua)
+                lua.execute("""
+                    local missing=...
+                    local c,art=w.content,w.newsWatermark
+                    local function check(button)
+                        assert(art:IsShown()==not missing and button:IsShown())
+                        assert(c:GetHeight()<=w.scroll:GetHeight() and w.scroll:GetVerticalScroll()==0)
+                        if not missing then
+                            assert(-art.point[5]>=0 and -art.point[5]+art:GetHeight()<-c.labels[1].point[5])
+                        end
+                        assert(-button.point[5]>=-c.labels[1].point[5]+c.labels[1]:GetStringHeight())
+                    end
+                    NS.SetOption("fontSize",18)
+                    check(w.newsLinks[1])
+                    click(w.newsLinks[1])
+                    markAll(w)
+                    for _,size in ipairs({10,12,14,16,18}) do
+                        NS.SetOption("fontSize",size)
+                        assert(c.labels[1].text=="Alles gelesen!" and c.labels[1].size==NS.UI.readerSize(19))
+                        for _,scale in ipairs({.8,.9,1,1.1,1.2}) do
+                            NS.SetOption("scale",scale)
+                            check(w.manageNews)
+                        end
+                    end
+                    click(w.manageNews)
+                    assert(NS.UI.state.view=="catalog" and not art:IsShown())
+                """, missing)
+
     def test_news_reading_layout_with_one_and_multiple_earlier_releases(self):
         for client in CLIENTS:
             for locale in ("enUS", "deDE"):

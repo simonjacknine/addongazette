@@ -87,7 +87,13 @@ class PackageTests(unittest.TestCase):
             subprocess.run([sys.executable, script], check=True, stdout=subprocess.DEVNULL)
             first = [path.read_bytes() for path in archives]
             with ZipFile(archives[0]) as package:
-                for icon in ("AddonGazette", "AddonGazette-Minimap", "TravelCover", "TravelSpread",
+                # The empty-state print needs transparent edges on the native reader background.
+                art = package.read("AddonGazette/Media/NewsWatermark.tga")
+                self.assertEqual(art[2], 2)
+                self.assertEqual(art[12:18], b"\x00\x02\x00\x01\x20\x08")
+                self.assertEqual(len(art), 18 + 512 * 256 * 4)
+                self.assertEqual((min(art[21::4]), max(art[21::4])), (0, 255))
+                for icon in ("AddonGazette", "AddonGazette-Minimap", "NewsWatermark", "TravelCover", "TravelSpread",
                              "TravelInk", "TravelQuill", "TravelInkwell"):
                     asset = f"AddonGazette/Media/{icon}.tga"
                     self.assertEqual(package.read(asset), (ROOT / asset).read_bytes())
@@ -156,7 +162,7 @@ class PackageTests(unittest.TestCase):
                     build.pack(archive, build.runtime_files())
                     with ZipFile(archive) as package:
                         textures = [n for n in package.namelist() if n.endswith(".tga")]
-                        self.assertEqual(len(textures), 7)
+                        self.assertCountEqual(textures, [f"AddonGazette/Media/{name}.tga" for name in build.MEDIA])
                         for file in ("TravelCover.tga", "TravelSpread.tga"):
                             self.assertEqual(package.read(f"AddonGazette/Media/{file}"), (issue / file).read_bytes())
             (root / "AddonGazette/Media/TravelSpread.tga").write_bytes(b"wrong spread")

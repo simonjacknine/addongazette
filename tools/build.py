@@ -15,6 +15,45 @@ ROOT = Path(__file__).resolve().parents[1]
 EXAMPLES = ROOT / "examples"
 MARKER = "-- Addon Gazette API v1.1."
 LICENSE = (ROOT / "LICENSE").read_text().strip()
+EDITION_FILES = ("AddonGazette/Media/TravelCover.tga", "AddonGazette/Media/TravelSpread.tga",
+                 "site/art/TravelCover.png")
+MEDIA = {"AddonGazette", "AddonGazette-Minimap", "TravelCover", "TravelSpread",
+         "TravelInk", "TravelQuill", "TravelInkwell"}
+
+
+def opening_edition(version, sync=False):
+    """Count releases since the last original cover. Rebuilds never advance the queue."""
+    notes = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    releases = re.findall(r"^## \[(\d+\.\d+\.\d+)\] - \d{4}-\d{2}-\d{2}$", notes, re.MULTILINE)
+    if not releases or releases[0] != version or "1.5.2" not in releases or len(set(releases)) != len(releases):
+        raise ValueError("Check the TOC version and dated CHANGELOG.md releases back to 1.5.2")
+    # Preview the first issue on the development branch before the first version bump.
+    number = max(1, releases.index("1.5.2"))
+    choices = list((ROOT / "art/editions").glob(f"{number:02d}-*"))
+    if len(choices) != 1:
+        raise ValueError(f"Expected one art/editions/{number:02d}-* directory for {version}. See AGENTS.md")
+    edition = choices[0]
+    files = {ROOT / path: (edition / Path(path).name).read_bytes() for path in EDITION_FILES}
+    for path, data in files.items():
+        if path.is_file() and path.read_bytes() == data:
+            continue
+        if not sync:
+            raise ValueError(f"{path.name} does not match {edition.name}. Run python3 tools/build.py --sync-edition")
+        path.write_bytes(data)
+    return edition
+
+
+def runtime_files():
+    """Only the current cover and spread belong in the installable addon."""
+    paths = sorted((ROOT / "AddonGazette").rglob("*"))
+    textures = {p.relative_to(ROOT / "AddonGazette") for p in paths if p.suffix.lower() == ".tga"}
+    expected = {Path("Media") / (name + ".tga") for name in MEDIA}
+    if textures != expected:
+        raise ValueError(f"Missing or unexpected addon textures: {sorted(map(str, textures ^ expected))}")
+    files = [(p.relative_to(ROOT).as_posix(), p.read_bytes())
+             for p in paths if p.suffix in (".lua", ".toc", ".tga")]
+    files.append(("AddonGazette/LICENSE", (ROOT / "LICENSE").read_bytes()))
+    return files
 
 
 def adapter():
@@ -145,16 +184,17 @@ def build_site():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--sync", action="store_true", help="copy the Basic adapter to other providers")
+    parser.add_argument("--sync-edition", action="store_true", help="install this release's newspaper and Studio cover")
     parser.add_argument("--test-providers", action="store_true", help="also build a separate in-game schema test ZIP")
     args = parser.parse_args()
-    runtime = [(p.relative_to(ROOT).as_posix(), p.read_bytes())
-               for p in sorted((ROOT / "AddonGazette").rglob("*")) if p.suffix in (".lua", ".toc", ".tga")]
-    runtime.append(("AddonGazette/LICENSE", (ROOT / "LICENSE").read_bytes()))
     manifest = (ROOT / "AddonGazette/AddonGazette.toc").read_text(encoding="utf-8")
     check_interfaces(manifest.splitlines(), "AddonGazette.toc")
     version = re.search(r"^## Version: (\d+\.\d+\.\d+)$", manifest, re.MULTILINE)
     if not version:
         raise ValueError("Missing or invalid Gazette version in AddonGazette.toc")
+    edition = opening_edition(version[1], args.sync_edition)
+    print(f"Opening edition: {edition.name}")
+    runtime = runtime_files()
     files = list(example_files(args.sync))
     pack(EXAMPLES / "GazetteExamples.zip", files)
     pack(ROOT / f"dist/AddonGazette-{version[1]}.zip", runtime)

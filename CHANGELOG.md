@@ -7,6 +7,10 @@ Addon versions use three numeric components. The provider API has its own versio
 
 ## [Unreleased]
 
+### Changed
+
+- Each Addon Gazette update brings a new illustrated newspaper, starting in the Barrens. Choose **Every time** in Settings to see it whenever you open Gazette.
+
 ## [1.5.2] - 2026-12-22
 
 headline: Compare versions without leaving the list

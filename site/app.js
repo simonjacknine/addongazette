@@ -115,7 +115,6 @@
             ["write","import","workflow","check","publish"].includes(key) ? key : "start";
         document.body.dataset.chapter = route;
         for (const view of all(".view")) view.hidden = view.id !== route;
-        el("trail").hidden = route === "start";
         const step = route === "import" ? "write" : route;
         for (const a of all("#trail a")) {
             if (a.hash === "#" + step || (step === "workflow" && a.id === "buildStep")) a.setAttribute("aria-current","step");
@@ -138,7 +137,7 @@
             else parseImport();
         }
         if (key) el(route).querySelector("h1").focus({preventScroll:true});
-        window.scrollTo(0,0);
+        el("workspace").scrollTop = 0;
         if (route !== "start" && GazetteScene.moving()) {
             const [copy, visual] = el(route).children;
             const options = {duration:350,easing:"cubic-bezier(.2,.7,.21,1)"};
@@ -555,5 +554,6 @@
         else replace({profile:{},releases:[{id:"1",lines:text}]},"paste");
     });
     edit(0);
+    el("trail").hidden = false;
     navigate();
 })();

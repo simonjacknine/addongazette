@@ -417,6 +417,10 @@ function NS.IsSubscribed(name)
     return db.subscriptions[name] == true
 end
 
+function NS.HasSubscriptions()
+    return next(db.subscriptions) ~= nil
+end
+
 function NS.SetSubscribed(name, value)
     db.subscriptions[name] = value and true or nil
 end

@@ -263,7 +263,7 @@ function UI.refresh(resetScroll)
     w.unsupportedTab:SetShown(index and not NS.IsDemo())
     for _, control in ipairs(w.searchControls) do control:SetShown(state.view == "search") end
     for _, key in ipairs({"back","overview","subscribe","retry","previous","next","page",
-        "newsView","approve","undo","manageNews"}) do w[key]:Hide() end
+        "newsView","approve","undo","manageNews","newsWatermark"}) do w[key]:Hide() end
     for _, link in ipairs(w.newsLinks) do link:Hide() end
     w.exitDemo:SetShown(NS.IsDemo() and not reading)
     w.newsHeader:SetShown(reading)

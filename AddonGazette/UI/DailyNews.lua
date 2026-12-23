@@ -5,22 +5,42 @@ local UI, L, safe = NS.UI, NS.L, NS.SafeText
 local state = UI.state
 local activeMenu, undoView, undoAddon
 
-local function welcome()
-    local names = NS.Catalog()
-    local w, c = UI.window, UI.window.content
-    if #names > 0 then
-        UI.text(L("Follow the addons you use and read their updates here."))
-        UI.text(L("Participating addons found: %d", #names), "title")
+-- The scroll child shrinks to the content on every refresh. Center the
+-- empty page against the viewport and keep the links below the artwork.
+local function emptyPage(w, title, description)
+    local c, art = w.content, w.newsWatermark
+    if w.watermarkReady == nil then
+        w.watermarkReady = art:SetTexture(UI.media .. "NewsWatermark.tga") or false
+    end
+    local size = UI.readerSize(19)
+    local picture = w.watermarkReady and (art:GetHeight() + 18) or 0
+    local height = picture + (title and size + 7 or 0) + (description and NS.DB.fontSize + 7 or 0) + 32
+    c.offset = math.max(0, math.floor((w.scroll:GetHeight() - height) / 2))
+    if w.watermarkReady then
+        art:SetPoint("TOP", c, "TOP", 0, -c.offset)
+        art:Show()
+        c.offset = c.offset + picture
+    end
+    if title then UI.text(title, {align="center", size=size, color="#FFE2AA"}) end
+    if description then UI.text(description, {align="center"}) end
+end
+
+local function welcome(w)
+    local count = #NS.Catalog()
+    if count > 0 then
+        emptyPage(w, L("Participating addons found: %d", count),
+            L("Follow the addons you use and read their updates here."))
     else
-        UI.text(L("Only addons that publish notes to Gazette appear here. Try the demo to explore sample updates."))
+        emptyPage(w, nil, L("Only addons that publish notes to Gazette appear here. Try the demo to explore sample updates."))
     end
     for i, link in ipairs(w.newsLinks) do
-        if #names > 0 or i == 3 then
-            link:SetPoint("TOPLEFT", 0, -c.offset)
+        if count > 0 or i == 3 then
+            local x = count > 0 and (i - 2) * link:GetWidth() or 0
+            link:SetPoint("TOP", w.content, "TOP", x, -w.content.offset)
             link:Show()
-            c.offset = c.offset + 32
         end
     end
+    w.content.offset = w.content.offset + 32
 end
 
 -- Choose the layout once on opening. Reading past a threshold must never
@@ -308,19 +328,24 @@ end
 function UI.drawNews()
     local w = UI.window
     w.newsLogin.check:SetShown(NS.DB.autoOpen == true)
-    if not NS.IsDemo() and not NS.DB.welcomed and not next(NS.DB.subscriptions) then
+    if not NS.IsDemo() and not NS.DB.welcomed and not NS.HasSubscriptions() then
         w.headline:SetText(L("Welcome to Addon Gazette!"))
         footer(0, -48)
-        return welcome()
+        return welcome(w)
     end
     local groups, total = NS.Feed()
     w.headline:SetText(NS.NewsCaption(total, #groups))
     w.newsView:SetShown(total > 0)
     footer(total, -48)
     if total == 0 then
-        UI.text(L("No unread news from your subscriptions."))
+        if NS.HasSubscriptions() then
+            emptyPage(w, L("All caught up!"))
+        else
+            w.headline:SetText(L("No subscribed addons."))
+            emptyPage(w, nil, L("Follow the addons you use and read their updates here."))
+        end
         local c = w.content
-        w.manageNews:SetPoint("TOPLEFT", 0, -c.offset)
+        w.manageNews:SetPoint("TOP", c, "TOP", 0, -c.offset)
         w.manageNews:Show()
         c.offset = c.offset + 32
         return
@@ -435,6 +460,10 @@ function UI.createNews(w)
     w:HookScript("OnHide", UI.closeNewsMenu)
     createHeader(w)
     createFooter(w)
+    w.newsWatermark = w.content:CreateTexture(nil, "BACKGROUND")
+    -- Restore the artwork's 3:1 proportions from the 512 x 256 game texture.
+    w.newsWatermark:SetSize(468, 156)
+    w.newsWatermark:SetAlpha(0.36)
     w.newsLinks = {
         UI.newsButton(w.content, 184, L("Subscribe to all"), function()
             for _, name in ipairs(NS.Catalog()) do NS.SetSubscribed(name, true) end

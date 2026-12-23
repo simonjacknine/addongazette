@@ -2,7 +2,7 @@
 <html lang="en" data-theme="dark">
     <head>
         <meta charset="utf-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content" />
         <meta
             name="description"
             content="Add searchable WoW patch notes to an existing GitHub Actions job in two steps. Use BigWigs Packager or create a new ZIP workflow in Addon Gazette Provider Studio."
@@ -86,7 +86,7 @@
                     </button>
                 </div>
             </header>
-            <main>
+            <main id="workspace" tabindex="0">
                 <noscript>
                     Enable JavaScript for Studio or use the
                     <a href="https://github.com/simonjacknine/addongazette/blob/main/docs/QUICKSTART.md">Lua quickstart</a>
@@ -442,6 +442,7 @@
                     </span>
                 </a>
             </nav>
+            <div id="notice" role="status"></div>
         </div>
         <div id="drop" hidden>
             <div>
@@ -450,7 +451,6 @@
                 <small>Markdown · Project JSON · TOC · Release ZIP</small>
             </div>
         </div>
-        <div id="notice" role="status"></div>
         <dialog id="selection">
             <h2>Copy selection</h2>
             <textarea rows="7" readonly id="clipboard" aria-label="Text to copy"></textarea>

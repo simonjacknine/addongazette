@@ -61,6 +61,37 @@ class StudioBrowser(unittest.TestCase):
 
         self.page.route("**/*", serve)
 
+    def test_only_the_workspace_scrolls_and_each_step_starts_at_the_top(self):
+        page = self.page
+        page.goto(self.url)
+        page.evaluate("document.fonts.ready")
+        main = page.locator("main")
+        for width, height in ((1280, 480), (360, 568)):
+            page.set_viewport_size(dict(width=width, height=height))
+            for path in ("start", "write", "workflow", "check", "publish"):
+                with self.subTest(width=width, path=path):
+                    if path == "start":
+                        page.click("#home")
+                    else:
+                        page.click(f'#trail a[href="#{path}"]')
+                    page.locator("#" + path).wait_for()
+                    self.assertEqual(main.evaluate("m => m.scrollTop"), 0)
+                    header = page.locator("header").bounding_box()
+                    workspace = main.bounding_box()
+                    steps = page.locator("#trail").bounding_box()
+                    self.assertIsNotNone(steps)
+                    self.assertEqual(header["y"], 0)
+                    self.assertEqual(header["height"], workspace["y"])
+                    self.assertAlmostEqual(workspace["y"] + workspace["height"], steps["y"], delta=1)
+                    self.assertAlmostEqual(steps["y"] + steps["height"], height, delta=1)
+                    self.assertEqual(page.evaluate("document.scrollingElement.scrollHeight"), height)
+                    main.evaluate("m => m.scrollTop = m.scrollHeight")
+                    self.assertGreater(main.evaluate("m => m.scrollTop"), 0)
+                    self.assertEqual(page.locator("header").bounding_box(), header)
+                    self.assertEqual(page.locator("#trail").bounding_box(), steps)
+                    view = page.locator("#" + path).bounding_box()
+                    self.assertLessEqual(view["y"] + view["height"], steps["y"] + 1)
+
     def test_enter_sample_then_resume_draft_after_switching_tools(self):
         page = self.page
         page.set_viewport_size({"width": 360, "height": 780})

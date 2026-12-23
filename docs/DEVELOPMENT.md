@@ -116,6 +116,12 @@ Keep earlier entries intact. This module runs during Gazette startup.
 The [starter](../examples/Basic/GazetteProvider.lua) supports independent addons
 that may load before or after Gazette.
 
+For every new addon version, run `python3 tools/build.py --sync-edition`
+after versioning. The [edition schedule](../AGENTS.md#one-newspaper-per-addon-update)
+selects one cover and spread for the game and the matching Studio cover.
+The regular build checks the selection without advancing it. Keep the source
+collection in `art/editions/` outside the installable addon.
+
 Use the [patch notes editor](PATCH_NOTES_EDITOR.md) to review the in-game
 notes and the release draft. Keep both short. Tell players what
 changed and where to find or disable a new feature. Leave implementation

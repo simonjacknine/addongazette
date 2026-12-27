@@ -203,6 +203,23 @@
       }
     },
     {
+      "projectId": 1892146,
+      "slug": "skycoat",
+      "name": "Skycoat",
+      "folder": "Skycoat",
+      "category": "Interface",
+      "description": "Watch snow settle on your action bars and rain bead on your minimap as the weather changes.",
+      "flavor": "WoW Forever",
+      "status": "verified",
+      "checkedOn": "2026-12-27",
+      "version": "1.0.0",
+      "fileId": 10573772,
+      "image": {
+        "source": "https://media.forgecdn.net/avatars/thumbnails/2344/66/256/256/639338783574849501.png",
+        "sha256": "2a302ecc9f547da3e0acf64ca09f672f85b132056eee781e482e151fb06ac8c3"
+      }
+    },
+    {
       "projectId": 1708506,
       "slug": "tweaks-forever",
       "name": "Tweaks Forever",

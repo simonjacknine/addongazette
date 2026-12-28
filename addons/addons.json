@@ -46,6 +46,25 @@
       }
     },
     {
+      "projectId": 1786835,
+      "slug": "field-guide-forever",
+      "name": "Field Guide Forever",
+      "folder": "FieldGuideForever",
+      "category": "Achievements",
+      "description": "Keep a journal of creature sightings and kills across Azeroth.",
+      "flavor": "WoW Forever",
+      "status": "verified",
+      "checkedOn": "2026-12-25",
+      "version": "1.0.0",
+      "fileId": 10592996,
+      "github": {
+        "repository": "cjber/field-guide-forever",
+        "tag": "v1.0.0",
+        "asset": "FieldGuideForever-v1.0.0-forever.zip",
+        "digest": "sha256:101eca8e3dcc9c6434789d95e233e0c11296933ec7da5e22e3f956136369ee65"
+      }
+    },
+    {
       "projectId": 1810032,
       "slug": "fieldkit-daylightui-plugin",
       "name": "Field Kit (DaylightUI Plugin)",
@@ -79,6 +98,25 @@
       "image": {
         "source": "https://media.forgecdn.net/avatars/thumbnails/2291/171/256/256/639325899928657431.png",
         "sha256": "0edfd7806899b0f3712b17c2469ef6cef08bb56ea39ad67467604c622c5d8a4a"
+      }
+    },
+    {
+      "projectId": 1861408,
+      "slug": "gathering-guide-forever",
+      "name": "Gathering Guide Forever",
+      "folder": "GatheringGuideForever",
+      "category": "Professions",
+      "description": "Find gathering zones and plan routes for mining, herbalism, and skinning.",
+      "flavor": "WoW Forever",
+      "status": "verified",
+      "checkedOn": "2026-12-27",
+      "version": "1.0.0",
+      "fileId": 10607813,
+      "github": {
+        "repository": "cjber/gathering-guide-forever",
+        "tag": "v1.0.0",
+        "asset": "GatheringGuideForever-v1.0.0-forever.zip",
+        "digest": "sha256:7ce8703719816f5c6858c5192e2564ab59e0eca30de8087920efdfabf9869765"
       }
     },
     {
@@ -177,6 +215,25 @@
       "image": {
         "source": "https://media.forgecdn.net/avatars/thumbnails/2247/477/256/256/639314012834045608.png",
         "sha256": "04938218b9f71d9f38acd4cc5e28100d072ffb695343b17a57fd5728cd2e6452"
+      }
+    },
+    {
+      "projectId": 1708599,
+      "slug": "shortest-path-forever",
+      "name": "Shortest Path Forever",
+      "folder": "ShortestPathForever",
+      "category": "Navigation",
+      "description": "Find and follow the fastest route across Azeroth by foot, flight, or other transport.",
+      "flavor": "WoW Forever",
+      "status": "verified",
+      "checkedOn": "2026-12-28",
+      "version": "1.61.3",
+      "fileId": 10683193,
+      "github": {
+        "repository": "cjber/shortest-path-forever",
+        "tag": "v1.61.3",
+        "asset": "ShortestPathForever-v1.61.3-forever.zip",
+        "digest": "sha256:3c47aaea474340c36d26fd2e7b13e7096fc3f6f66a0396c2c4d8085e65d5dfdc"
       }
     },
     {

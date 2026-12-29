@@ -115,16 +115,7 @@ jobs:
         run: |
           python3 tools/gazette lint --strict
           python3 tools/gazette lint --strict --changelog examples/CHANGELOG.md
-      - name: Refresh verified project download totals for Pages
-        if: (github.event_name == 'push' || github.event_name == 'schedule') && github.ref == 'refs/heads/main' && github.repository == 'simonjacknine/addongazette'
-        run: |
-          previous="$RUNNER_TEMP/previous-downloads.json"
-          curl --silent --show-error --fail --max-time 15 \
-            "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/gh-pages/addons/downloads.json" \
-            --output "$previous" || echo "::notice::No previous snapshot available."
-          python3 tools/directory_downloads.py --previous "$previous"
       - name: Run editor, archive and CLI tests
-        id: package
         run: |
           python3 -m pip install --only-binary=:all: -r tests/ci-requirements.txt
           node --test tests/generator.test.js
@@ -134,6 +125,18 @@ jobs:
             -o "$BIGWIGS_RELEASE_SH"
           echo "7790a5ff791ce307a0931b233a4ca0d53553c8583f1f49c19eeb43b95adc773c  $BIGWIGS_RELEASE_SH" | sha256sum --check
           python3 -m unittest discover -s tests -v
+      # Test the checked-in snapshot before replacing it with live counts.
+      - name: Refresh verified project download totals for Pages
+        if: (github.event_name == 'push' || github.event_name == 'schedule') && github.ref == 'refs/heads/main' && github.repository == 'simonjacknine/addongazette'
+        run: |
+          previous="$RUNNER_TEMP/previous-downloads.json"
+          curl --silent --show-error --fail --max-time 15 \
+            "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/gh-pages/addons/downloads.json" \
+            --output "$previous" || echo "::notice::No previous snapshot available."
+          python3 tools/directory_downloads.py --previous "$previous"
+      - name: Build the addon and website
+        id: package
+        run: |
           python3 tools/build.py
           version="$(sed -n 's/^## Version: //p' AddonGazette/AddonGazette.toc | tr -d '\r')"
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]

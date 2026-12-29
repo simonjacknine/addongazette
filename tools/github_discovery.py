@@ -25,6 +25,10 @@ class CodeSearchDenied(GitHubError):
     """The built-in Actions token may lack access to the code index."""
 
 
+class SearchLimit(GitHubError):
+    """Search throttling or a depleted search budget, distinct from a failed API call."""
+
+
 def api_response(output):
     """Split gh --include output without logging request or response data."""
     if not output.startswith(b"HTTP/"):
@@ -60,7 +64,7 @@ def github(endpoint, *, deadline=None):
         # Keep general search below 10 requests/minute and spread out the code index.
         spacing = 15 if category == "search/code" else 6.5
         if time.monotonic() + spacing >= deadline:
-            raise GitHubError("time budget exceeded")
+            raise SearchLimit("time budget exceeded")
         time.sleep(spacing)
     max_retries = 2 if search else 1
     for attempt in range(max_retries + 1):
@@ -93,13 +97,13 @@ def github(endpoint, *, deadline=None):
                 if (code == 429 or b"rate limit" in result.stderr.lower()
                         or code == 403 and (b"retry-after" in headers or headers.get(b"x-ratelimit-remaining") == 0)):
                     if attempt == max_retries:
-                        raise GitHubError("rate limit exceeded after retry")
+                        raise SearchLimit("rate limit exceeded after retry")
                     delay = rate_delay(headers, attempt)
                     # A scheduled scan has a shared deadline. Keep the standalone
                     # cap only when there is no overall budget for the caller.
                     if ((deadline is None and delay > 180)
                             or (deadline is not None and time.monotonic() + delay >= deadline)):
-                        raise GitHubError("rate limit wait exceeds time budget")
+                        raise SearchLimit("rate limit wait exceeds time budget")
                     print(f"GitHub {category} rate limit. Retrying in {delay} seconds.", flush=True)
                     time.sleep(delay)
                     continue
@@ -166,8 +170,8 @@ def candidate(kind, hit):
     return None
 
 
-def search(known, report, errors, deadline=None):
-    """Keep good results even when a different query is unavailable."""
+def search(known, report, errors, deadline=None, *, deferred=None):
+    """Keep good results. Only callers that can defer publication may tolerate code limits."""
     since = (datetime.now(timezone.utc) - timedelta(days=30)).date()
     terms = ['"Addon Gazette"', '"AddonGazette"', '"simonjacknine/addongazette"', '"GazetteProvider.lua"']
     sources = {
@@ -190,13 +194,18 @@ def search(known, report, errors, deadline=None):
     }
     found = {}
     for kind, (label, queries) in sources.items():
+        # Bound the optional index independently. Reserve at least three
+        # minutes of the shared window for release and package inspection.
+        stop = deadline
+        if kind == "code" and deadline is not None:
+            stop = min(deadline - 3 * 60, time.monotonic() + 4 * 60)
         completed = 0
         for query in queries:
             try:
-                if deadline and time.monotonic() >= deadline:
-                    raise GitHubError("time budget exceeded")
+                if stop is not None and time.monotonic() >= stop:
+                    raise SearchLimit("time budget exceeded")
                 endpoint = "search/" + kind + "?" + urlencode({"q": query, "per_page": 100})
-                data = github(endpoint, deadline=deadline)
+                data = github(endpoint, deadline=stop)
                 if not isinstance(data, dict) or not isinstance(data.get("items"), list):
                     raise GitHubError("missing search results")
                 for hit in data["items"]:
@@ -205,6 +214,9 @@ def search(known, report, errors, deadline=None):
                         found.setdefault(name.lower(), set()).add(label)
                 completed += 1
             except (GitHubError, KeyError, TypeError) as exc:
+                if kind == "code" and isinstance(exc, SearchLimit) and deferred is not None:
+                    deferred.append(f"GitHub code search paused at query {completed + 1} ({exc}).")
+                    break
                 if isinstance(exc, CodeSearchDenied) and os.getenv("DIRECTORY_BUILTIN_TOKEN") == "true":
                     print("::warning::GitHub code search denied to the Actions token. Public metadata search remains enabled.")
                     report.append("- Code index denied to the Actions token (HTTP 403). "

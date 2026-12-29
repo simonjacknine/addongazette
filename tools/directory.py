@@ -239,6 +239,7 @@ def display_date(value):
 
 def download_metric(snapshot, total, out):
     if total is None:
+        (out / "downloads.json").unlink(missing_ok=True)
         return ("Downloads unavailable for one or more verified addons. "
                 "Individual counts cover all versions and clients, including downloads before Gazette support.")
     (out / "downloads.json").write_text(json.dumps(snapshot, indent=2) + "\n", encoding="utf-8")

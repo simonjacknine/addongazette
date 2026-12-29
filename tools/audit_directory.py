@@ -464,6 +464,7 @@ def run_discovery(projects, search, search_curseforge):
     report.append("Review new candidates manually before listing them.")
     OUTPUT.mkdir(parents=True, exist_ok=True)
     errors = []
+    deferred = []
     candidates = []
     # Leave time for the job to summarize failures and upload artifacts.
     deadline = time.monotonic() + 12 * 60
@@ -471,7 +472,7 @@ def run_discovery(projects, search, search_curseforge):
         report.extend(["", "### GitHub discovery"])
         known = github_discovery.known_repositories(projects)
         watch = github_discovery.watchlist(projects, known)
-        results = github_discovery.search(known | watch, report, errors, deadline)
+        results = github_discovery.search(known | watch, report, errors, deadline, deferred=deferred)
         report.extend(["", f"### Releases · {len(watch)} watched + public search leads"])
         candidates.extend(github_releases(watch, results, report, errors, deadline))
     if search_curseforge:
@@ -518,6 +519,10 @@ def run_discovery(projects, search, search_curseforge):
         else:
             eligible.append(candidate)
     (OUTPUT / "candidates.json").write_text(json.dumps(eligible) + "\n", encoding="utf-8")
+    if deferred:
+        warning = " ".join(deferred) + " Notifications deferred until a complete scan."
+        print(f"::warning::{warning}")
+        report.insert(2, f"**Preview only.** {warning}\n")
     if errors:
         report.insert(2, "**Incomplete discovery. Check the errors below before interpreting these results.**\n")
         report.extend(["", "### Errors", *("- " + error for error in errors)])
@@ -526,6 +531,9 @@ def run_discovery(projects, search, search_curseforge):
     print(summary)
     if errors:
         raise SystemExit(1)
+    if output := os.getenv("GITHUB_OUTPUT"):
+        with Path(output).open("a", encoding="utf-8") as file:
+            file.write(f"scan_complete={str(not deferred).lower()}\n")
 
 
 def main(argv=None):

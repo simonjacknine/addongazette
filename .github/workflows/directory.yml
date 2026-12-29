@@ -26,6 +26,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 21
     outputs:
+      scan_complete: ${{ steps.scan.outputs.scan_complete }}
       has_candidates: ${{ steps.preview.outputs.has_candidates }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -100,6 +101,7 @@ jobs:
   notify:
     needs: discover
     if: >-
+      needs.discover.outputs.scan_complete == 'true' &&
       needs.discover.outputs.has_candidates == 'true' &&
       github.repository == 'simonjacknine/addongazette' && github.repository_id == '1477102888' &&
       github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'push')

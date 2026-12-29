@@ -305,6 +305,8 @@ class Workflow(unittest.TestCase):
         self.assertNotIn("issues: write", discover)
         self.assertIn("issues: write", notify)
         self.assertIn("needs: discover", notify)
+        self.assertIn("steps.scan.outputs.scan_complete", discover)
+        self.assertIn("needs.discover.outputs.scan_complete == 'true'", notify)
         self.assertIn("github.ref == 'refs/heads/main'", notify)
         self.assertIn("github.event_name == 'schedule' || github.event_name == 'push'", notify)
         self.assertNotIn("secrets.", notify)

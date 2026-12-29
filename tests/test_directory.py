@@ -54,6 +54,14 @@ def package(
 
 
 class DirectoryBuild(unittest.TestCase):
+    def test_bundled_downloads_cover_every_verified_project(self):
+        projects = directory.load()
+        snapshot = directory_downloads.read_snapshot(directory.SOURCE / "downloads.json")
+        ids = {p["projectId"] for p in projects if p["status"] == "verified"}
+        counts, total = directory_downloads.summarize(snapshot, ids)
+        self.assertEqual(ids, set(counts), "Refresh site/addons/downloads.json with tools/directory_downloads.py")
+        self.assertIsNotNone(total)
+
     def test_static_order_by_project_downloads_preserves_the_alphabetical_export(self):
         projects = [
             project(projectId=10, name="Alpha"),
@@ -114,6 +122,7 @@ class DirectoryBuild(unittest.TestCase):
             self.assertIn("<strong>2</strong> supported addons", html)
             self.assertNotIn("<strong>999</strong>", html)
             self.assertIn("Downloads unavailable", html)
+            self.assertFalse((out / "downloads.json").exists(), "Stale totals survived a rebuild")
 
     def test_reader_install_and_named_partner_download_icon_have_distinct_destinations(self):
         projects = [project(name="Map & Guide"), project(projectId=11, status="review"),

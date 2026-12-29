@@ -34,6 +34,46 @@ def package(lua=PROVIDER, toc=MANIFEST, extra=None):
 
 
 class DiscoveryEvidence(unittest.TestCase):
+    def test_code_limit_preserves_verified_candidates_but_defers_notifications(self):
+        payload = package()
+        asset = dict(id=45, name="Sample.zip", state="uploaded", size=len(payload), updated_at="first")
+        release = dict(prerelease=False, draft=False, tag_name="v1", assets=[asset])
+        success = github.subprocess.CompletedProcess([], 0, b'{"items":[]}', b"")
+        long_wait = github.subprocess.CompletedProcess([], 1, b"HTTP/2 429\r\nRetry-After: 350\r\n\r\n", b"")
+        limited = github.subprocess.CompletedProcess([], 1, b"HTTP/2 429\r\nRetry-After: 1\r\n\r\n", b"")
+
+        with (
+            tempfile.TemporaryDirectory() as output,
+            patch.object(audit, "OUTPUT", Path(output)),
+            patch.object(github, "watchlist", return_value={"user/sample"}),
+            patch.object(github, "latest_releases", return_value=[release]),
+            patch.object(github, "download", return_value=payload),
+            patch.object(github.time, "sleep"),
+            patch("sys.stdout", new_callable=io.StringIO),
+        ):
+            out = Path(output)
+            for failures in ([limited] * 3, [long_wait], []):
+                with self.subTest(retries=len(failures)):
+                    step = out / f"step-{len(failures)}"
+                    # The other ten metadata queries succeed, as does the first code query.
+                    responses = [success] * 11 + failures + [success] * 3
+                    with (
+                        patch.object(github.subprocess, "run", side_effect=responses),
+                        patch.dict("os.environ", GITHUB_OUTPUT=str(step)),
+                    ):
+                        audit.main(["--discover"])
+                    candidate, = json.loads((out / "candidates.json").read_text())
+                    self.assertEqual(candidate["folder"], "Sample")
+                    self.assertTrue(json.loads((out / "github-seen.json").read_text()))
+                    report = (out / "report.md").read_text(encoding="utf-8")
+                    if failures:
+                        self.assertIn("GitHub Code · 1/4", report)
+                        self.assertIn("Preview only", report)
+                        self.assertIn("scan_complete=false", step.read_text())
+                    else:
+                        self.assertIn("GitHub Code · 4/4", report)
+                        self.assertIn("scan_complete=true", step.read_text())
+
     def test_group_clients_by_loaded_path_and_version_across_all_folders(self):
         toc = ("## Interface: 16001, 120107, 50504\n## Title: My Sample\n## Notes: My notes\n"
                "## Author: Maintainer\n## X-Category: Quests\n## X-Curse-Project-ID: 123\n"

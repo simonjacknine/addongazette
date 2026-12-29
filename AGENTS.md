@@ -37,3 +37,24 @@ published issues. Keep the uncompressed 24-bit TGA format, 512×512 cover,
 1024×512 spread, matching Studio PNG and original 96-row animated title band.
 Show addon functions through original illustrations without promotional copy,
 addon logos or captions.
+
+## Patch notes for every release
+
+For **every release**, including hotfixes, read and apply the
+[Patch Notes Editor](docs/PATCH_NOTES_EDITOR.md) before preparing the
+release commit or tag. Apply it in review mode when the notes already
+exist, including when resuming a draft for publication.
+
+1. Compare the release candidate with the last published version. Draft or
+   review the player-facing changes in `CHANGELOG.md` and the English and
+   German entries in `AddonGazette/GazetteProvider.lua`. Preserve published history.
+2. Read the headline and first note separately. **Daily News** previews the
+   headline or falls back to the first note. Check how they read together in
+   **Version overview**. Verify that both languages describe the same effects
+   and any required player actions.
+3. Follow the [release checklist](docs/DEVELOPMENT.md#publish-addon-gazette-to-curseforge).
+   Check the rendered GitHub draft against the reviewed notes before publishing
+   to GitHub and CurseForge. Repeat the review if the changes or wording differ.
+
+Report the editor's verdict to the maintainer only. Keep review comments out
+of public notes. Flag unsupported claims and omit purely internal changes.

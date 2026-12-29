@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="268" height="44" viewBox="0 0 268 44" role="img" aria-labelledby="title">
+<title id="title">Addon Gazette · Provider verified · View directory record</title>
+<rect x=".5" y=".5" width="267" height="43" rx="8" fill="#122c30" stroke="#40867e"/>
+<g fill="none" stroke="#ffda95" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" transform="translate(12 10) scale(0.75)"><path d="M16 9Q10 4 2 6v20q8-2 14 2 6-4 14-2V6Q22 4 16 9v19M6 11l6 1.5M6 16l6 1.5M6 21l6 1.5M20 12.5l6-1.5M20 17.5l6-1.5M20 22.5l6-1.5"/></g>
+<g font-family="Arial, Helvetica, sans-serif" font-weight="bold" fill="#fff4db"><path d="M48 1v42" stroke="#386861"/><path d="m60 13 3 3 6-7" fill="none" stroke="#6edbc3" stroke-width="2" stroke-linecap="round"/><text x="75" y="17" font-size="10.5" letter-spacing="1" fill="#6edbc3">PROVIDER VERIFIED</text><text x="59" y="34" font-size="16">Addon Gazette</text></g>
+<path d="M242 27l10-10m-9 0h9v9" fill="none" stroke="#6edbc3" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

@@ -1,0 +1,34 @@
+<article id="addon-$projectId" tabindex="-1" data-status="$status" data-clients="$products" data-category="$category" data-folder="$folder" data-slug="$slug">
+    <div class="identity">
+        $image
+        <div class="title">
+            <span class="category" title="$category$family">$category$family</span>
+            <h2 title="$name">$title</h2>
+        </div>
+    </div>
+    $reader
+    <p class="description" title="$description">$summary</p>
+    <p class="meta">
+        <span class="status"><svg aria-hidden="true"><use href="#status-$status"/></svg><span>$statusText</span></span>
+        <span class="clients">$clients</span>
+    </p>
+    <div class="links">
+        $downloadCount
+        $download
+        <a class="project" href="$project" aria-label="$name on CurseForge">CurseForge <svg aria-hidden="true"><use href="#external"/></svg></a>
+        <details>
+            <summary aria-label="Integration details for $name">Details<svg aria-hidden="true"><use href="#chevron"/></svg></summary>
+            <div class="detail-body">
+                <p class="category">Integration details</p>
+                <h3>$name</h3>
+                <p>$description</p>
+                $evidence
+                <div class="command"><code>/gazette check $folder</code>
+                    <button type="button" aria-label="Copy check command for $name" data-copy="/gazette check $folder" hidden><svg aria-hidden="true"><use href="#copy"/></svg></button>
+                </div>
+                $badge
+                <span role="status"></span>
+            </div>
+        </details>
+    </div>
+</article>

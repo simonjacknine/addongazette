@@ -1,0 +1,75 @@
+diff --git a/release.sh b/release.sh
+index a185fa3..d36af62 100755
+--- a/release.sh
++++ b/release.sh
+@@ -2812,5 +2812,6 @@
+ ###
+ ### Create the final zipfile for the addon.
+ ###
+
++archive=
+ if [ -z "$skip_zipfile" ]; then
+@@ -2845,12 +2846,8 @@
+
+-	start_group "Creating archive: $archive_name ($archive_label)" "archive"
+-	if [ -f "$archive" ]; then
+-		rm -f "$archive"
+-	fi
+-	( cd "$releasedir" && zip -X -r "$archive" "${zip_root_dirs[@]}" )
+-
+-	if [ ! -f "$archive" ]; then
+-		exit 1
+-	fi
+-	end_group "archive"
++	start_group "Creating archive: $archive_name ($archive_label)" "archive"
++	rm -f "$archive" || exit 1
++	( cd "$releasedir" && zip -X -r "$archive" "${zip_root_dirs[@]}" ) || exit 1
++
++	[ -s "$archive" ] || exit 1
++	end_group "archive"
+
+@@ -2870,18 +2867,32 @@
+
+-		start_group "Creating no-lib archive: $nolib_archive_name ($nolib_archive_label)" "archive.nolib"
+-		if [ -f "$nolib_archive" ]; then
+-			rm -f "$nolib_archive"
+-		fi
+-		# shellcheck disable=SC2086 # set noglob so each nolib_exclude path gets quoted instead of expanded
+-		( set -f; cd "$releasedir" && zip -X -r -q "$nolib_archive" "${zip_root_dirs[@]}" -x $nolib_exclude )
+-
+-		if [ ! -f "$nolib_archive" ]; then
+-			exit_code=1
+-		fi
+-		end_group "archive.nolib"
+-	fi
++		start_group "Creating no-lib archive: $nolib_archive_name ($nolib_archive_label)" "archive.nolib"
++		rm -f "$nolib_archive" || exit 1
++		# shellcheck disable=SC2086 # set noglob so each nolib_exclude path gets quoted instead of expanded
++		( set -f; cd "$releasedir" && zip -X -r -q "$nolib_archive" "${zip_root_dirs[@]}" -x $nolib_exclude ) || exit 1
++
++		[ -s "$nolib_archive" ] || exit 1
++		end_group "archive.nolib"
++	else
++		# Never check or upload a stale file from a previous build.
++		nolib_archive=
++	fi
++
++	# Run the same archive checks before uploading and in dry runs (-d).
++	if [[ -n $BIGWIGS_PRE_UPLOAD ]]; then
++		if [[ $BIGWIGS_PRE_UPLOAD != /* || ! -f $BIGWIGS_PRE_UPLOAD || ! -x $BIGWIGS_PRE_UPLOAD ]]; then
++			echo "BIGWIGS_PRE_UPLOAD must be an absolute path to an executable file." >&2
++			exit 1
++		fi
++		pre_upload_archives=( "$archive" )
++		[[ -n $nolib_archive ]] && pre_upload_archives+=( "$nolib_archive" )
++		# Keep upload credentials out of the hook's environment.
++		if ! ( cd "$topdir" && env -i PATH="$PATH" "$BIGWIGS_PRE_UPLOAD" "${pre_upload_archives[@]}" ); then
++			echo "Pre-upload check failed, aborting uploads." >&2
++			exit 1
++		fi
++	fi
+ fi
+
+ ###
+ ### Deploy the zipfile.
+ ###

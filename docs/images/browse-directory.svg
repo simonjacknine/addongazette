@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="234" height="44" viewBox="0 0 234 44" role="img" aria-labelledby="title">
+  <title id="title">Browse the directory</title>
+  <rect x=".5" y=".5" width="233" height="43" rx="8" fill="#122c30" stroke="#40867e"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <g transform="translate(13 10)" stroke="#ffda95" stroke-width="1.7">
+      <path d="M10 19H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2v3"/>
+      <circle cx="15" cy="15" r="4.5"/>
+      <path d="m18.5 18.5 3.5 3.5"/>
+    </g>
+    <path d="M205 27l11-11m-10 0h10v10" stroke="#6edbc3" stroke-width="2"/>
+  </g>
+  <text x="120" y="27.5" text-anchor="middle" fill="#fff4db" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="bold">Browse the directory</text>
+</svg>

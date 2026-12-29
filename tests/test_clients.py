@@ -80,12 +80,12 @@ class ClientTests(unittest.TestCase):
                         combat=locked
                         openMenu(w.newsView)
                         click(w.CloseButton)
-                        assert(not NS.IsOpen() and not MenuUtil.current)
-                        NS.Open("news")
+                        assert(not NS.IsOpen() and not NS.IsDemo() and not MenuUtil.current)
+                        SlashCmdList.ADDONGAZETTE("demo")
                         -- Escape closes visible frames registered in UISpecialFrames.
                         for _,name in ipairs(UISpecialFrames) do _G[name]:Hide() end
-                        assert(not NS.IsOpen())
-                        NS.Open("news")
+                        assert(not NS.IsOpen() and not NS.IsDemo())
+                        SlashCmdList.ADDONGAZETTE("demo")
                         SlashCmdList.ADDONGAZETTE("")
                         assert(not NS.IsDemo())
                         SlashCmdList.ADDONGAZETTE("")
@@ -268,7 +268,7 @@ class ClientTests(unittest.TestCase):
             assert(w.catalogTabs[1].point[3]==-40 and w.catalogTabs[2].point[2]==138)
             assert(w.catalogTabs[3].point[2]==188 and w.unsupportedTab.point[2]==450)
             local c=w.content
-            assert(c.cardCount==20 and c:GetHeight()>w.scroll:GetHeight())
+            assert(#w.catalogList.items==20 and c.cardCount>0 and c:GetHeight()>w.scroll:GetHeight())
             assert(c:GetWidth()==NS.UI.contentWidth and w.catalogHeading.color[1]>0.75)
             assert(c.cards[1].label.color[1]>0.75 and c.cards[1].info.color[1]>0.75)
             assert(c.cards[1].star.outline)
@@ -356,8 +356,10 @@ class ClientTests(unittest.TestCase):
                     MenuUtil.menu:update()
                     assert(not MenuUtil.current)
                     stale.action()
-                    assert(NS.NewsCount()==30)
                 """)
+                closed = cleanup == "click(w.CloseButton)"
+                self.assertEqual(lua.eval("NS.IsDemo()"), not closed)
+                self.assertEqual(lua.eval("NS.NewsCount()"), 0 if closed else 30)
 
     def test_forever_reader_cleanup_leaves_reassigned_menu_alone(self):
         lua = session("Forever", "InputUtil={IsGamepadUIEnabled=function() return false end}")
@@ -880,10 +882,12 @@ class ClientTests(unittest.TestCase):
             selectView(2)
             click(w.unsupportedTab)
             local c=w.content
-            assert(c.cardCount==301 and c:GetHeight()>12000)
-            assert(c.labels[1].color[1]>0.75 and c.cards[301].info.color[1]>0.75)
-            assert(not c.cards[301].star:IsShown() and not w.catalogPaper)
+            assert(#w.catalogList.items==301 and c:GetHeight()>12000 and c.cardCount<30)
+            assert(c.labels[1].color[1]>0.75 and c.cards[1].addon==w.catalogList.items[1].name)
             w.scroll:SetVerticalScroll(c:GetHeight()-w.scroll:GetHeight())
+            local last=c.cards[c.cardCount]
+            assert(last:IsShown() and last.addon==w.catalogList.items[301].name)
+            assert(last.info.color[1]>0.75 and not last.star:IsShown() and not w.catalogPaper)
             click(w.catalogTabs[2])
             assert(w.scroll:GetVerticalScroll()==0 and c.cardCount==1)
             assert(c.cards[1].star:GetText()=="Subscribe")
@@ -1326,8 +1330,11 @@ class ClientTests(unittest.TestCase):
                     assert(art:GetWidth()==3*art:GetHeight() and art:GetHeight()>0)
                     assert(art:GetAlpha()>0 and art:GetAlpha()<.5)
                     assert(w.newsLinks[1]:IsShown() and not w.manageNews:IsShown())
-                    assert(w.newsLinks[1].point[4]<0 and w.newsLinks[2].point[4]==0 and w.newsLinks[3].point[4]>0)
+                    assert(w.newsLinks[1].point[4]<0 and not w.newsLinks[2]:IsShown() and w.newsLinks[3].point[4]>0)
                     click(w.newsLinks[1])
+                    assert(NS.UI.state.addon=="AddonGazette" and not NS.HasSubscriptions())
+                    click(w.subscribe)
+                    selectView(1)
                     assert(w.newsList and not art:IsShown())
                     markAll(w)
                     assert(art:IsShown() and w.manageNews:IsShown() and w.undo:IsShown())
@@ -1375,6 +1382,9 @@ class ClientTests(unittest.TestCase):
                     NS.SetOption("fontSize",18)
                     check(w.newsLinks[1])
                     click(w.newsLinks[1])
+                    assert(NS.UI.state.addon=="AddonGazette" and not NS.HasSubscriptions())
+                    click(w.subscribe)
+                    selectView(1)
                     markAll(w)
                     for _,size in ipairs({10,12,14,16,18}) do
                         NS.SetOption("fontSize",size)
@@ -1697,7 +1707,7 @@ class ClientTests(unittest.TestCase):
                 login(lua)
                 lua.execute("""
                     SlashCmdList.ADDONGAZETTE("demo")
-                    assert(NS.IsDemo() and w.content.cardCount==20 and NS.NewsCount()==30)
+                    assert(NS.IsDemo() and #w.catalogList.items==20 and NS.NewsCount()==30)
                     click(w.catalogTabs[3])
                     assert(w.content.cardCount==4 and NS.UI.state.category=="quests")
                     selectView(1)

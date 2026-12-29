@@ -208,6 +208,14 @@ local function createWindow()
     w:SetScript("OnDragStart", function(self) self.dragging = true; self:StartMoving() end)
     w:SetScript("OnDragStop", stopDrag)
     w:HookScript("OnHide", stopDrag)
+    w:HookScript("OnHide", function(self)
+        NS.searchCache = nil
+        -- Hiding UIParent temporarily does not close this window.
+        if not self:IsShown() and NS.IsDemo() then
+            NS.ShowDemo(false)
+            self.demo, self.demoFromWelcome = nil, nil -- start a fresh navigation path on the next open
+        end
+    end)
     if w.SetPortraitTextureRaw then w:SetPortraitTextureRaw(UI.media .. "AddonGazette.tga") end
     createSizeControls(w)
     createTabs(w)
@@ -249,6 +257,7 @@ function UI.refresh(resetScroll)
     local news = state.view == "news"
     local reading = news or (state.view == "catalog" and state.addon ~= nil)
     UI.detachNews()
+    w.welcomeSelection, w.catalogList, w.historyLines = nil, nil, nil
     refreshSize(w.fontSize)
     refreshSize(w.windowScale)
     UI.beginPage()
@@ -321,6 +330,7 @@ function NS.Open(view)
     end
     if w.demo ~= NS.IsDemo() then
         w.demo = NS.IsDemo()
+        w.demoFromWelcome = nil
         UI.reset()
         view = view or "news"
     end

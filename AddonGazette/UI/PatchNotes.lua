@@ -23,8 +23,12 @@ function UI.setPageClick(button, handler)
     end)
 end
 
-function UI.beginPage()
+function UI.invalidatePress()
     revision = revision + 1
+end
+
+function UI.beginPage()
+    UI.invalidatePress()
     local c = UI.window.content
     c.offset = 0
     for _, key in ipairs(pools) do
@@ -107,14 +111,23 @@ local function leading(size)
     return math.floor(size / 3 + 0.5)
 end
 
+local function newLabel(c)
+    local label = c:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+    label:SetJustifyV("TOP")
+    label:SetNonSpaceWrap(true)
+    return label
+end
+
 function UI.text(value, role, inset, columnWidth, layout)
-    local c = UI.window.content
-    c.labelCount = c.labelCount + 1
-    local label = c.labels[c.labelCount]
-    if not label then
-        label = c:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-        label:SetJustifyV("TOP")
-        label:SetNonSpaceWrap(true)
+    local w = UI.window
+    local c, measuring = w.content, w.measureHistory
+    local label
+    if measuring then
+        c.measure = c.measure or newLabel(c)
+        label = c.measure
+    else
+        c.labelCount = c.labelCount + 1
+        label = c.labels[c.labelCount] or newLabel(c)
         c.labels[c.labelCount] = label
     end
     local style = roles[role] or role
@@ -126,9 +139,22 @@ function UI.text(value, role, inset, columnWidth, layout)
     local r, g, b, a, size = applyFont(label, style, layout and layout.color)
     -- A label used for news can be reused by the catalog or search.
     label:SetSpacing(layout and leading(size) or 0)
+    label:SetMaxLines(layout and layout.maxLines or 0)
     label:SetText(value)
-    label:Show()
+    local top = c.offset
     c.offset = c.offset + math.max(14, math.ceil(label:GetStringHeight())) + (layout and layout.gap or 7)
+    if measuring then
+        label:Hide()
+        -- A type label and its first line can share a top. Track the
+        -- furthest bottom so the lookup stays ordered even when they wrap.
+        local previous = measuring[#measuring]
+        measuring[#measuring+1] = {
+            top=top, bottom=math.max(c.offset, previous and previous.bottom or 0),
+            value=value, role=role, inset=inset, width=columnWidth, layout=layout,
+        }
+        return
+    end
+    label:Show()
 
     if label.underline then label.underline:Hide() end
     if style and style.underline then
@@ -143,6 +169,37 @@ function UI.text(value, role, inset, columnWidth, layout)
         line:Show()
     end
     return label
+end
+
+-- Long catalog pages keep exact line geometry for the current page. Scrolling
+-- changes only its text pool. Profile labels and version controls stay bound.
+function UI.scrollHistory(scroll, offset)
+    local w = UI.window
+    local lines, c = w.historyLines, w.content
+    if not lines then return end
+    local viewport = scroll:GetHeight()
+    local y = math.max(0, math.min(offset, c.offset - viewport))
+    if lines.from and y >= lines.from and y + viewport <= lines.to then return end
+    lines.from, lines.to = y - 160, y + viewport + 160
+    local low, high = 1, #lines
+    while low < high do
+        local mid = math.floor((low + high) / 2)
+        if lines[mid].bottom < lines.from then low = mid + 1 else high = mid end
+    end
+    local height, previous = c.offset, c.labelCount
+    c.labelCount = lines.base
+    for i = low, #lines do
+        local line = lines[i]
+        if line.top > lines.to then break end
+        c.offset = line.top
+        UI.text(line.value, line.role, line.inset, line.width, line.layout)
+    end
+    c.offset = height
+    for i = c.labelCount+1, previous do
+        local label = c.labels[i]
+        label:Hide()
+        if label.underline then label.underline:Hide() end
+    end
 end
 
 local function activate(self) self.activate() end
@@ -273,8 +330,7 @@ local function startsGroup(kinds, i)
 end
 
 local function newsTag(kind)
-    local label = kind == NS.Changes.added and GetLocale() == "deDE" and "New" or kind.label
-    return kind.symbol .. " " .. L(label)
+    return kind.symbol .. " " .. NS.ChangeLabel(kind)
 end
 
 function UI.newsBody(release, inset, query, historyIndent)

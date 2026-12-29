@@ -7,10 +7,25 @@ Addon versions use three numeric components. The provider API has its own versio
 
 ## [Unreleased]
 
+## [1.5.3] - 2026-12-29
+
+headline: Preview updates before you subscribe
+
+### Added
+
+- When you first open Daily News, you can preview updates from up to three of your addons and choose which ones to follow.
+
 ### Changed
 
+- Browse long addon lists and version histories as you scroll. Turning a page of search results now reuses your last search.
+- Search ignores case for more accented letters and for Greek and Cyrillic text. In German, searching for “Neu” also finds changes labeled “Hinzugefügt”.
 - When Daily News is empty, a faint illustration shows the dwarf hunter and his murloc companion leaving the campfire for their next adventure.
 - Each Addon Gazette update brings a new illustrated newspaper, starting in the Barrens. Choose **Every time** in Settings to see it whenever you open Gazette.
+
+### Fixed
+
+- Closing the demo with X or Escape now ends it. Your login and archive cleanup settings take effect again.
+- After you retry an import, withdrawn versions stay out of your unread updates.
 
 ## [1.5.2] - 2026-12-22
 

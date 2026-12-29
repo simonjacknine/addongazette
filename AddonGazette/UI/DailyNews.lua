@@ -1,6 +1,6 @@
 -- Daily News groups the unread archive for one visit. Reading, scrolling
 -- and changing the layout never acknowledge a release.
-local _, NS = ...
+local addonName, NS = ...
 local UI, L, safe = NS.UI, NS.L, NS.SafeText
 local state = UI.state
 local activeMenu, undoView, undoAddon
@@ -25,17 +25,76 @@ local function emptyPage(w, title, description)
     if description then UI.text(description, {align="center"}) end
 end
 
-local function welcome(w)
-    local count = #NS.Catalog()
-    if count > 0 then
-        emptyPage(w, L("Participating addons found: %d", count),
-            L("Follow the addons you use and read their updates here."))
-    else
-        emptyPage(w, nil, L("Only addons that publish notes to Gazette appear here. Try the demo to explore sample updates."))
+-- A catalog entry can be a TOC hint, a stale archive or a failed import.
+-- Use the installed ID even when a downgrade left newer history on disk.
+local function installed(name)
+    local status = NS.Status(name)
+    return status and status.ready and NS.GetRelease(name, status.current)
+end
+
+local function welcomeSelection()
+    local items = {}
+    for _, name in ipairs(NS.Catalog()) do
+        local release = name ~= addonName and installed(name)
+        if release and not release.yanked then
+            items[#items+1] = {name=name, release=release, title=NS.Title(name)}
+        end
     end
+    return items
+end
+
+local function followPreview()
+    local shown = UI.window.welcomeSelection
+    if not shown or NS.IsDemo() or NS.DB.welcomed or NS.HasSubscriptions() then return UI.refresh() end
+    local current = welcomeSelection()
+    if #shown ~= #current then return UI.refresh(true) end
+    for i, item in ipairs(shown) do
+        if current[i].name ~= item.name or current[i].title ~= item.title
+            or current[i].release ~= item.release then return UI.refresh(true) end
+    end
+    if #shown == 0 then
+        if installed(addonName) then UI.navigate("catalog", addonName) end
+        return
+    end
+    for _, item in ipairs(shown) do NS.SetSubscribed(item.name, true) end
+    NS.DB.welcomed = true
+    UI.refresh(true)
+end
+
+local function welcome(w)
+    local items = welcomeSelection()
+    w.welcomeSelection = items
+    local count, primary = #items, w.newsLinks[1]
+    if count > 0 then
+        local c = w.content
+        c.offset = 10
+        UI.text(count == 1 and L("Follow this addon to see its updates in Daily News.")
+            or L("Updates from %d addons", count), "title", 12)
+        for i = 1, math.min(3, count) do
+            local item = items[i]
+            local release = item.release
+            UI.divider()
+            UI.heading(item.name, safe(release.version))
+            local preview = release.lines[1]
+            if release.headline and release.headline ~= preview then
+                preview = release.headline .. "  ·  " .. preview
+            end
+            UI.text(safe(preview), nil, 54, UI.contentWidth - 66, {maxLines=2, gap=8})
+        end
+        c.offset = c.offset + 12
+        primary:SetText(count == 1 and L("Follow %s", safe(items[1].title)) or L("Follow all %d addons", count))
+        if count == 1 and primary.label:GetStringWidth() > primary:GetWidth() - 8 then
+            primary:SetText(L("Follow this addon"))
+        end
+    else
+        emptyPage(w, L("No other addons are sharing updates yet."),
+            L("Addons that support Gazette send their patch notes here."))
+        primary:SetText(L("Read Gazette updates"))
+    end
+    local own = count == 0 and installed(addonName)
     for i, link in ipairs(w.newsLinks) do
-        if count > 0 or i == 3 then
-            local x = count > 0 and (i - 2) * link:GetWidth() or 0
+        if count > 0 or i == 3 or (i == 1 and own) then
+            local x = (i - 2) * (count > 0 and 264 or own and 133 or 0)
             link:SetPoint("TOP", w.content, "TOP", x, -w.content.offset)
             link:Show()
         end
@@ -465,18 +524,15 @@ function UI.createNews(w)
     w.newsWatermark:SetSize(468, 156)
     w.newsWatermark:SetAlpha(0.36)
     w.newsLinks = {
-        UI.newsButton(w.content, 184, L("Subscribe to all"), function()
-            for _, name in ipairs(NS.Catalog()) do NS.SetSubscribed(name, true) end
-            NS.DB.welcomed = true
-            UI.refresh(true)
-        end),
-        UI.newsButton(w.content, 184, L("Choose addons"), function()
+        UI.newsButton(w.content, 256, "", followPreview),
+        UI.newsButton(w.content, 256, L("Choose addons"), function()
             NS.DB.welcomed = true
             UI.navigate("catalog")
         end),
-        UI.newsButton(w.content, 184, L("Try the demo"), function()
+        UI.newsButton(w.content, 256, L("Try the demo"), function()
             NS.ShowDemo(true)
             NS.Open("catalog")
+            w.demoFromWelcome = true
         end),
     }
     w.manageNews = UI.newsButton(w.content, 190, L("Manage subscriptions"), function() UI.navigate("catalog") end)

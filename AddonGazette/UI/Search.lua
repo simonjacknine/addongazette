@@ -23,6 +23,7 @@ function UI.searchBox(parent, key, width)
             w.previous:SetEnabled(false)
             w.next:SetEnabled(false)
         elseif key == "catalogQuery" and state.view == "catalog" and not state.addon then
+            w.catalogList = nil
             for i = 1, c.cardCount do
                 c.cards[i]:SetEnabled(false)
                 c.cards[i].star:SetEnabled(false)
@@ -61,6 +62,7 @@ local function dropdown(w, key, label, width, x, y, populate)
 end
 
 function UI.resetSearch()
+    NS.searchCache = nil
     local w = UI.window
     UI.hideGamepadMenu(w)
     state.query, state.filters, state.page = "", {}, 1
@@ -99,16 +101,30 @@ function UI.createSearch(w)
     w.searchControls[#w.searchControls+1] = reset
 end
 
+-- A single transient result set survives paging, resize and Back. Archive
+-- changes clear it synchronously, before the next deferred UI refresh.
+local function searchResults(query, f)
+    local last = NS.searchCache
+    if last and last.query == query and last.addon == f.addon and last.category == f.category
+        and last.subscribed == f.subscribed and last.unread == f.unread
+        and last.kind == f.kind and last.sort == f.sort then return last.results end
+    local results = NS.Search(query, f)
+    NS.searchCache = {query=query, addon=f.addon, category=f.category, kind=f.kind,
+        subscribed=f.subscribed, unread=f.unread, sort=f.sort, results=results}
+    return results
+end
+
 function UI.drawSearch()
     local w, f = UI.window, state.filters
     w.onlySubscribed:SetChecked(f.subscribed == true)
     w.onlyUnread:SetChecked(f.unread == true)
     local query = NS.Query(state.query)
     if not NS.HasSearch(query, f) then
+        NS.searchCache = nil
         UI.text(L("Search by addon, version, headline or text, or choose a filter."))
         return
     end
-    local results = NS.Search(query, f)
+    local results = searchResults(query, f)
     UI.text(L("Results: %d", #results), "title")
     if #results == 0 then UI.text(L("No matching releases.")) end
     UI.paginate(results, 20, function(hit)

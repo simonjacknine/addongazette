@@ -12,6 +12,33 @@ function NS.RegisterGazette()
     -- Add new releases first. Keep published IDs and translations together.
     local releases = {
         {
+            id=1005003, version="1.5.3", date="2026-12-29",
+            headline=german and "Erst lesen, dann abonnieren" or "Preview updates before you subscribe",
+            changes={
+                change("added",
+                    "When you first open Daily News, you can preview updates from up to three of your addons and choose which ones to follow.",
+                    "Beim ersten Öffnen der Tagesmeldungen siehst du eine Vorschau der Updates von bis zu drei deiner Addons und kannst auswählen, welche du abonnieren möchtest."),
+                change("changed",
+                    "Browse long addon lists and version histories as you scroll. Turning a page of search results now reuses your last search.",
+                    "Lange Addon-Listen und Versionsverläufe laden beim Scrollen weitere Einträge nach. Beim Blättern bleiben deine Suchergebnisse erhalten."),
+                change("changed",
+                    "Search ignores case for more accented letters and for Greek and Cyrillic text. In German, searching for “Neu” also finds changes labeled “Hinzugefügt”.",
+                    "Die Suche nach „Neu“ findet auch „Hinzugefügt“. Bei weiteren Buchstaben mit Akzenten sowie bei griechischem und kyrillischem Text spielt die Groß- und Kleinschreibung keine Rolle mehr."),
+                change("changed",
+                    "When Daily News is empty, a faint illustration shows the dwarf hunter and his murloc companion leaving the campfire for their next adventure.",
+                    "Wenn die Tagesmeldungen leer sind, siehst du im Hintergrund, wie der Zwergenjäger und sein Murloc das Lagerfeuer verlassen und ins nächste Abenteuer aufbrechen."),
+                change("changed",
+                    "Each Addon Gazette update brings a new illustrated newspaper, starting in the Barrens. Choose Every time in Settings to see it whenever you open Gazette.",
+                    "Mit jedem Update von Addon Gazette erscheint eine neue illustrierte Zeitung. Los geht es im Brachland. Wähle in den Optionen „Jedes Mal“, um sie bei jedem Öffnen zu sehen."),
+                change("fixed",
+                    "Closing the demo with X or Escape now ends it. Your login and archive cleanup settings take effect again.",
+                    "Mit X oder Escape beendest du jetzt die Demo. Deine Einstellungen für das Öffnen beim Login und die Archivbereinigung gelten dann wieder."),
+                change("fixed",
+                    "After you retry an import, withdrawn versions stay out of your unread updates.",
+                    "Auch nach einem erneuten Import zählen zurückgezogene Versionen nicht mehr als ungelesen."),
+            },
+        },
+        {
             id=1005002, version="1.5.2", date="2026-12-22",
             headline=german and "Versionen direkt in der Liste vergleichen" or "Compare versions without leaving the list",
             changes={

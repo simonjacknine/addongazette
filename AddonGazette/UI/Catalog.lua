@@ -103,7 +103,7 @@ local function clearCard(card)
     UI.hideTooltip(card.star)
 end
 
-local function addCard(name, installed)
+local function addCard(name, installed, position, top)
     local c = UI.window.content
     c.cardCount = c.cardCount + 1
     local index = c.cardCount
@@ -185,8 +185,8 @@ local function addCard(name, installed)
         card:SetScript("OnHide", clearCard)
         c.cards[index] = card
     end
-    local column, row = (index-1) % 2, math.floor((index-1)/2)
-    card:SetPoint("TOPLEFT", c, "TOPLEFT", inset + column*(width+24), -c.offset-row*step)
+    local column, row = (position-1) % 2, math.floor((position-1)/2)
+    card:SetPoint("TOPLEFT", c, "TOPLEFT", inset + column*(width+24), -top-row*step)
     if card.addon and card.addon ~= name then clearCard(card) end
     card:SetEnabled(not installed)
     card.star:SetShown(not installed)
@@ -222,6 +222,29 @@ local function addCard(name, installed)
     card:Show()
 end
 
+-- Keep the full scroll height but bind only the visible two-column rows
+-- and a buffer on either side. Scrolling never re-scans installed addons.
+local function scrollCards(scroll, offset)
+    local w = UI.window
+    local list = w.catalogList
+    if not list then return end
+    local c, viewport = w.content, scroll:GetHeight()
+    local y = math.max(0, math.min(offset, list.height - viewport))
+    local first = math.max(0, math.floor((y - list.top) / step) - 2) * 2 + 1
+    local last = math.min(#list.items, (math.ceil((y + viewport - list.top) / step) + 2) * 2)
+    if list.first == first and list.last == last then return end
+    list.first, list.last = first, last
+    UI.invalidatePress()
+    local previous = c.cardCount
+    c.cardCount = 0
+    for i = first, last do
+        local item = list.items[i]
+        if list.unsupported then addCard(item.name, item, i, list.top)
+        else addCard(item, nil, i, list.top) end
+    end
+    for i = c.cardCount+1, previous do c.cards[i]:Hide() end
+end
+
 local function indexView()
     local w = UI.window
     local c = w.content
@@ -233,32 +256,35 @@ local function indexView()
     local messageWidth = UI.contentWidth - 2*inset
     c.offset = headingTop + 64
     local query = NS.Query(state.catalogQuery)
-    if state.category == "unsupported" then
-        local entries = unsupportedAddons(query)
+    local entries, unsupported = {}, state.category == "unsupported"
+    if unsupported then
+        entries = unsupportedAddons(query)
         if #entries > 0 then
             UI.text(L("Missing patch notes here? You can ask the addon's developer to support Addon Gazette."),
                 {color=shared and "#FFE9C6" or "#573514", size=13}, inset, messageWidth)
             c.offset = c.offset + 6
         end
-        for _, entry in ipairs(entries) do addCard(entry.name, entry) end
     else
         for _, name in ipairs(NS.Catalog()) do
             local profile = NS.Profile(name)
             local category = profile and profile.category or "other"
             if matches(name, NS.Title(name), query) and (state.category == "all" or state.category == category
                 or (state.category == "subscribed" and NS.IsSubscribed(name))) then
-                addCard(name)
+                entries[#entries+1] = name
             end
         end
     end
-    w.catalogCount:SetText(L("Results: %d", c.cardCount))
-    if c.cardCount == 0 then
+    w.catalogCount:SetText(L("Results: %d", #entries))
+    if #entries == 0 then
         local reason = query ~= "" and "No matching addons."
             or state.category == "unsupported" and "No unsupported addons found."
             or state.category == "subscribed" and "No subscribed addons." or "No addons in this category."
         UI.text(L(reason), {color=shared and "#FFE9C6" or "#43230B"}, inset, messageWidth)
     else
-        c.offset = c.offset + (math.ceil(c.cardCount / 2)-1)*step + rowHeight
+        local top = c.offset
+        c.offset = top + (math.ceil(#entries / 2)-1)*step + rowHeight
+        w.catalogList = {items=entries, unsupported=unsupported, top=top, height=c.offset}
+        scrollCards(w.scroll, w.scroll:GetVerticalScroll())
     end
 end
 
@@ -333,6 +359,9 @@ function UI.drawCatalog()
         if not overview and w.content.foldCount > 0 then UI.divider() end
         local expanded = state.expandedVersions and state.expandedVersions[release.id]
         if expanded == nil then expanded = not overview end
+        if expanded and not w.measureHistory and w.content.labelCount + #release.lines > 64 then
+            w.measureHistory = {base=w.content.labelCount}
+        end
         UI.historyRow(name, release, expanded, state.releaseId and state.highlight)
     end
     if state.releaseId then
@@ -342,10 +371,21 @@ function UI.drawCatalog()
         if #releases == 0 then UI.text(L("No archived releases."), "date", 54) end
         UI.paginate(releases, overview and 20 or NS.DB.pageSize, showRelease)
     end
+    if w.measureHistory then
+        w.historyLines, w.measureHistory = w.measureHistory, nil
+        UI.scrollHistory(w.scroll, w.scroll:GetVerticalScroll())
+    end
     UI.drawHistoryFooter(name)
 end
 
 function UI.createCatalog(w)
+    w.scroll:HookScript("OnVerticalScroll", scrollCards)
+    w.scroll:HookScript("OnVerticalScroll", UI.scrollHistory)
+    -- Anchors can settle after the initial draw, without a scroll event.
+    w.scroll:HookScript("OnSizeChanged", function(scroll)
+        if w.catalogList then scrollCards(scroll, scroll:GetVerticalScroll())
+        elseif w.historyLines then UI.scrollHistory(scroll, scroll:GetVerticalScroll()) end
+    end)
     if shared then
         w.catalogEdge = w:CreateTexture(nil, "ARTWORK")
         if UI.hasAtlas("_GeneralFrame-HorizontalBar") then

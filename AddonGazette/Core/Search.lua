@@ -1,16 +1,42 @@
 local _, NS = ...
 
--- string.lower depends on the system locale and can change UTF-8 lead
--- bytes. Both mappings preserve the byte offsets used for highlights.
-local ascii, latin1 = {}, {}
+-- Locale-independent folding. Only same-length mappings are safe because
+-- highlights slice the original string using offsets in the folded one.
+local ascii, pairsByLetter = {}, {}
 for byte = 65, 90 do ascii[string.char(byte)] = string.char(byte + 32) end
--- Latin-1 À through Þ share a lead byte. Skip the multiplication sign.
-for byte = 128, 158 do
-    if byte ~= 151 then latin1[string.char(195, byte)] = string.char(195, byte + 32) end
+local function utf8Pair(code)
+    return string.char(192 + math.floor(code / 64), 128 + code % 64)
 end
+local function lowerRange(first, last, delta, step)
+    for code = first, last, step or 1 do
+        pairsByLetter[utf8Pair(code)] = utf8Pair(code + delta)
+    end
+end
+-- Latin-1 (excluding ×), Latin Extended-A, Greek and Cyrillic.
+lowerRange(0xC0, 0xD6, 32)
+lowerRange(0xD8, 0xDE, 32)
+lowerRange(0x100, 0x12E, 1, 2)
+lowerRange(0x132, 0x136, 1, 2)
+lowerRange(0x139, 0x147, 1, 2)
+lowerRange(0x14A, 0x176, 1, 2)
+lowerRange(0x179, 0x17D, 1, 2)
+lowerRange(0x391, 0x3A1, 32)
+lowerRange(0x3A3, 0x3AB, 32)
+lowerRange(0x400, 0x40F, 80)
+lowerRange(0x410, 0x42F, 32)
+lowerRange(0x490, 0x490, 1)
+pairsByLetter["Ÿ"], pairsByLetter["ς"] = "ÿ", "σ"
+for upper, lower in ("ΆάΈέΉήΊίΌόΎύΏώ"):gmatch("(..)(..)") do pairsByLetter[upper] = lower end
 
 function NS.Fold(value)
-    return (value:gsub("[A-Z]", ascii):gsub("\195[\128-\158]", latin1))
+    local folded = value:gsub("[A-Z]", ascii)
+    if not folded:find("[\195-\197\206-\210]") then return folded end
+    return (folded:gsub("[\195-\197\206-\210][\128-\191]", pairsByLetter))
+end
+
+function NS.ChangeLabel(kind)
+    if kind == NS.Changes.added and GetLocale() == "deDE" then return NS.L("New") end
+    return NS.L(kind.label)
 end
 
 function NS.Query(value)
@@ -78,7 +104,9 @@ function NS.Search(value, filters)
         local translate = NS.L or function(s) return s end
         labels.withdrawn = query == NS.Fold(translate("Withdrawn"))
         for _, key in ipairs(NS.ChangeTypes) do
-            labels[key] = query == key or query == NS.Fold(translate(NS.Changes[key].label))
+            local kind = NS.Changes[key]
+            labels[key] = query == key or query == NS.Fold(translate(kind.label))
+                or query == NS.Fold(NS.ChangeLabel(kind))
         end
     end
     local kind = NS.ChangeAliases[f.kind] or f.kind

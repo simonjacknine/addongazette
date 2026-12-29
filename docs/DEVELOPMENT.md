@@ -45,6 +45,11 @@ Cleanup compares the exact archived records at preview and confirmation.
 The session's Undo set protects records from both cleanup paths. History
 stores IDs so navigation skips deleted details.
 
+The welcome screen offers only active providers with readable notes for
+the installed version. Gazette itself is a separate reading option when
+there are no other providers. The follow action rechecks the full selection
+and redraws it if a provider joined or changed after the preview.
+
 Daily News keeps the native scroll frame. The list stores lightweight
 headers and expanded releases, estimates the height of unmeasured notes
 and draws only the viewport plus a small buffer. A binary search locates
@@ -81,6 +86,12 @@ and radio buttons show that preference even when individual rows are toggled.
 Automatic chooses a layout once per opening, based on unread releases
 across subscribed addons. A saved 1.0 collapse preference becomes
 **Collapse all**. The former latest-only filter becomes **Automatic**.
+The catalog binds a pool of cards to visible rows and a small buffer.
+On long history pages, a shared font string measures the text. A binary
+search selects the lines to display as the player scrolls. Search retains
+one result set for paging and Back. Archive changes, subscription and
+read changes, closing the window and switching archives invalidate it.
+
 Catalog history renders one page at a time. **Patch notes** starts with all
 versions open. **Version overview** starts with all previews collapsed.
 Clicking a version toggles its notes in place, keeping the other rows, page
@@ -101,6 +112,7 @@ The public provider contract is unchanged.
 The demo has its own subscriptions, read state, profiles and participants.
 The public receiver, diagnostic snapshots and minimap always refer to the
 live archive. Entering or leaving the demo clears view history and undo state.
+X and Escape also exit the demo. Temporarily hiding UIParent leaves it open.
 Settings apply to the live account. Cleanup and its settings pause during
 the demo. The first successful registration queues eligible live IDs.
 The first `PLAYER_ENTERING_WORLD` distinguishes a character login from a

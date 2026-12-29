@@ -90,11 +90,11 @@ class GazetteTests(unittest.TestCase):
             assert(w.newsHeader:IsShown() and w.headline.text=="Welcome to Addon Gazette!")
             assert(not w.newsView:IsShown() and not w.approve:IsShown())
             assert(w.newsLogin:IsShown() and not w.newsLogin.check:IsShown())
-            assert(w.newsLinks[1].text=="Subscribe to all")
+            assert(w.newsLinks[1].text=="Read Gazette updates")
             assert(w.newsLinks[3].text=="Try the demo")
             assert(not NS.IsSubscribed("AddonGazette") and NS.NewsCount()==0)
             click(w.newsLinks[3])
-            assert(NS.IsDemo() and w.content.cardCount==20 and #NS.Search("preview")>0)
+            assert(NS.IsDemo() and #w.catalogList.items==20 and #NS.Search("preview")>0)
             assert(not w.newsHeader:IsShown())
             assert(not NS.Status("AddonGazette") and AddonGazette.GetStatus("AddonGazette").state=="ready")
             NS.UI.tabs[3].frame.activate(nil,"LeftButton",true)
@@ -104,7 +104,13 @@ class GazetteTests(unittest.TestCase):
             click(w.content.buttons[1])
             assert(w.content.labels[1].text:len()>0)
             click(w.newsExit)
-            assert(not NS.IsDemo() and w.content.cardCount==1 and NS.NewsCount()==0)
+            assert(not NS.IsDemo() and NS.UI.state.view=="news" and NS.NewsCount()==0)
+            click(w.newsLinks[1])
+            assert(NS.UI.state.addon=="AddonGazette" and not NS.HasSubscriptions())
+            click(w.back)
+            assert(w.newsLinks[3]:IsShown())
+            NS.Open("catalog")
+            assert(w.content.cardCount==1)
             local card=w.content.cards[1]
             assert(card.addon=="AddonGazette" and card.label.text=="Addon Gazette")
             assert(card.info.text:find(AddonGazette.GetStatus(card.addon).currentVersion,1,true))
@@ -935,6 +941,58 @@ class GazetteTests(unittest.TestCase):
             assert(AddonGazette.GetStatus("One").highest==24)
         """)
 
+    def test_retry_preserves_withdrawals_until_incremental_import_succeeds(self):
+        self.open_account()
+        self.lua.execute("""
+            start(NS.DB)
+            local attempts = 0
+            local p=source(25,function(after)
+                assert(after==24)
+                attempts=attempts+1
+                if attempts==1 then error("Not yet ready") end
+                if attempts==2 then return {} end
+                return {{id=25,version="25",lines={"Replacement"}}}
+            end)
+            p.yankedIds={24}
+            assert(not AddonGazette.Register("One",p))
+            p.yankedIds[1]=23
+            NS.UI.navigate("catalog","One")
+            click(w.retry)
+            assert(NS.IsUnread("One",24) and not NS.GetRelease("One",24).yanked)
+            click(w.retry)
+            assert(AddonGazette.GetStatus("One").state=="ready")
+            assert(NS.GetRelease("One",24).yanked and not NS.GetRelease("One",23).yanked)
+            assert(not NS.IsUnread("One",24) and NS.IsUnread("One",25) and NS.NewsCount()==1)
+            NS.MarkRead(NS.News(),true)
+            NS.UndoRead()
+            assert(not NS.IsUnread("One",24))
+        """)
+
+    def test_closing_demo_restores_live_cleanup_and_late_alerts(self):
+        for close in ("w.CloseButton.scripts.OnClick(w.CloseButton)", "w:Hide()"):
+            with self.subTest(close=close):
+                self.load_account()
+                self.lua.execute("""
+                    AddonGazetteDB={autoOpen=true,autoClean=true,subscriptions={Late=true}}
+                    dispatch("ADDON_LOADED","AddonGazette")
+                    dispatch("PLAYER_ENTERING_WORLD",true,false)
+                    flush()
+                    SlashCmdList.ADDONGAZETTE("demo")
+                    w=NS.UI.window
+                    assert(NS.IsDemo())
+                    -- Hiding an ancestor leaves the window's own shown flag set.
+                    w.scripts.OnHide(w)
+                    assert(NS.IsDemo())
+                """ + close + """
+                    assert(not NS.IsDemo() and not NS.IsOpen())
+                    assert(panel.clean:IsEnabled() and not NS.CanUndo())
+                    assert(AddonGazette.Register("Late",versions(30)))
+                    flush()
+                    assert(NS.IsOpen() and NS.UI.state.view=="news" and NS.NewsCount()==1)
+                    assert(#NS.Releases("Late")==20 and #NS.Catalog()==2)
+                    assert(NS.UI.state.category=="all")
+                """)
+
     def test_demo_cannot_trigger_automatic_cleanup_of_late_live_imports(self):
         self.open_account()
         self.lua.execute("""
@@ -1694,6 +1752,142 @@ class GazetteTests(unittest.TestCase):
             assert(not last.underline:IsShown() and c.labelCount==0 and w.scroll:GetVerticalScroll()==0)
         """)
 
+    def test_search_pages_reuse_results_until_filters_or_archive_change(self):
+        self.open_ui()
+        self.lua.execute("""
+            local searches,search=0,NS.Search
+            NS.Search=function(...) searches=searches+1; return search(...) end
+            NS.Open("search")
+            typeText(w.search,"change")
+            assert(w.content.buttonCount==20 and searches==1)
+            click(w.next)
+            assert(w.page.text=="2 / 2" and searches==1)
+            click(w.content.buttons[1])
+            click(w.back)
+            assert(w.page.text=="2 / 2" and searches==1)
+            NS.SetUnread("Next",1,true)
+            NS.UI.state.filters.unread=true
+            NS.Refresh()
+            assert(w.content.buttonCount==2)
+            NS.SetUnread("Next",1,false)
+            NS.Refresh()
+            assert(w.content.buttonCount==1)
+            NS.UI.state.filters.subscribed=true
+            NS.SetSubscribed("Next",false)
+            NS.Refresh()
+            assert(w.content.buttonCount==0)
+            NS.SetSubscribed("Next",true)
+            NS.Refresh()
+            assert(w.content.buttonCount==1)
+            NS.UI.state.filters.addon="Late"
+            NS.Refresh()
+            assert(w.content.buttonCount==0)
+            assert(AddonGazette.Register("Late",source(1,{1})))
+            NS.Refresh()
+            assert(w.content.buttonCount==1)
+            NS.UI.state.filters={}
+            NS.Refresh()
+            assert(w.next:IsShown())
+            NS.Prune(20)
+            NS.Refresh()
+            assert(w.content.buttonCount==20)
+            click(w.next)
+            assert(w.content.buttonCount==1)
+        """)
+
+    def test_large_catalog_reuses_rows_and_keeps_stars_on_the_right_addon(self):
+        self.open_ui()
+        self.lua.execute("""
+            for i=1,300 do
+                assert(AddonGazette.Register(("Test%03d"):format(i),source(1,{1})))
+            end
+            w.scroll:SetHeight(400)
+            NS.Open("catalog")
+            local c=w.content
+            assert(#c.cards<30 and c.cards[1].addon=="Next")
+            local initial=c.cardCount
+            w.scroll:SetHeight(680)
+            w.scroll.scripts.OnSizeChanged(w.scroll,w.scroll:GetWidth(),680)
+            assert(c.cardCount>initial and c.cards[c.cardCount]:IsShown())
+            w.scroll:SetHeight(400)
+            w.scroll.scripts.OnSizeChanged(w.scroll,w.scroll:GetWidth(),400)
+            assert(c.cardCount==initial and not c.cards[initial+1]:IsShown())
+            local first=c.cards[1]
+            first.star.scripts.OnMouseDown(first.star)
+            w.scroll:SetVerticalScroll(c:GetHeight()-400)
+            assert(c.cards[c.cardCount].addon=="Test300")
+            click(first.star)
+            assert(NS.IsSubscribed("Next") and not NS.IsSubscribed(first.addon))
+            click(c.cards[c.cardCount].star)
+            assert(NS.IsSubscribed("Test300"))
+            click(c.cards[c.cardCount])
+            assert(NS.UI.state.addon=="Test300")
+            click(w.back)
+            assert(c.cards[c.cardCount].addon=="Test300")
+            w.scroll:SetVerticalScroll(0)
+            assert(c.cards[1].addon=="Next" and #c.cards<30)
+            typeText(w.catalogSearch,"Test190")
+            assert(c.cardCount==1 and c.cards[1].addon=="Test190")
+            typeText(w.catalogSearch,"")
+            C_AddOns={GetNumAddOns=function() return 301 end,
+                GetAddOnInfo=function(i)
+                    if type(i)=="number" then return ("Only%03d"):format(i),"Other" end
+                end,
+                GetAddOnMetadata=function() end}
+            NS.UI.state.category="unsupported"
+            NS.Refresh()
+            assert(not c.cards[1].star:IsShown() and c.cards[1].addon=="Only001")
+            w.scroll:SetVerticalScroll(c:GetHeight()-400)
+            assert(c.cards[c.cardCount].addon=="Only301" and #c.cards<30)
+            assert(w.catalogCount.text:find("301"))
+        """)
+
+    def test_long_history_recycles_text_and_preserves_wrapping_and_styles(self):
+        self.open_ui()
+        self.lua.execute("""
+            mockWrap=true
+            local releases={}
+            for id=1,10 do
+                local blocks={}
+                for i=1,192 do
+                    blocks[i]={text="Notes "..id.."."..i..string.rep(" wrap",20),
+                        underline=i==192,align=i==192 and "right" or "left"}
+                end
+                releases[id]={id=id,version=tostring(id),blocks=blocks}
+            end
+            assert(AddonGazette.Register("Long",source(10,function() return releases end)))
+            NS.SetOption("pageSize",10)
+            w.scroll:SetHeight(400)
+            NS.UI.navigate("catalog","Long")
+            local c=w.content
+            local function visible(prefix)
+                for i=1,c.labelCount do
+                    if c.labels[i].text:sub(1,#prefix)==prefix then return c.labels[i] end
+                end
+            end
+            assert(visible("Notes 10.1 ") and #c.labels<100)
+            local initial=c.labelCount
+            w.scroll:SetHeight(680)
+            w.scroll.scripts.OnSizeChanged(w.scroll,w.scroll:GetWidth(),680)
+            assert(c.labelCount>initial and visible("Notes 10.1 "))
+            w.scroll:SetHeight(400)
+            w.scroll.scripts.OnSizeChanged(w.scroll,w.scroll:GetWidth(),400)
+            for i=1,10 do
+                w.scroll:SetVerticalScroll((c:GetHeight()-400)*i/10)
+                assert(#c.labels<100)
+            end
+            local tail=assert(visible("Notes 1.192 "))
+            assert(tail.align=="RIGHT" and tail.underline:IsShown())
+            w.scroll:SetVerticalScroll(0)
+            assert(visible("Notes 10.1 ") and not tail.underline:IsShown())
+            click(w.fontSize.plus)
+            w.scroll:SetVerticalScroll(c:GetHeight()-400)
+            assert(visible("Notes 1.192 "))
+            NS.Open("search")
+            typeText(w.search,"notes")
+            assert(c.buttonCount==10 and #c.labels<100)
+        """)
+
     def test_return_to_search_and_versions(self):
         self.open_ui()
         self.lua.execute("""
@@ -1790,6 +1984,19 @@ class GazetteTests(unittest.TestCase):
                 assert(#NS.Search(term)==1,term)
             end
             assert(#NS.Search("÷")==0 and #NS.Search("ecole")==0)
+        """)
+
+    def test_search_matches_displayed_short_labels_and_non_latin_case(self):
+        self.lua.execute("""
+            start({})
+            local p=source(1,function() return {{id=1,version="1",
+                changes={{type="added",text="Карта • Łódź • Αθήνα • Händler"}}}} end)
+            assert(AddonGazette.Register("Sample",p))
+            for _,word in ipairs({"Neu","Hinzugefügt","added","карта","łódź","αθήνα","händler"}) do
+                assert(#NS.Search(word)==1,word)
+                assert(#NS.Search(word,{kind="fixed"})==0)
+            end
+            assert(NS.Highlight("Проверка Карта!",NS.Query("карта"))=="Проверка |cff70dd70Карта|r!")
         """)
 
     def test_filtered_search_snippets_and_date_order(self):
@@ -1900,6 +2107,71 @@ class GazetteTests(unittest.TestCase):
             assert(c.foldCount==2 and c.labelCount==0 and w.scroll:GetVerticalScroll()==0)
         """)
 
+    def test_welcome_uses_only_installed_readable_notes_after_downgrade(self):
+        self.open_ui()
+        self.lua.execute("""
+            local db=NS.DB
+            db.subscriptions={}
+            start(db)
+            C_AddOns={GetNumAddOns=function() return 1 end,
+                GetAddOnInfo=function() return "Marker" end,
+                GetAddOnMetadata=function() return "1" end}
+            assert(not AddonGazette.Register("Broken",{}))
+            NS.Open("news")
+            assert(not w.newsLinks[1]:IsShown() and w.newsLinks[3]:IsShown())
+            assert(AddonGazette.Register("Next",source(3,{3})))
+            mockWrap=true
+            NS.SetOption("fontSize",18)
+            local c=w.content
+            assert(c.logoCount==1 and w.newsLinks[1].text:find("Next"))
+            assert(c.labels[c.labelCount].text=="Change 3")
+            assert(not NS.HasSubscriptions() and NS.IsUnread("Next",40))
+            click(w.newsLinks[1])
+            assert(NS.IsSubscribed("Next") and not NS.IsSubscribed("Marker") and not NS.IsSubscribed("Broken"))
+            assert(NS.IsUnread("Next",40))
+        """)
+
+    def test_welcome_refreshes_stale_selection_before_following(self):
+        self.load_account()
+        self.lua.execute("""
+            AddonGazetteDB={}
+            dispatch("ADDON_LOADED","AddonGazette")
+            dispatch("PLAYER_ENTERING_WORLD",true,false)
+            flush()
+            NS.Open("news")
+            local w=NS.UI.window
+            local c=w.content
+            assert(c.logoCount==0 and not NS.HasSubscriptions())
+            local function add(name)
+                local p=source(1,function() return {{id=1,version="1",
+                    headline="Changes for "..name, changes={{type="fixed",text="Hilfe |r "..string.rep("Test ",200)}}}} end)
+                p.profile={locale="deDE",title=name,logo=1234}
+                assert(AddonGazette.Register(name,p))
+            end
+            add("Beta")
+            flush()
+            assert(c.logoCount==1 and c.logos[1].asset==1234 and w.newsLinks[1].text:find("Beta"))
+            add("Alpha")
+            click(w.newsLinks[1])
+            assert(not NS.HasSubscriptions() and not NS.DB.welcomed)
+            assert(c.logoCount==2 and w.newsLinks[1].text:find("2"))
+            add("Delta")
+            add("Charlie")
+            mockWrap=true
+            NS.SetOption("fontSize",18)
+            flush()
+            assert(c.logoCount==3 and w.newsLinks[1].text:find("4"))
+            local last=c.labels[c.labelCount]
+            assert(last.text:find("Hilfe ||r",1,true) and last:GetStringHeight()<=3*18)
+            assert(-w.newsLinks[1].point[5]>=-last.point[5]+last:GetStringHeight())
+            assert(NS.IsUnread("Alpha",1) and not NS.HasSubscriptions())
+            click(w.newsLinks[1])
+            assert(NS.NewsCount()==4 and not NS.IsSubscribed("AddonGazette"))
+            assert(NS.IsSubscribed("Delta") and NS.IsSubscribed("Alpha"))
+            NS.Open("news")
+            assert(w.newsList and not w.newsLinks[1]:IsShown())
+        """)
+
     def test_welcome_catalog_filter_and_star(self):
         self.open_ui()
         self.lua.execute("""
@@ -1992,7 +2264,7 @@ class GazetteTests(unittest.TestCase):
             click(w.catalogTabs[8])
             assert(w.content.cardCount==0 and w.content.labelCount==1)
             SlashCmdList.ADDONGAZETTE("demo")
-            assert(not w.catalogTabs[8]:IsShown() and w.content.cardCount==20)
+            assert(not w.catalogTabs[8]:IsShown() and #w.catalogList.items==20)
             click(w.exitDemo)
             assert(w.catalogTabs[8]:IsShown())
         """)
@@ -2530,24 +2802,24 @@ class GazetteTests(unittest.TestCase):
 
             NS.ShowDemo(true)
             NS.Open("catalog")
-            assert(window.content.cardCount == 20 and window.content.cards[20]:IsShown())
+            assert(#window.catalogList.items == 20 and window.content.cards[1]:IsShown())
             assert(window.content:GetHeight() > 500)
             assert(not window.previous:IsShown() and not window.next:IsShown() and not window.page:IsShown())
             window.scroll:SetVerticalScroll(240)
             questTab.scripts.OnClick(questTab)
-            assert(window.content.cardCount == 4 and not window.content.cards[20]:IsShown())
+            assert(window.content.cardCount == 4 and not window.content.cards[5]:IsShown())
             assert(window.scroll.scrollOffset == 0 and window.content:GetHeight() < 300)
             local subscriptionsTab, allTab = window.catalogTabs[1], window.catalogTabs[2]
             assert(window.subscriptionDivider:IsShown())
             subscriptionsTab.scripts.OnClick(subscriptionsTab)
-            assert(window.catalogHeading.text == "Abonniert" and window.content.cardCount == 15)
+            assert(window.catalogHeading.text == "Abonniert" and #window.catalogList.items == 15)
             local subscribedAddon = window.content.cards[1].addon
             clickRow(1)
             openMenu(window.subscribe)[2].action()
             window.back.scripts.OnClick(window.back)
-            assert(window.content.cardCount == 14 and not NS.IsSubscribed(subscribedAddon))
+            assert(#window.catalogList.items == 14 and not NS.IsSubscribed(subscribedAddon))
             allTab.scripts.OnClick(allTab)
-            assert(window.content.cardCount == 20)
+            assert(#window.catalogList.items == 20)
         """)
 
     def test_styled_blocks_are_validated_copied_and_searchable(self):

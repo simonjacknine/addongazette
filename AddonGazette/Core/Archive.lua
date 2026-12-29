@@ -9,6 +9,7 @@ local db, participants, liveDB, liveParticipants, importing, undo
 local P = NS.Provider
 
 local function notify(registeredName)
+    NS.searchCache = nil
     if NS.OnArchiveChanged then NS.OnArchiveChanged(registeredName) end
 end
 
@@ -80,18 +81,21 @@ local function checkProvider(provider, requireFetch)
     if (requireFetch or fetch ~= nil) and type(fetch) ~= "function" then
         return nil, "invalid_provider", {code="expected_function",path="getReleases"}
     end
-    local withdrawn = {}
+    -- Store the public array shape on the retry snapshot. The provider may
+    -- reuse its own table, and retry validation expects an array of IDs.
+    local yankedIds = {}
     if provider.yankedIds ~= nil then
+        local seen = {}
         local count = P.countArray(provider.yankedIds, 256)
         if not count then
             return nil, "invalid_provider", {code="invalid_yanked",path="yankedIds"}
         end
         for i = 1, count do
             local key = provider.yankedIds[i]
-            if not P.id(key) or key >= current or withdrawn[key] then
+            if not P.id(key) or key >= current or seen[key] then
                 return nil, "invalid_provider", {code="invalid_yanked",path="yankedIds["..i.."]"}
             end
-            withdrawn[key] = true
+            seen[key], yankedIds[i] = true, key
         end
     end
     local profile, issue
@@ -101,7 +105,7 @@ local function checkProvider(provider, requireFetch)
     end
     return {
         schemaVersion = SCHEMA, currentReleaseId = current, currentVersion = version,
-        getReleases = fetch, profile = profile, withdrawn = withdrawn,
+        getReleases = fetch, profile = profile, yankedIds = yankedIds,
     }
 end
 
@@ -169,7 +173,7 @@ end
 -- successful validation and never recreate history that was cleaned up.
 local function withdraw(archive, ids)
     local changed = false
-    for id in pairs(ids) do
+    for _, id in ipairs(ids) do
         if archive.releases[id] and not archive.releases[id].yanked then
             markWithdrawn(archive, id)
             changed = true
@@ -208,7 +212,7 @@ local function register(db, participants, name, provider)
     local refresh = profile and profile.refreshLocale and base and
         ((base.requestedLocale or base.locale) ~= locale or (prior and prior.locale ~= locale))
     if active and not refresh then
-        local changed = withdraw(archive, checked.withdrawn)
+        local changed = withdraw(archive, checked.yankedIds)
         active.lastError, active.lastIssue = nil, nil
         active.version = version
         if profile then
@@ -253,7 +257,7 @@ local function register(db, participants, name, provider)
         applyBatch(archive, participant, releases, refresh)
         db.addons[name] = archive
     end
-    withdraw(archive, checked.withdrawn)
+    withdraw(archive, checked.yankedIds)
     if db.autoClean and not NS.IsDemo() then
         local plan = {entries={}, count=0}
         collect(plan, archive, current, 20)
@@ -300,6 +304,7 @@ local function getStatus(name)
 end
 
 function NS.StartArchive(saved)
+    NS.searchCache = nil
     undo = nil
     liveDB, liveParticipants, importing = saved, {}, false
     db, participants = liveDB, liveParticipants
@@ -352,6 +357,7 @@ function NS.IsDemo()
 end
 
 function NS.ShowDemo(enabled)
+    NS.searchCache = nil
     undo = nil
     if enabled then
         local demoDB, demoParticipants = { addons = {}, subscriptions = {}, profiles = {}, muted = {} }, {}
@@ -422,6 +428,7 @@ function NS.HasSubscriptions()
 end
 
 function NS.SetSubscribed(name, value)
+    NS.searchCache = nil
     db.subscriptions[name] = value and true or nil
 end
 
@@ -441,6 +448,7 @@ end
 function NS.SetUnread(name, releaseId, value)
     local archive = db.addons[name]
     if archive and archive.releases[releaseId] then
+        NS.searchCache = nil
         if value then forgetUndo(archive.releases[releaseId]) end
         archive.unread[releaseId] = value and not archive.releases[releaseId].yanked and true or nil
     end

@@ -49,9 +49,11 @@ may support different clients. In-game testing is still in progress for some
 
 ### Read your first update
 
-Select **Choose addons** or **Subscribe to all** when you first open Gazette.
-You can always try **Addon Gazette** under **Utilities**. Open an addon's page
-and choose **Subscribed** to mute alerts or pause your subscription.
+On your first visit, **Daily News** previews updates from up to three of your
+addons. Follow all available addons or select **Choose addons** to pick them
+individually. If only Gazette has notes, select **Read Gazette updates** or
+**Try the demo**. To mute alerts or pause a subscription, open the addon's
+page and select **Subscribed**.
 
 **Daily News** groups unread updates by addon. Expand an addon to read its newest
 release, then select an older version or expand the list of earlier updates.

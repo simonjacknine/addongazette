@@ -44,8 +44,9 @@ end
 
 function NS.ToggleLive()
     if NS.IsDemo() then
+        local fromWelcome = NS.UI and NS.UI.window and NS.UI.window.demoFromWelcome
         NS.ShowDemo(false)
-        NS.Open("catalog")
+        NS.Open(fromWelcome and "news" or "catalog")
     else
         NS.Toggle()
     end

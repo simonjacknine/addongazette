@@ -24,6 +24,29 @@
       }
     },
     {
+      "projectId": 1794367,
+      "slug": "commissions-forever",
+      "name": "Commissions Forever",
+      "folder": "CommissionsForever",
+      "category": "Quests",
+      "description": "Track repeatable quest turn-ins and see which materials you have in your bags.",
+      "flavor": "WoW Forever",
+      "status": "verified",
+      "checkedOn": "2026-12-29",
+      "version": "1.1.0",
+      "fileId": 10694169,
+      "github": {
+        "repository": "cjber/commissions-forever",
+        "tag": "v1.1.0",
+        "asset": "CommissionsForever-v1.1.0-forever.zip",
+        "digest": "sha256:185dde6fc6712bcc9b612b02766bce91235599def4e29e521d51363f64516867"
+      },
+      "image": {
+        "source": "https://raw.githubusercontent.com/cjber/commissions-forever/e43d8517ee9a2e648b2a15eba02de868ffeb1eca/media/icon-400.png",
+        "sha256": "86241f04db9b8cf929db3037665db5d900ef12f4ece89073468914cde6a0be41"
+      }
+    },
+    {
       "projectId": 1812422,
       "slug": "dropamine",
       "name": "Dropamine",

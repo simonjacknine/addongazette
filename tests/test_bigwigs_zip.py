@@ -161,11 +161,15 @@ class BigWigsZip(unittest.TestCase):
                     self.verify(**args)
 
     def test_duplicate_paths_case_aliases_and_links(self):
+        # ZipInfo's constructor normalizes backslashes on Windows. Set the
+        # raw member name after construction so the reader sees the bad path.
+        backslash = zipfile.ZipInfo()
+        backslash.filename = "Atlas\\Foo.lua"
         link = zipfile.ZipInfo("Atlas/link")
         link.create_system = 3
         link.external_attr = 0o120777 << 16
         for bad in ("Atlas/GazetteProvider.lua", "Atlas/Atlas.toc", "Atlas/Gazetteprovider.lua",
-                    "atlas/Main.lua", "Atlas/../Atlas/GazetteProvider.lua", "Atlas\\Foo.lua",
+                    "atlas/Main.lua", "Atlas/../Atlas/GazetteProvider.lua", backslash,
                     "/tmp/Main.lua", "Atlas/GazetteProvider.lua/Script.lua", link):
             with self.subTest(bad=bad), warnings.catch_warnings():
                 warnings.filterwarnings("ignore", "Duplicate name")

@@ -20,7 +20,10 @@ class BigWigsPreparation(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
         self.env = {"PATH": os.environ["PATH"], "HOME": tmp.name, "GIT_CONFIG_NOSYSTEM": "1",
-                    "GIT_ALLOW_PROTOCOL": "file"}
+                    "GIT_ALLOW_PROTOCOL": "file", "PYTHONUTF8": "1"}
+        if os.name == "nt":
+            # Node needs the Windows system directory in this isolated environment.
+            self.env["SystemRoot"] = os.environ["SystemRoot"]
         self.provider = self.root / "GazetteProvider.lua"
         self.toc = self.root / "Atlas.toc"
         self.meta = self.root / ".pkgmeta"
@@ -37,7 +40,7 @@ class BigWigsPreparation(unittest.TestCase):
     def cli(self, mode, *args, error=None):
         output = subprocess.run(
             [sys.executable, ROOT / "tools/gazette", mode, "--packager", "bigwigs", *args],
-            cwd=self.root, env=self.env, capture_output=True, text=True, check=False, timeout=30,
+            cwd=self.root, env=self.env, capture_output=True, encoding="utf-8", check=False, timeout=30,
         )
         self.assertNotIn("Traceback", output.stderr)
         if error is not None:

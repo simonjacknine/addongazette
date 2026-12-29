@@ -1,14 +1,16 @@
 local _, NS = ...
 
--- Latin-1 À through Þ share a UTF-8 lead byte. Skip × and preserve the
--- byte offsets used to highlight matches in the original text.
-local latin1 = {}
+-- string.lower depends on the system locale and can change UTF-8 lead
+-- bytes. Both mappings preserve the byte offsets used for highlights.
+local ascii, latin1 = {}, {}
+for byte = 65, 90 do ascii[string.char(byte)] = string.char(byte + 32) end
+-- Latin-1 À through Þ share a lead byte. Skip the multiplication sign.
 for byte = 128, 158 do
     if byte ~= 151 then latin1[string.char(195, byte)] = string.char(195, byte + 32) end
 end
 
 function NS.Fold(value)
-    return (value:lower():gsub("\195[\128-\158]", latin1))
+    return (value:gsub("[A-Z]", ascii):gsub("\195[\128-\158]", latin1))
 end
 
 function NS.Query(value)

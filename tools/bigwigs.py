@@ -203,7 +203,7 @@ def run(args, read_source, check_toc, validate):
             raise ValueError("BigWigs keeps the tag suffix. Use sequence IDs or a fixed numeric TOC version.")
         if args.id_strategy == "numeric" and not re.fullmatch(r"\d+\.\d+\.\d+", key(version)):
             raise ValueError("Use --id-strategy sequence with --state or --state-branch for non-X.Y.Z tags")
-        generate.generate(args, read_source, lambda *_: version)
+        draft = generate.generate(args, read_source, lambda *_: version)
     else:
         args.provider = provider
         result = validate(args, lambda *_: version)
@@ -211,8 +211,12 @@ def run(args, read_source, check_toc, validate):
     if dry:
         return
     if generating and not tracked(provider):
-        git("--literal-pathspecs", "add", "-f", "--", str(provider))
-        print(f"BigWigs · added {provider} to the local Git index", file=sys.stderr)
+        # BigWigs excludes untracked files. Intent-to-add lets the packager
+        # read the working copy without staging unpublished notes.
+        flags = ["--intent-to-add"] if draft else []
+        git("--literal-pathspecs", "add", "-f", *flags, "--", str(provider))
+        message = "marked intent to add" if draft else "added"
+        print(f"BigWigs · {message} {provider} in the local Git index", file=sys.stderr)
     if text != meta.text:
         write_atomic(meta.path, text.encode())
     relation = "optional addon-gazette" if dependency else "relations unchanged"

@@ -1,6 +1,7 @@
 """Exercise the real BigWigs packager in disposable Git repositories, without uploads."""
 
 import hashlib
+import json
 import os
 import shlex
 import shutil
@@ -130,6 +131,20 @@ class BigWigsIntegration(unittest.TestCase):
                 toc = package.read(f"Atlas/Atlas{suffix}.toc").decode().splitlines()
                 self.assertIn("## Version: " + TAG, toc)
                 self.assertEqual(toc.count(PROVIDER), 1)
+
+    def test_draft_provider_can_be_packaged_without_staging_the_text(self):
+        (self.root / ".gitignore").write_text(PROVIDER + "\n")
+        provider = self.checkout()
+        release = self.root.parent / "release.json"
+        release.write_text(json.dumps({"tag_name": TAG, "draft": True, "body": "- Internal note"}))
+        self.gazette("generate", "--source", "github", "--release-file", str(release), "--allow-drafts")
+        self.assertIn("Internal note", provider.read_text())
+        self.assertEqual(self.command("git", "diff", "--cached", "--name-only"), "")
+        self.assertEqual(self.command("git", "show", ":" + PROVIDER), "")
+        self.pack()
+        self.gazette("verify-zip", ".release/*.zip")
+        with ZipFile(self.zip) as package:
+            self.assertEqual(package.read("Atlas/" + PROVIDER), provider.read_bytes())
 
     def test_mixed_changelog_reaches_the_verified_bigwigs_zip(self):
         provider = self.checkout()

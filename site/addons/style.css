@@ -330,3 +330,13 @@ footer { gap:16px;font-size:14px;justify-content:center;padding:24px 0;border-to
     h1 { font-size:11.8vw }
     .intro p { font-size:16px }
 }
+.themePreference {
+    display:flex; flex-wrap:wrap; align-items:center; justify-content:center;
+    gap:6px 18px; padding:0 0 24px; color:var(--muted); font-size:14px;
+}
+.themePreference label { display:flex; align-items:center; gap:8px; min-height:42px; cursor:pointer }
+.themePreference input {
+    flex:none; width:16px; height:16px; min-height:0; margin:0; padding:0;
+    accent-color:var(--brass); cursor:pointer;
+}
+.themePreference button { background:none; border:none; color:var(--teal); padding:4px; font:inherit }

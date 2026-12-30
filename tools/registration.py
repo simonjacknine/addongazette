@@ -8,6 +8,17 @@ from urllib.parse import quote, urlencode
 FORM = "https://github.com/simonjacknine/addongazette/issues/new?template=directory.yml"
 
 
+def repository_visibility(env):
+    """Only trust a complete GitHub event for the repository running the workflow."""
+    repo = env.get("GITHUB_REPOSITORY", "")
+    if not repo or repo.lower() != env.get("GAZETTE_CALLER", "").lower():
+        return None
+    visibility = env.get("GAZETTE_VISIBILITY")
+    if (visibility, env.get("GAZETTE_PRIVATE")) in (("public", "false"), ("private", "true")):
+        return visibility
+    return None
+
+
 def outputs(env):
     result = {}
     enabled = env.get("GAZETTE_DIRECTORY", "false").lower()
@@ -21,12 +32,14 @@ def outputs(env):
             raise ValueError("Set curseforge-project-id to the numeric ID of your addon")
         fields = {"title": f"[Directory] CurseForge #{project}",
                   "project": f"https://www.curseforge.com/projects/{project}"}
-        repo = env.get("GAZETTE_REPO") or env.get("GITHUB_REPOSITORY", "")
+        repo = env.get("GITHUB_REPOSITORY", "")
         tag = env.get("GAZETTE_TAG")
         if not tag and env.get("GITHUB_REF_TYPE") == "tag":
             tag = env.get("GITHUB_REF_NAME")
         if (
-            env.get("GAZETTE_PRIVATE") != "true"
+            repository_visibility(env) == "public"
+            and not env.get("GAZETTE_REPO")
+            and env.get("GAZETTE_ALLOW_DRAFTS", "false") == "false"
             and re.fullmatch(r"[\w.-]+/[\w.-]+", repo, re.ASCII)
             and tag and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_./+-]{0,127}", tag)
             and ".." not in tag

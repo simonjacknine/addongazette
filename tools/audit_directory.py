@@ -9,17 +9,18 @@ import re
 import time
 import zipfile
 import zlib
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from http.client import HTTPException, HTTPSConnection
 from pathlib import Path
 from urllib.parse import urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 if __package__:
-    from . import directory, discovery_drafts, github_discovery
+    from . import directory, discovery_drafts, discovery_issues, github_discovery
 else:
     import directory
     import discovery_drafts
+    import discovery_issues
     import github_discovery
 
 OUTPUT = directory.SOURCE.parents[1] / "dist/directory-review"
@@ -223,7 +224,7 @@ def scan_zip(payload, products):
     return ("partial scan" if limited else None), []
 
 
-def discover_curseforge(projects, key, seen, deadline=None, candidates=None):
+def discover_curseforge(projects, key, seen, deadline=None, candidates=None, excluded=frozenset()):
     known = {p["projectId"] for p in projects}
     results = []
     stats = dict(checked=0, seen=0, unavailable=0, failed=0, partial=0)
@@ -232,7 +233,7 @@ def discover_curseforge(projects, key, seen, deadline=None, candidates=None):
         if deadline and time.monotonic() >= deadline:
             raise TimeoutError
         project_id, slug = project["id"], project["slug"]
-        if project_id in known:
+        if project_id in known or f"cf:{project_id}" in excluded or f"slug:{slug}" in excluded:
             stats["seen"] += 1
             continue
         if not valid_id(project_id) or slug == "addon-gazette" or not re.fullmatch(r"[a-z0-9][a-z0-9-]*", slug):
@@ -345,14 +346,14 @@ def valid_cached_record(record):
 class ReleaseReview:
     """A bounded cache of static findings, independent of the current search sample."""
 
-    def __init__(self, report, errors):
+    def __init__(self, report, errors, cache=True):
         self.report, self.errors = report, errors
-        self.path = OUTPUT / "github-seen.json"
+        self.path = OUTPUT / "github-seen.json" if cache else None
         self.attempts = self.checked = 0
         self.hits = []
         self.candidates = []
         self.seen = {}
-        if self.path.is_file():
+        if self.path and self.path.is_file():
             try:
                 previous = json.loads(self.path.read_text())
                 if not isinstance(previous, dict):
@@ -413,13 +414,14 @@ class ReleaseReview:
         self.report.append(f"\n{self.checked} GitHub ZIPs covered, {self.attempts} downloads attempted. "
                            "A marker alone does not establish a working provider. "
                            "Partial scans skipped one or more files due to size limits.")
-        recent = dict(list(self.seen.items())[-2000:])
-        self.path.write_text(json.dumps(recent) + "\n")
+        if self.path:
+            recent = dict(list(self.seen.items())[-2000:])
+            self.path.write_text(json.dumps(recent) + "\n")
 
 
-def github_releases(watch, results, report, errors, deadline=None):
+def github_releases(watch, results, report, errors, deadline=None, *, coverage=None):
     """Review watched repos first. Rotate a bounded sample of additional leads daily."""
-    review = ReleaseReview(report, errors)
+    review = ReleaseReview(report, errors, cache=coverage is None)
     extra = sorted(results)
     if len(extra) > 12:
         start = datetime.now(timezone.utc).date().toordinal() * 12 % len(extra)
@@ -455,14 +457,42 @@ def github_releases(watch, results, report, errors, deadline=None):
             reason = str(exc) if isinstance(exc, github_discovery.GitHubError) else "invalid release metadata"
             errors.append(f"GitHub releases for {repo} failed ({reason}).")
     review.finish()
+    if coverage is not None:
+        coverage.append(f"{review.checked} GitHub ZIPs covered · {review.attempts} downloads attempted · "
+                        f"{len(review.hits)} signals.")
     return review.candidates
 
 
-def run_discovery(projects, search, search_curseforge):
+def expire_local_cache(today):
+    """Expire local caches as a batch. Reuse never extends the original window."""
+    stamp = OUTPUT / "cache-start.txt"
+    try:
+        if 0 <= (today - date.fromisoformat(stamp.read_text().strip())).days < 14:
+            return
+    except (OSError, ValueError):
+        pass
+    for name in ("github-seen.json", "curseforge-seen.json"):
+        (OUTPUT / name).unlink(missing_ok=True)
+    stamp.write_text(today.isoformat() + "\n")
+
+
+def run_discovery(projects, search, search_curseforge, *, public=False):
     today = datetime.now(timezone.utc).date().isoformat()
     report = [f"## Addon Gazette directory discovery · {today}", ""]
     report.append("Review new candidates manually before listing them.")
     OUTPUT.mkdir(parents=True, exist_ok=True)
+    # The always-run summary step must never publish an earlier local report,
+    # even when this invocation fails while reading its configuration.
+    for name in ("notifications.json", "report.md"):
+        (OUTPUT / name).unlink(missing_ok=True)
+    if not public:
+        expire_local_cache(date.fromisoformat(today))
+        (OUTPUT / "issue-previews.md").unlink(missing_ok=True)
+        (OUTPUT / "candidates.json").unlink(missing_ok=True)
+    excluded = discovery_drafts.exclusions()
+    if projects is None:
+        projects = directory.load()
+    coverage = []
     errors = []
     deferred = []
     candidates = []
@@ -471,14 +501,21 @@ def run_discovery(projects, search, search_curseforge):
     if search:
         report.extend(["", "### GitHub discovery"])
         known = github_discovery.known_repositories(projects)
-        watch = github_discovery.watchlist(projects, known)
-        results = github_discovery.search(known | watch, report, errors, deadline, deferred=deferred)
+        known.update(v[5:] for v in excluded if v.startswith("repo:"))
+        try:
+            watch = github_discovery.watchlist(known)
+        except (github_discovery.GitHubError, KeyError, TypeError, ValueError, OSError):
+            watch = set()
+            errors.append("Could not resolve the GitHub project watch.")
+        results = github_discovery.search(known | watch, report, errors, deadline, deferred=deferred,
+                                          coverage=coverage)
         report.extend(["", f"### Releases · {len(watch)} watched + public search leads"])
-        candidates.extend(github_releases(watch, results, report, errors, deadline))
+        candidates.extend(github_releases(watch, results, report, errors, deadline,
+                                         coverage=coverage if public else None))
     if search_curseforge:
         state = OUTPUT / "curseforge-seen.json"
         try:
-            previous = json.loads(state.read_text()) if state.exists() else []
+            previous = json.loads(state.read_text()) if not public and state.exists() else []
             if not isinstance(previous, list):
                 raise ValueError
         except (OSError, ValueError):
@@ -489,16 +526,18 @@ def run_discovery(projects, search, search_curseforge):
         report.extend(["", "### CurseForge discovery · up to 30 recently updated Forever projects"])
         if not key:
             report.append("Optional source disabled. CURSEFORGE_API_KEY is not configured.")
+            coverage.append("Optional CurseForge search disabled.")
             if not search:
                 errors.append("No active source. Enable --discover or configure the CurseForge developer key.")
         else:
             try:
-                results, stats, seen = discover_curseforge(projects, key, seen, deadline, candidates)
+                results, stats, seen = discover_curseforge(projects, key, seen, deadline, candidates, excluded)
                 report.append(
                     f"Checked {stats['checked']} new packages. Skipped {stats['seen']} "
                     f"previously seen or listed and {stats['unavailable']} unavailable packages. "
                     f"Partial scans: {stats['partial']}."
                 )
+                coverage.append(f"{stats['checked']} CurseForge packages checked.")
                 report.extend(results)
                 if stats["failed"]:
                     errors.append(f"CurseForge failed to inspect {stats['failed']} available ZIP(s). Will retry.")
@@ -508,7 +547,8 @@ def run_discovery(projects, search, search_curseforge):
                 errors.append("CurseForge API unavailable. Kept prior file IDs.")
         # A seen ID alone cannot replay a failed delivery. Retain positive ZIPs for reinspection.
         seen.difference_update(p["fileId"] for p in candidates if "fileId" in p)
-        state.write_text(json.dumps(sorted(seen, reverse=True)[:2000]) + "\n")
+        if not public:
+            state.write_text(json.dumps(sorted(seen, reverse=True)[:2000]) + "\n")
     eligible = []
     for candidate in candidates:
         try:
@@ -517,15 +557,26 @@ def run_discovery(projects, search, search_curseforge):
             # Unsupported names and paths still have a ZIP signal in the report.
             report.append(f"- Manual review only · unsupported directory metadata · `{candidate['digest']}`")
         else:
-            eligible.append(candidate)
-    (OUTPUT / "candidates.json").write_text(json.dumps(eligible) + "\n", encoding="utf-8")
+            if public or not discovery_drafts.keys(candidate) & excluded:
+                eligible.append(candidate)
+    if public:
+        # Construct a new report from counts, never redact an existing report.
+        report = [report[0], "", *coverage, f"{len(errors)} source errors."]
+        if not errors and not deferred:
+            conflicts = []
+            reviews = discovery_issues.prepare(eligible, projects, conflicts, excluded)
+            discovery_issues.save_notices(OUTPUT / "notifications.json", map(discovery_issues.notice, reviews))
+            report.append(f"{len(reviews)} review candidates · {len(conflicts)} conflicts.")
+    else:
+        (OUTPUT / "candidates.json").write_text(json.dumps(eligible) + "\n", encoding="utf-8")
     if deferred:
-        warning = " ".join(deferred) + " Notifications deferred until a complete scan."
+        warning = ("Search budget exceeded." if public else " ".join(deferred)) + " Notifications deferred until a complete scan."
         print(f"::warning::{warning}")
         report.insert(2, f"**Preview only.** {warning}\n")
     if errors:
-        report.insert(2, "**Incomplete discovery. Check the errors below before interpreting these results.**\n")
-        report.extend(["", "### Errors", *("- " + error for error in errors)])
+        report.insert(2, "**Incomplete discovery. Run locally to inspect the failed sources.**\n")
+        if not public:
+            report.extend(["", "### Errors", *("- " + error for error in errors)])
     summary = "\n".join(report) + "\n"
     (OUTPUT / "report.md").write_text(summary, encoding="utf-8")
     print(summary)
@@ -541,9 +592,12 @@ def main(argv=None):
     parser.add_argument("--verify-zip", type=Path, help="inspect one local game ZIP offline")
     parser.add_argument("--folder", help="technical addon folder in the game ZIP")
     parser.add_argument("--client", choices=CLIENTS, help="product to inspect (default wowf)")
+    parser.add_argument("--public", action="store_true", help="Emit only aggregate coverage and pseudonymous review keys")
     parser.add_argument("--discover", action="store_true", help="search for new integrations on GitHub")
     parser.add_argument("--curseforge-discover", action="store_true", help="sample unlisted Forever projects")
     args = parser.parse_args(argv)
+    if os.getenv("GITHUB_ACTIONS") == "true":
+        args.public = True
     if args.verify_zip or args.folder or args.client:
         if not (args.verify_zip and args.folder) or args.discover or args.curseforge_discover:
             parser.error("Use --verify-zip and --folder together, separately from discovery.")
@@ -552,7 +606,12 @@ def main(argv=None):
         except (Review, OSError, zipfile.BadZipFile, RuntimeError, ValueError, EOFError, zlib.error) as exc:
             parser.error(str(exc))
     elif args.discover or args.curseforge_discover:
-        run_discovery(directory.load(), args.discover, args.curseforge_discover)
+        try:
+            run_discovery(None, args.discover, args.curseforge_discover, public=args.public)
+        except Exception:
+            if args.public:
+                raise SystemExit("Discovery failed. Check source access and exclusion settings privately.") from None
+            raise
     else:
         parser.error("Choose --verify-zip, --discover or --curseforge-discover.")
 

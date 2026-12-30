@@ -19,6 +19,10 @@ end
 -- Only keep the last restriction attributed to Gazette in this UI session.
 -- Leave Blizzard's warning alone and report it on explicit request.
 local restriction
+function NS.ClearDiagnostics()
+    restriction = nil
+end
+
 if WOW_PROJECT_CAMELOT and WOW_PROJECT_ID == WOW_PROJECT_CAMELOT then
     local listener = CreateFrame("Frame")
     listener:RegisterEvent("ADDON_ACTION_BLOCKED")

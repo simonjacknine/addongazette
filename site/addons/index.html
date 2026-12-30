@@ -2,6 +2,7 @@
 <html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="Find verified addons for your WoW client, install Addon Gazette and read their patch notes in game.">
 <link rel="icon" href="@@asset:art/AddonGazette-Minimap.png@@">
@@ -84,9 +85,14 @@ $icons
     </section>
     <footer>
         <a href="https://github.com/simonjacknine/addongazette/blob/main/docs/DIRECTORY.md#verification">How we verify integrations</a>
-        <span>Addon Gazette 1.5.2 · API v1.1</span>
+        <a href="../privacy.html">Privacy &amp; private contact</a>
         <a href="addons.json" download>Directory data</a>
     </footer>
+    <div class="themePreference">
+        <label><input id="rememberTheme" type="checkbox" autocomplete="off"> Remember theme on this device</label>
+        <button type="button" id="forgetTheme">Clear saved theme</button>
+        <small id="themeStatus" role="status"></small>
+    </div>
 </main>
 <script src="directory.js"></script>
 </body></html>

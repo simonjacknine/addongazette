@@ -11,6 +11,9 @@ or keyword without leaving World of Warcraft.
 **Keep your GitHub Actions workflow.** [Add in-game patch notes in two steps](https://simonjacknine.github.io/addongazette/#existing)
 or [choose your setup](#for-addon-developers).
 
+Gazette keeps your subscriptions and reading history in WoW. No player telemetry.
+[Privacy & private contact](https://simonjacknine.github.io/addongazette/privacy.html) · [Erase local data](docs/TROUBLESHOOTING.md#erase-local-gazette-data)
+
 ## Install
 
 [**Download the latest Addon Gazette release**](https://github.com/simonjacknine/addongazette/releases/latest)

@@ -2,6 +2,7 @@
 <html lang="en" data-theme="dark">
     <head>
         <meta charset="utf-8" />
+        <meta name="referrer" content="no-referrer" />
         <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content" />
         <meta
             name="description"
@@ -136,7 +137,7 @@
                             <b>.zip</b>
                             anywhere
                             <i></i>
-                            Processed locally
+                            Processed locally · <a href="privacy.html" target="_blank" rel="noopener">Privacy</a>
                         </div>
                     </div>
                     <div class="art">
@@ -250,10 +251,11 @@
                             <em>patch notes.</em>
                         </h1>
                         <div class="editorTools">
-                            <button id="save">Save project</button>
+                            <button id="save" aria-describedby="draftWarning">Save project</button>
                             <button id="fresh">Start fresh</button>
                             <a id="returnImport" href="#import">Back to Markdown</a>
                         </div>
+                        <p id="draftWarning" class="micro" hidden>Project JSON and Markdown can include unpublished notes. Check both before sharing.</p>
                         <div class="pair">
                             <label>
                                 Version
@@ -363,7 +365,7 @@
                                 Download Lua
                             </button>
                             <button id="copy" disabled>Copy Lua</button>
-                            <button id="exportLog" disabled>Export Markdown</button>
+                            <button id="exportLog" aria-describedby="draftWarning" disabled>Export Markdown</button>
                         </div>
                         <div class="subrow">
                             <a href="#workflow" data-automate>Automate releases</a>
@@ -478,6 +480,12 @@
                 </a>
                 <button data-dialog="promptBox">Coding assistant prompt</button>
                 <button id="motion">Reduce motion</button>
+                <a href="privacy.html" target="_blank" rel="noopener">Privacy &amp; private contact</a>
+            </div>
+            <div class="themePreference">
+                <label><input id="rememberTheme" type="checkbox" autocomplete="off" /> Remember theme on this device</label>
+                <button type="button" id="forgetTheme">Clear saved theme</button>
+                <small id="themeStatus" role="status"></small>
             </div>
         </dialog>
         <dialog id="install">
@@ -492,6 +500,7 @@
                 <svg aria-hidden="true"><use href="#copyIcon" /></svg>
             </button>
             <p>Keep Gazette optional. Save your project JSON for the next update.</p>
+            <p id="projectWarning" class="micro" hidden>The project can include unpublished notes. Keep this file private.</p>
             <button id="keepProject">Save project</button>
             <a class="primary" href="#check">
                 Check a ZIP

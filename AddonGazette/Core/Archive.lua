@@ -4,7 +4,7 @@ local _, NS = ...
 
 local SCHEMA = 1.1
 local sorted = setmetatable({}, {__mode="k"})
-local db, participants, liveDB, liveParticipants, importing, undo
+local db, participants, liveDB, liveParticipants, importing, undo, queue
 
 local P = NS.Provider
 
@@ -183,6 +183,7 @@ local function withdraw(archive, ids)
 end
 
 local function register(db, participants, name, provider)
+    if db == liveDB and NS.importsPaused then return false, "archive_reset" end
     if importing then return false, "busy" end
     if not P.validName(name) then return false, "invalid_provider" end
     local function reject(code, issue)
@@ -303,16 +304,31 @@ local function getStatus(name)
     }
 end
 
-function NS.StartArchive(saved)
+local function prepareArchive(saved)
     NS.searchCache = nil
     undo = nil
+    queue = {registered=0, failed=0, overflow=false}
     liveDB, liveParticipants, importing = saved, {}, false
     db, participants = liveDB, liveParticipants
     NS.DB = liveDB
     NS.PrepareDatabase(db, P.validName, P.validRelease, P.validProfile)
     NS.PrepareOptions(db)
     for _, archive in pairs(db.addons) do sorted[archive] = nil end
-    local queue = {registered=0, failed=0, overflow=false}
+end
+
+-- Keep the existing SavedVariables table and public receiver. Even a provider
+-- that cached Register at login must wait for the next UI session to import.
+function NS.EraseAccount()
+    if importing or NS.IsDemo() or InCombatLockdown() then return false end
+    for key in pairs(liveDB) do liveDB[key] = nil end
+    NS.importsPaused = true
+    prepareArchive(liveDB)
+    return true
+end
+
+function NS.StartArchive(saved)
+    NS.importsPaused = nil
+    prepareArchive(saved)
     _G.AddonGazette = {
         -- apiVersion is the major used by published adapters and the V1 queue.
         apiVersion = 1, apiMinorVersion = 1, schemaVersion = SCHEMA,

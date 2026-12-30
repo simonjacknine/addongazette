@@ -947,6 +947,35 @@ class ClientTests(unittest.TestCase):
                         """, reload)
                         saved = copy_saved(lua.globals().AddonGazetteDB)
 
+    def test_account_erasure_resets_launcher_and_reader_without_reloading(self):
+        for client in CLIENTS:
+            with self.subTest(client=client):
+                lua = session(client, """
+                    AddonGazetteDB={minimapAngle=0, hideMinimap=true, windowX=0.1, fontSize=16, scale=0.9,
+                        openingAnimation="always", subscriptions={AddonGazette=true}}
+                    function ReloadUI() error("Unexpected UI reload") end
+                """)
+                login(lua)
+                lua.execute("""
+                    local icon=AddonGazetteMinimapButton
+                    assert(not icon:IsShown() and icon.point[4]>0)
+                    dispatch("ADDON_ACTION_BLOCKED","AddonGazette","Previous()")
+                    panel.scripts.OnShow(panel)
+                    assert(panel.erase:GetText()=="Erase all Gazette data…")
+                    click(panel.erase)
+                    click(panel.confirmErase)
+                    flush()
+                    assert(icon:IsShown() and icon.point[4]<0 and not icon.badge:IsShown())
+                    assert(w:IsShown() and w:GetScale()==1 and w.fontSize.value:GetText()=="Aa 14")
+                    assert(not w.newsList and not w.undo:IsShown() and not w.approve:IsShown())
+                    assert(not w.opening or not w.opening:IsShown())
+                    assert(not AddonGazetteDB.windowX and not AddonGazetteDB.minimapAngle)
+                    assert(not AddonGazetteDB.hideMinimap and not NS.HasSubscriptions())
+                    assert(not next(AddonGazetteDB.addons))
+                    function print(line) assert(not line:find("Previous",1,true)) end
+                    SlashCmdList.ADDONGAZETTE("check AddonGazette")
+                """)
+
     def test_slash_command_is_available_before_optional_ui_and_hidden_minimap(self):
         lua = session("Retail", """
             AddonGazetteDB={hideMinimap=true}

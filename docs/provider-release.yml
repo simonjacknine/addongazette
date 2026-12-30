@@ -20,6 +20,7 @@ on:
         type: string
         default: 'off'
       allow-drafts:
+        description: Test GitHub drafts in private repositories without uploading artifacts
         type: boolean
         default: false
       content-locale:
@@ -81,6 +82,7 @@ jobs:
           toc.write_bytes(toc.read_bytes().replace(b"@project-version@", version.encode()))
           PY
       - name: Generate the provider and check every translation
+        id: generate
         uses: simonjacknine/addongazette@stable
         env:
           GH_TOKEN: ${{ github.token }}
@@ -127,15 +129,18 @@ jobs:
           path: ${{ steps.notes.outputs.release-notes-path }}
           if-no-files-found: error
       - id: digest
+        if: ${{ !inputs.allow-drafts || steps.generate.outputs.draft == 'false' }}
         working-directory: ${{ runner.temp }}/gazette-stage
         run: echo "sha256=$(sha256sum "$ADDON.zip" | cut -d ' ' -f1)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: steps.digest.outputs.sha256 != ''
         with:
           name: ${{ inputs.addon }}-package
           path: ${{ runner.temp }}/gazette-stage/${{ inputs.addon }}.zip
           if-no-files-found: error
           compression-level: 0
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: steps.digest.outputs.sha256 != ''
         with:
           name: ${{ inputs.addon }}-gazette-reference
           path: |

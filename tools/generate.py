@@ -15,10 +15,12 @@ if __package__:
     from . import sources
     from .build import ROOT, adapter
     from .history import Store, canonical_types, key, merge, retain, seed, write_atomic
+    from .registration import repository_visibility
 else:
     import sources
     from build import ROOT, adapter
     from history import Store, canonical_types, key, merge, retain, seed, write_atomic
+    from registration import repository_visibility
 
 TOOLS = ROOT / "tools"
 MARKER = b"-- Addon Gazette generated provider v1.1 / SHA256 "
@@ -121,7 +123,7 @@ def arguments(commands):
     parser.add_argument("--name")
 
 
-def parse(requests):
+def parse(requests, *, private=False):
     # The browser and the CLI share the exact same Markdown and version rules.
     try:
         job = subprocess.run(
@@ -132,12 +134,15 @@ def parse(requests):
         )
     except FileNotFoundError as exc:
         raise ValueError("Install Node.js 20+ for generation") from exc
+    if private and job.returncode:
+        raise ValueError("Check the draft Markdown locally. Parser details withheld.")
     if job.returncode:
         raise ValueError(
             job.stderr.decode(errors="replace").strip() or "Markdown conversion failed"
         )
-    for line in job.stderr.decode(errors="replace").splitlines():
-        print(f"WARNING · {line[:512]}", file=sys.stderr)
+    if not private:
+        for line in job.stderr.decode(errors="replace").splitlines():
+            print(f"WARNING · {line[:512]}", file=sys.stderr)
     return json.loads(job.stdout)
 
 
@@ -213,7 +218,7 @@ def original(path):
     return data
 
 
-def validate_file(path, name, locale, previous=None, trim=False, snapshot=False):
+def validate_file(path, name, locale, previous=None, trim=False, snapshot=False, *, private=False):
     cmd = [
         sys.executable,
         "-I",
@@ -235,6 +240,8 @@ def validate_file(path, name, locale, previous=None, trim=False, snapshot=False)
         cmd.append("--snapshot")
     result = subprocess.run(cmd, capture_output=True, text=True, timeout=10)
     if result.returncode:
+        if private:
+            raise ValueError(f"{locale} · Draft provider validation failed. Details withheld.")
         raise ValueError(f"{locale} · {result.stderr.strip() or 'validation failed'}")
 
     if snapshot:
@@ -259,7 +266,7 @@ def verify_zip(args, check_toc):
     print("OK · ZIP matches the staged TOC and provider")
 
 
-def export_fields(path, provider, current, count, migration=None):
+def export_fields(path, provider, current, count, migration=None, *, draft=None):
     fields = {
         "release-id": current["id"],
         "version": current["version"],
@@ -268,6 +275,8 @@ def export_fields(path, provider, current, count, migration=None):
     }
     if migration:
         fields["migration-dir"] = str(migration)
+    if draft is not None:
+        fields["draft"] = "true" if draft else "false"
     if any(re.search(r"[\r\n]", str(v)) for v in fields.values()):
         raise ValueError("Cannot export multiline action outputs")
     with path.open("a", encoding="utf-8") as handle:
@@ -311,20 +320,27 @@ def generate(args, read_source, check_toc):
         fallback=args.content_locale,
         languages=sorted(files),
     )
+    if args.format_check != "off" and args.source != "changelog":
+        raise ValueError("--format-check requires --source changelog")
+    requests, draft = sources.requests(args, files, args.tag or toc_version, target, read_source)
+    if draft:
+        action = args.github_output or os.environ.get("GITHUB_ACTIONS") == "true"
+        if not args.dry_run and action and repository_visibility(os.environ) != "private":
+            raise ValueError("Generate unpublished drafts locally or in a private repository. Use preview here.")
+        print("WARNING · Using unpublished draft notes. IDs are provisional. The ledger stays unchanged.",
+              file=sys.stderr)
     store = Store(args.state, args.state_branch) if args.state or args.state_branch else None
     state = (
         store.load(identity, args.init_state) if store else dict(identity, entries=[], profiles={})
     )
     if args.init_state and args.previous:
         seed(
-            state, {lang: validate_file(args.previous, name, lang, snapshot=True) for lang in files}
+            state,
+            {lang: validate_file(args.previous, name, lang, snapshot=True, private=draft) for lang in files},
         )
-    if args.format_check != "off" and args.source != "changelog":
-        raise ValueError("--format-check requires --source changelog")
-    requests = list(sources.requests(args, files, args.tag or toc_version, target, read_source))
     for request in requests:
         request["check"] = args.format_check
-    languages = dict(zip(files, parse(requests), strict=True))
+    languages = dict(zip(files, parse(requests, private=draft), strict=True))
     selected = merge(state, languages, target, toc_version, capture_legacy=args.init_state)
     rows = retain(selected, args.history_limit)
     current = rows[-1]
@@ -341,35 +357,39 @@ def generate(args, read_source, check_toc):
                 lang,
                 args.previous or (output if old else None),
                 len(rows) < len(selected),
+                private=draft,
             )
         # A newly redirected client may previously have received the fallback.
         # Compare published history on the content languages above.
         for client in aliases:
-            validate_file(candidate, name, client)
+            validate_file(candidate, name, client, private=draft)
     if args.dry_run:
-        if not args.github_output:
+        if not args.github_output and not draft:
             sys.stdout.buffer.write(data)
     else:
         if original(output) != old:
             raise ValueError("Concurrent provider update, retry the build")
-        if store:
+        # Published builds reuse this history. A draft must never seed a later release.
+        if store and not draft:
             store.commit(state)
-        if data != old:
-            write_atomic(output, data)
+        if data != old or draft:
+            write_atomic(output, data, private=draft)
     label = "preview" if args.dry_run else "generated"
     print(
         f"OK · {label} · {name} · {len(rows)} release(s) · installed ID {current['id']} · {current['version']}",
         file=sys.stderr,
     )
     if args.github_output:
-        export_fields(args.github_output, "" if args.dry_run else output, current, len(rows))
+        export_fields(args.github_output, "" if args.dry_run else output, current, len(rows), draft=draft)
         if os.environ.get("GITHUB_STEP_SUMMARY"):
             with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
                 print(
                     f"### Gazette {label} · {name} · {len(rows)} release(s) · ID {current['id']}",
                     file=summary,
                 )
-                if args.dry_run:
+                if draft:
+                    print("Unpublished draft validated. Content withheld. Release ID is provisional.", file=summary)
+                elif args.dry_run:
                     excerpt = data.decode()[:16000]
                     print("<pre>" + html.escape(excerpt) + "</pre>", file=summary)
                     if len(data.decode()) > len(excerpt):
@@ -377,3 +397,4 @@ def generate(args, read_source, check_toc):
                             "Showing the first 16,000 characters. Run gazette preview locally for all notes.",
                             file=summary,
                         )
+    return draft

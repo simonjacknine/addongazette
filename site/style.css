@@ -886,3 +886,18 @@ input[type="checkbox"] { accent-color: var(--brass); }
     #lead .actions .textAction svg { display: none; }
     #open { font-size: 13px; }
 }
+
+#draftWarning { margin: 0 0 16px; }
+.themePreference {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 20px;
+    align-items: center;
+    border-top: var(--thin);
+    padding-top: 16px;
+    font-size: 15px;
+}
+.themePreference label { display: flex; align-items: center; gap: 8px; min-height: 32px; cursor: pointer; }
+.themePreference input { flex: none; width: 16px; height: 16px; margin: 0; cursor: pointer; }
+.themePreference button { color: var(--sea); }
+.themePreference small { color: var(--muted); }

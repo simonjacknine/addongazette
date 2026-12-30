@@ -376,6 +376,7 @@
         delete el("returnDraft").dataset.origin;
         sample = source === "sample";
         project = data;
+        el("draftWarning").hidden = el("projectWarning").hidden = sample || !project.source;
         editorFolder = sample ? "QuestAtlas" : "";
         el("workflowAddon").value = editorFolder;
 

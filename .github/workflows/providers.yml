@@ -57,9 +57,11 @@ jobs:
         working-directory: dist
         env:
           RELEASE_ID: ${{ steps.generate.outputs.release-id }}
+          DRAFT: ${{ steps.generate.outputs.draft }}
           RELATION: ${{ steps.generate.outputs.curseforge-relation }}
         run: |
           test "$RELEASE_ID" = 1000000
+          test "$DRAFT" = false
           test "$RELATION" = '{"slug":"addon-gazette","type":"optionalDependency"}'
           zip -qr Atlas.zip Atlas
       - name: Check optional metadata in a trusted test package
@@ -188,6 +190,7 @@ jobs:
         with:
           name: verified-draft
           path: draft/
+          retention-days: 1
           if-no-files-found: error
           compression-level: 0
       - name: Stage the verified Pages files
@@ -258,10 +261,11 @@ jobs:
           test "$current" = "$GITHUB_SHA" || exit 0
           test -s website/addons/index.html
           test -s website/index.html
-          cp website/.nojekyll website/index.html public/
+          test -s website/privacy.html
+          cp website/.nojekyll website/index.html website/privacy.html public/
           rsync -r --delete website/addons/ public/addons/
           cd public
-          git add -- .nojekyll index.html addons
+          git add -- .nojekyll index.html privacy.html addons
           git diff --cached --quiet && exit 0
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
             commit -m "Publish Studio and the addon directory from $GITHUB_SHA"

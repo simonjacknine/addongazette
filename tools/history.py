@@ -56,26 +56,33 @@ def digests(notes):
     return {lang: hashlib.sha256(encode(note)).hexdigest() for lang, note in notes.items()}
 
 
-def write_atomic(path, data):
+def write_atomic(path, data, *, private=False):
     path.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as tmp:
         tmp.write(data)
     scratch = Path(tmp.name)
     try:
-        scratch.chmod(0o644)
+        if not private:
+            scratch.chmod(0o644)
         os.replace(scratch, path)
     finally:
         scratch.unlink(missing_ok=True)
 
 
-def git(*args, data=None):
+def git(*args, data=None, bot=False):
     cmd = ["git", *args]
+    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
+    if bot:
+        # Inherited author/committer variables take precedence over -c user.*.
+        for role in ("AUTHOR", "COMMITTER"):
+            env[f"GIT_{role}_NAME"] = "Gazette Release"
+            env[f"GIT_{role}_EMAIL"] = "41898282+github-actions[bot]@users.noreply.github.com"
     job = subprocess.run(
         cmd,
         input=data,
         capture_output=True,
         timeout=40,
-        env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
+        env=env,
     )
     if job.returncode:
         if "push" in args:
@@ -152,15 +159,12 @@ class Store:
             parents = ["-p", self.head] if self.head else []
             commit = (
                 git(
-                    "-c",
-                    "user.name=Gazette Release",
-                    "-c",
-                    "user.email=41898282+github-actions[bot]@users.noreply.github.com",
                     "commit-tree",
                     tree,
                     *parents,
                     "-m",
                     "Reserve Gazette release IDs",
+                    bot=True,
                 )
                 .strip()
                 .decode()

@@ -8,7 +8,9 @@ body:
         Submit once per addon. We check the integration for each requested WoW client and show the first verified version.
         Downloads follow the current CurseForge file automatically. Later releases need no new submission.
         Handwritten providers are welcome.
-        Only include public information. Never post tokens, private builds or player data.
+        This issue, your GitHub handle and anything you include will be public. Never post tokens, private builds or player data.
+        Read the [privacy notice](https://simonjacknine.github.io/addongazette/privacy.html) before submitting.
+        For [private corrections, removal or objections](https://simonjacknine.github.io/addongazette/privacy.html#contact), skip this form.
   - type: input
     id: project
     attributes:

@@ -5,6 +5,11 @@ local frame = CreateFrame("Frame")
 local ready, canAutoOpen, refreshPending
 local pending = {}
 
+function NS.ClearAlerts()
+    pending = {}
+    canAutoOpen, NS.loginOpeningPending = false, nil
+end
+
 local function announce()
     if not ready or not next(pending) or InCombatLockdown() then return end
     local updates, addons = 0, 0

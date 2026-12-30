@@ -178,6 +178,7 @@ def build_site():
     for name in ("changelog", "generator", "workflow", "scene", "inspect", *sections, "app"):
         scripts[name] = (site / f"{name}.js").read_text()
     write("", studio, ["style.css", *(name + ".css" for name in sections)], scripts)
+    (pages / "privacy.html").write_bytes((site / "privacy.html").read_bytes())
     (pages / ".nojekyll").touch()
 
 

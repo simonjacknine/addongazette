@@ -430,7 +430,11 @@ class GazetteTests(unittest.TestCase):
                             assert(button.hitInsets and button.hitInsets[2]<-5,"label cannot be hovered")
                         end
                     end
-                    assert(#panel.children==16 and checks==8)
+                    assert(#panel.children==18 and checks==8)
+                    click(panel.erase)
+                    assert(panel.confirmErase:IsShown() and panel.cancel:IsShown())
+                    assert(panel.cleanupMessage:GetText():find("/reload",1,true))
+                    click(panel.cancel)
                     local animation=assert(panel.openingAnimation)
                     local modes=0
                     for label in pairs(animation.options) do
@@ -495,6 +499,112 @@ class GazetteTests(unittest.TestCase):
                         end
                     end
                 """, locale, heading)
+
+    def test_account_erasure_requires_separate_confirmation_and_excludes_combat_and_demo(self):
+        self.open_account()
+        self.lua.execute("""
+            local function intact()
+                assert(#NS.Releases("One")==24 and NS.IsSubscribed("One"))
+                assert(panel.clean:IsShown() and panel.erase:IsShown())
+                assert(not panel.confirmErase:IsShown() and not panel.cancel:IsShown())
+            end
+            intact()
+            click(panel.clean)
+            assert(panel.preview==4 and not panel.erase:IsShown())
+            click(panel.cancel)
+            click(panel.erase)
+            assert(not panel.clean:IsShown() and not panel.erase:IsShown())
+            assert(panel.confirmErase.point[2]==panel.clean)
+            assert(panel.confirmErase:GetText()=="Endgültig löschen")
+            click(panel.cancel)
+            panel.confirmErase.scripts.OnClick()
+            intact()
+            click(panel.erase)
+            panel:Hide()
+            panel:Show()
+            intact()
+            click(panel.erase)
+            combat=true
+            click(panel.confirmErase)
+            intact()
+            click(panel.erase)
+            intact()
+            combat=false
+            click(panel.erase)
+            dispatch("PLAYER_REGEN_DISABLED")
+            dispatch("PLAYER_REGEN_ENABLED")
+            intact()
+            click(panel.erase)
+            SlashCmdList.ADDONGAZETTE("demo")
+            assert(not panel.erase:IsEnabled() and not panel.confirmErase:IsShown())
+            panel.erase.scripts.OnClick()
+            panel.confirmErase.scripts.OnClick()
+            assert(not NS.EraseAccount())
+            click(w.exitDemo)
+            intact()
+        """)
+
+    def test_account_erasure_clears_entire_archive_and_blocks_import_until_reload(self):
+        self.lua.execute('AddonGazettePendingV1={{"Queued",source(1,{1})}}')
+        self.open_account()
+        self.lua.execute("""
+            local saved, receiver = AddonGazetteDB, AddonGazette
+            assert(receiver.GetQueueStatus().registered==1)
+            saved.legacyData={private="stale"}
+            saved.minimapAngle,saved.windowX,saved.windowY=91,0.2,0.3
+            saved.scale,saved.fontSize,saved.chat=0.8,18,true
+            NS.SetMuted("One",true)
+            markAll(w)
+            assert(NS.CanUndo() and NS.Profile("AddonGazette"))
+            NS.Open("search")
+            typeText(w.search,"One")
+            assert(NS.searchCache and w.content.buttonCount>0)
+            click(w.content.buttons[1])
+            assert(NS.UI.state.releaseId)
+            click(panel.erase)
+            click(panel.confirmErase)
+            flush()
+            assert(AddonGazetteDB==saved and NS.DB==saved and AddonGazette==receiver)
+            for _,key in ipairs({"legacyData","minimapAngle","windowX","windowY","chat","welcomed"}) do
+                assert(not saved[key],key)
+            end
+            for _,key in ipairs({"addons","muted","profiles","subscriptions"}) do
+                assert(not next(saved[key]),key)
+            end
+            assert(saved.scale==1 and saved.fontSize==14 and saved.firstOpeningPending)
+            assert(receiver.GetQueueStatus().registered==0 and not NS.Status("One"))
+            assert(receiver.GetStatus("AddonGazette").state=="unknown")
+            assert(not NS.CanUndo() and not NS.searchCache and not w.historyUnread)
+            assert(NS.UI.state.view=="news" and not NS.UI.state.addon and not NS.UI.state.releaseId)
+            assert(w.search:GetText()=="" and panel.cleanupMessage:GetText()==NS.SettingsText.erased)
+            assert(w.content.labels[1].text==NS.SettingsText.erased)
+            local n=#calls
+            local ok,err=receiver.Register("Late",versions(2))
+            assert(not ok and err=="archive_reset" and #calls==n)
+            assert(not next(saved.addons) and receiver.GetStatus("Late").state=="unknown")
+            SlashCmdList.ADDONGAZETTE("demo")
+            assert(NS.IsDemo() and #NS.Catalog()>0)
+            SlashCmdList.ADDONGAZETTE("")
+            assert(not NS.IsDemo() and not next(saved.addons))
+            start(saved,{{"Late",versions(2)}})
+            assert(#NS.Releases("Late")==2 and #calls==n+1)
+            assert(not NS.IsSubscribed("Late") and NS.RegisterGazette())
+        """)
+
+    def test_account_erasure_works_before_first_open_and_drops_pending_alerts(self):
+        self.load_account()
+        self.lua.execute("""
+            AddonGazetteDB.autoOpen,AddonGazetteDB.chat,AddonGazetteDB.sound=true,true,true
+            dispatch("ADDON_LOADED","AddonGazette")
+            dispatch("PLAYER_ENTERING_WORLD",true,false)
+            assert(AddonGazette.Register("One",versions(2)))
+            assert(not NS.UI.window)
+            click(panel.erase)
+            click(panel.confirmErase)
+            flush()
+            assert(not NS.UI.window and not next(AddonGazetteDB.addons))
+            assert(not NS.DB.autoOpen and not NS.DB.chat and not NS.DB.sound)
+        """)
 
     def test_archive_tooltip_covers_deferred_cleanup_protected_notes_and_confirmation(self):
         self.open_account()

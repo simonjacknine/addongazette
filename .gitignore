@@ -1,3 +1,6 @@
 __pycache__/
 .venv/
 dist/
+
+# Studio projects can contain original unpublished notes.
+GazetteProject.json

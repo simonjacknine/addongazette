@@ -35,35 +35,15 @@ jobs:
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.12'
-      - name: Restore inspected release assets and candidate file IDs
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REVIEW_BRANCH: ${{ github.ref_name }}
-        run: |
-          previous="$(timeout 30s gh run list --workflow directory.yml --branch "$REVIEW_BRANCH" --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')" || {
-            echo "::warning::Could not find the previous audit; some file IDs may be checked again."
-            exit 0
-          }
-          if [[ -n "$previous" ]]; then
-            timeout 45s gh run download "$previous" --name directory-review --dir "$RUNNER_TEMP/previous-directory-review" || {
-              echo "::warning::Previous audit artifact unavailable; some file IDs may be checked again."
-              exit 0
-            }
-            mkdir -p dist/directory-review
-            for cache in github-seen.json curseforge-seen.json; do
-              if [[ -f "$RUNNER_TEMP/previous-directory-review/$cache" ]]; then
-                cp "$RUNNER_TEMP/previous-directory-review/$cache" dist/directory-review/
-              fi
-            done
-          fi
       - name: Discover unlisted addons
         env:
           GH_TOKEN: ${{ secrets.DIRECTORY_GITHUB_TOKEN || github.token }}
           DIRECTORY_BUILTIN_TOKEN: ${{ !secrets.DIRECTORY_GITHUB_TOKEN }}
           CURSEFORGE_API_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
+          DIRECTORY_EXCLUSIONS: ${{ github.ref == 'refs/heads/main' && github.repository_id == '1477102888' && secrets.DIRECTORY_EXCLUSIONS || '' }}
         id: scan
         timeout-minutes: 14
-        run: python3 tools/audit_directory.py --discover --curseforge-discover
+        run: python3 tools/audit_directory.py --discover --curseforge-discover --public
       - name: Summarize coverage and failures
         if: always()
         env:
@@ -82,22 +62,22 @@ jobs:
             echo "::error::Directory discovery incomplete. See the run summary for failed sources."
           fi
       - name: Preview directory issues and check existing requests
+        if: steps.scan.outputs.scan_complete == 'true'
         id: preview
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 tools/discovery_issues.py
-      - if: always()
+        run: python3 tools/discovery_issues.py --public
+      - name: Pass only pseudonymous review references to the writer
+        if: >-
+          steps.preview.outputs.has_candidates == 'true' &&
+          github.repository_id == '1477102888' && github.ref == 'refs/heads/main' &&
+          (github.event_name == 'schedule' || github.event_name == 'push')
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: directory-review
-          path: |
-            dist/directory-review/report.md
-            dist/directory-review/candidates.json
-            dist/directory-review/issue-previews.md
-            dist/directory-review/github-seen.json
-            dist/directory-review/curseforge-seen.json
+          path: dist/directory-review/notifications.json
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 1
   notify:
     needs: discover
     if: >-

@@ -6,7 +6,7 @@ import os
 import re
 import subprocess
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import quote, urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
@@ -58,6 +58,7 @@ def github(endpoint, *, deadline=None):
     """Pace search separately from release metadata. Never echo CLI output."""
     env = os.environ.copy()
     env.pop("CURSEFORGE_API_KEY", None)
+    env.pop("DIRECTORY_EXCLUSIONS", None)
     search = endpoint.startswith("search/")
     category = endpoint.partition("?")[0] if search else "release metadata"
     if search and deadline is not None:
@@ -130,18 +131,26 @@ def known_repositories(projects):
 WATCH = Path(__file__).with_name("directory_watch.json")
 
 
-def watchlist(projects, known):
-    """Stop watching as soon as the folder or repo has a directory record."""
-    folders = {item["folder"].lower() for item in projects}
+def watchlist(known):
+    """Resolve unexpired public project IDs for this run only."""
+    today = datetime.now(timezone.utc).date()
     watch = set()
-    for repo, folder in json.loads(WATCH.read_text(encoding="utf-8")).items():
-        if not re.fullmatch(directory.REPO, repo) or not re.fullmatch(r"!*\w[\w-]*", folder, re.ASCII):
-            raise ValueError("Invalid directory watch entry")
-        name = repo.lower()
-        if folder.lower() in folders:
-            known.add(name)
-        elif name not in known:
-            watch.add(name)
+    for entry in json.loads(WATCH.read_text(encoding="utf-8")):
+        project_id = entry["id"]
+        if type(project_id) is not int or project_id <= 0:
+            raise ValueError("Invalid watch project ID")
+        if date.fromisoformat(entry["until"]) <= today:
+            continue
+        try:
+            repo = github(f"repositories/{project_id}")
+        except GitHubError as exc:
+            if str(exc) == "HTTP 404":
+                continue
+            raise
+        if repo["id"] == project_id and eligible(repo):
+            name = repo["full_name"].lower()
+            if name not in known:
+                watch.add(name)
     return watch
 
 
@@ -170,7 +179,7 @@ def candidate(kind, hit):
     return None
 
 
-def search(known, report, errors, deadline=None, *, deferred=None):
+def search(known, report, errors, deadline=None, *, deferred=None, coverage=None):
     """Keep good results. Only callers that can defer publication may tolerate code limits."""
     since = (datetime.now(timezone.utc) - timedelta(days=30)).date()
     terms = ['"Addon Gazette"', '"AddonGazette"', '"simonjacknine/addongazette"', '"GazetteProvider.lua"']
@@ -186,10 +195,10 @@ def search(known, report, errors, deadline=None, *, deferred=None):
             '"AddonGazette" in:readme is:public',
         ]),
         "code": ("Code", [
-            '"AddonGazettePendingV1" extension:lua',
-            '"X-AddonGazette" extension:toc',
-            '"simonjacknine/addongazette" extension:yml',
-            '"simonjacknine/addongazette" extension:yaml',
+            '"AddonGazettePendingV1" extension:lua is:public',
+            '"X-AddonGazette" extension:toc is:public',
+            '"simonjacknine/addongazette" extension:yml is:public',
+            '"simonjacknine/addongazette" extension:yaml is:public',
         ]),
     }
     found = {}
@@ -225,7 +234,10 @@ def search(known, report, errors, deadline=None, *, deferred=None):
                 reason = str(exc) if isinstance(exc, GitHubError) else "invalid search result"
                 errors.append(f"GitHub {label} query {completed + 1} failed ({reason}).")
                 break
-        report.append(f"- GitHub {label} · {completed}/{len(queries)} queries complete")
+        line = f"- GitHub {label} · {completed}/{len(queries)} queries complete"
+        report.append(line)
+        if coverage is not None:
+            coverage.append(line)
     return found
 
 

@@ -1,9 +1,9 @@
-# Addon Gazette 1.5.2 · Provider API v1.1
+# Addon Gazette 1.5.4 · Provider API v1.1
 
 Publish patch notes with the addon you already ship. Gazette reads them locally
 and gives players a searchable archive and an opt-in news feed.
 
-The [1.5.2 reader](../README.md#install) targets Retail, Classic Era (including
+The [1.5.4 reader](../README.md#install) targets Retail, Classic Era (including
 Hardcore), Burning Crusade Classic Anniversary, Mists of Pandaria Classic and
 WoW Forever. The same API accepts schemas `1` and `1.1` on all five clients.
 Keep your addon's own Interface values. List `GazetteProvider.lua` exactly once
@@ -239,6 +239,10 @@ still has searchable patch notes.
   changes. Automatic cleanup on registration defaults to off. Both protect
   the 20 newest IDs per addon, the installed ID, unread notes and the
   releases available for Undo.
+- [Erase all Gazette data](TROUBLESHOOTING.md#erase-local-gazette-data)
+  clears the entire account archive for this client, including protected
+  releases, profiles, subscriptions, read state and settings. Live imports
+  pause until the next UI reload or login. No automatic reload occurs.
 - Demo subscriptions and read actions live in memory. Public registrations
   and diagnostics always use the live account archive. Both cleanup modes
   pause during the demo. Closing the demo clears its navigation and Undo.
@@ -555,6 +559,7 @@ its catalog status after Gazette loads.
 | `unsupported_schema` | Use schema version `1.1` with an API v1.1 receiver. |
 | `invalid_profile` | Check optional field types, lengths, category keys, and asset paths. |
 | `busy` | Registration ran during a fetch. Keep fetch callbacks free of nested registration calls. |
+| `archive_reset` | The player erased Gazette data. Registration pauses without calling the provider. Wait for normal addon startup after a reload or login. |
 | `already_registered` | The addon already registered successfully this session with a different installed ID. Reload the UI to register the new ID. A repeat registration with the same ID can update the profile. |
 | `provider_error` | The callback raised a Lua error. Fix the callback and retry. |
 | `invalid_batch` | Check array shape, duplicate IDs, range, installed record and version match, content format, and limits. |

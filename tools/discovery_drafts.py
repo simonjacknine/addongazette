@@ -1,6 +1,7 @@
 """Turn static release evidence into review drafts. Never modify the public directory."""
 
 import json
+import os
 import re
 from dataclasses import dataclass
 from urllib.parse import quote
@@ -59,7 +60,17 @@ def keys(record):
     ) if field in record}
 
 
-def group(records, projects, enrich=False, warnings=None):
+def exclusions():
+    """Private, one project key per line. A malformed opt-out must stop a scan."""
+    entries = {item.strip().lower() for item in os.getenv("DIRECTORY_EXCLUSIONS", "").splitlines()
+               if item.strip()}
+    if not all(re.fullmatch(rf"repo:{directory.REPO}|cf:[1-9][0-9]*|slug:[a-z0-9-]+|folder:!*[a-z0-9_-]+", k)
+               for k in entries):
+        raise ValueError("Invalid directory exclusion. Check the private project keys.")
+    return entries
+
+
+def group(records, projects, enrich=False, warnings=None, excluded=frozenset()):
     """Join assets and sources transitively. A repository can ship several addons."""
     known = {"cf:1870178", "slug:addon-gazette", "folder:addongazette"}
     for project in projects:
@@ -85,7 +96,8 @@ def group(records, projects, enrich=False, warnings=None):
     result, conflicts = [], []
     lookups = 0
     for ids, items in groups:
-        if ids & known:
+        repos = {"repo:" + r["github"]["repository"].lower() for r in items if "github" in r}
+        if ids & known or (ids | repos) & excluded:
             continue
         if any(len({r[f] for r in items if f in r}) > 1 for f in ("projectId", "slug")):
             if warnings is None:
@@ -104,10 +116,9 @@ def group(records, projects, enrich=False, warnings=None):
                     if ids & known:
                         continue
         result.append(items)
-    # A resolved slug can link two previously separate records. The preview must
-    # see precisely the same groups as the issue writer reading this artifact.
+    # A resolved slug can join two groups, match a known project or reveal an exclusion.
     if enrich and lookups:
-        return group(records, projects, warnings=warnings)
+        return group(records, projects, warnings=warnings, excluded=excluded)
     if warnings is not None:
         warnings.extend(conflicts)
     return result
@@ -125,7 +136,7 @@ class Draft:
         return f"[Discovery] New Addon Gazette integration detected – {self.entry['name']}"
 
 
-def draft(items, watch):
+def draft(items):
     """Select one piece of evidence per client, keeping byte-identical links together."""
     def first(key):
         return next((r[key] for r in items if r.get(key)), None)
@@ -134,7 +145,6 @@ def draft(items, watch):
     folder = folders[0]
     identities = set().union(*(keys(r) for r in items))
     repos = {r["github"]["repository"].lower() for r in items if "github" in r}
-    repos.update(repo.lower() for repo, name in watch.items() if f"folder:{name.lower()}" in identities)
     details = {field: clean(first(field) or "", limit) for field, limit in FIELDS.items()}
     author = details.pop("author")
     details["name"] = details["name"] or folder

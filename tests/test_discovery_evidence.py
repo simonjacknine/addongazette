@@ -33,7 +33,79 @@ def package(lua=PROVIDER, toc=MANIFEST, extra=None):
     return buffer.getvalue()
 
 
+@patch.dict("os.environ", GITHUB_ACTIONS="", GITHUB_OUTPUT="", DIRECTORY_EXCLUSIONS="")
 class DiscoveryEvidence(unittest.TestCase):
+    def test_public_scan_retains_only_aggregate_report_and_review_references(self):
+        for positive in (True, False):
+            payload = package(lua=PROVIDER if positive else "", toc=MANIFEST + "## Author: Protected User\n")
+            asset = dict(id=45, name="ProtectedBuild.zip", state="uploaded", size=len(payload), updated_at="first")
+            release = dict(prerelease=False, draft=False, tag_name="v1", assets=[asset])
+            with (
+                self.subTest(positive=positive), tempfile.TemporaryDirectory() as output,
+                patch.object(audit, "OUTPUT", Path(output)),
+                patch.object(github, "watchlist", return_value={"user/protected"}),
+                patch.object(github, "search", return_value={}),
+                patch.object(github, "latest_releases", return_value=[release]),
+                patch.object(github, "download", return_value=payload),
+                patch.dict("os.environ", DIRECTORY_EXCLUSIONS="", CURSEFORGE_API_KEY="", GITHUB_OUTPUT=""),
+                patch("sys.stdout", new_callable=io.StringIO) as log,
+            ):
+                audit.main(["--discover", "--curseforge-discover", "--public"])
+                files = list(Path(output).iterdir())
+                self.assertEqual({p.name for p in files}, {"report.md", "notifications.json"})
+                data = log.getvalue() + "".join(p.read_text() for p in files)
+                for private in ["Protected", "user/protected", "Sample", "asset 45", "GazetteProvider.lua"]:
+                    self.assertNotIn(private, data)
+                self.assertIn("1 GitHub ZIPs covered", data)
+                self.assertEqual(len(json.loads((Path(output) / "notifications.json").read_text())), int(positive))
+
+    def test_public_failure_hides_project_and_opt_out_stops_download(self):
+        with (
+            tempfile.TemporaryDirectory() as output, patch.object(audit, "OUTPUT", Path(output)),
+            patch.dict("os.environ", DIRECTORY_EXCLUSIONS="repo:private/example\nslug:private-example", GITHUB_OUTPUT=""),
+            patch.object(github, "WATCH", Path(output) / "watch.json"),
+            patch.object(github, "github", return_value={"id": 34, "private": False, "fork": False,
+                                                        "full_name": "private/example"}),
+            patch.object(github, "search", return_value={"public/example": {"README"}}),
+            patch.object(github, "latest_releases", side_effect=github.GitHubError("SENSITIVE")) as fetch,
+            patch("sys.stdout", new_callable=io.StringIO) as log,
+        ):
+            github.WATCH.write_text('[{"id":34,"until":"3000-01-01"}]')
+            with self.assertRaises(SystemExit):
+                audit.main(["--discover", "--public"])
+            fetch.assert_called_once_with("public/example")
+            data = log.getvalue() + (Path(output) / "report.md").read_text()
+            for private in ["SENSITIVE", "public/example", "private/example"]:
+                self.assertNotIn(private, data)
+            self.assertIn("Incomplete discovery", data)
+            self.assertFalse((Path(output) / "notifications.json").exists())
+            with patch.object(audit, "curseforge_recent", return_value=[{"id": 10, "slug": "private-example"}]):
+                _, stats, _ = audit.discover_curseforge([], "key", set(), excluded=audit.discovery_drafts.exclusions())
+                self.assertEqual(stats["seen"], 1)
+
+    def test_actions_mode_discards_stale_reports_even_on_early_failure(self):
+        with (
+            tempfile.TemporaryDirectory() as output, patch.object(audit, "OUTPUT", Path(output)),
+            patch.dict("os.environ", GITHUB_ACTIONS="true", DIRECTORY_EXCLUSIONS="sensitive"),
+            patch("sys.stdout", new_callable=io.StringIO) as log,
+        ):
+            for name in ("notifications.json", "report.md"):
+                (Path(output) / name).write_text("stale sensitive data")
+            with self.assertRaises(SystemExit) as failure:
+                audit.main(["--discover"])
+            self.assertFalse(list(Path(output).iterdir()))
+            self.assertNotIn("sensitive", log.getvalue() + str(failure.exception))
+
+    def test_cache_window_has_a_fixed_end(self):
+        with tempfile.TemporaryDirectory() as output, patch.object(audit, "OUTPUT", Path(output)):
+            audit.expire_local_cache(date(2027, 1, 1))
+            for name in ("github-seen.json", "curseforge-seen.json"):
+                (Path(output) / name).write_text("cached")
+            audit.expire_local_cache(date(2027, 1, 14))
+            self.assertEqual(len(list(Path(output).glob("*.json"))), 2)
+            audit.expire_local_cache(date(2027, 1, 15))
+            self.assertFalse(list(Path(output).glob("*.json")))
+
     def test_code_limit_preserves_verified_candidates_but_defers_notifications(self):
         payload = package()
         asset = dict(id=45, name="Sample.zip", state="uploaded", size=len(payload), updated_at="first")

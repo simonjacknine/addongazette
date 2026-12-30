@@ -4,7 +4,6 @@ import json
 import os
 import re
 import subprocess
-import sys
 from pathlib import Path
 from urllib.parse import quote
 
@@ -78,11 +77,9 @@ def github(args, tag, read_source):
         raise ValueError("GitHub release tag must match the requested tag exactly")
     if obj.get("draft") is not False and not (args.allow_drafts and obj.get("draft") is True):
         raise ValueError("Cannot import a draft or unconfirmed GitHub release")
-    if obj["draft"]:
-        print("WARNING · Using unpublished GitHub draft notes.", file=sys.stderr)
     if not isinstance(obj.get("body"), str) or not obj["body"].strip():
         raise ValueError("Missing GitHub release body")
-    return obj["body"]
+    return obj["body"], obj["draft"]
 
 
 def tag_ref(tag):
@@ -208,6 +205,8 @@ def requests(args, files, release_tag, target, read_source):
         raise ValueError("--release-file, --repository and --allow-drafts require --source github")
     if args.source != "commits" and args.from_tag:
         raise ValueError("--from-tag requires --source commits")
+    batch = []
+    draft = False
     for lang, path in files.items():
         name = str(path)
         body_version = "" if args.source == "changelog" else target
@@ -217,7 +216,7 @@ def requests(args, files, release_tag, target, read_source):
             text = bigwigs(read_source(path), path, target, args.tag_suffix)
             body_version = ""
         elif args.source == "github":
-            text = github(args, release_tag, read_source)
+            text, draft = github(args, release_tag, read_source)
             name = str(args.release_file or "GitHub release")
         elif args.source == "tag":
             text = annotation(release_tag)
@@ -227,7 +226,7 @@ def requests(args, files, release_tag, target, read_source):
             name = "Conventional Commits"
         if len(text.encode()) > 8 * 1024 * 1024:
             raise ValueError("Release notes exceed 8 MiB")
-        yield {
+        batch.append({
             "file": name,
             "github": args.source == "github",
             "source": text,
@@ -235,4 +234,5 @@ def requests(args, files, release_tag, target, read_source):
             "target": target,
             "tagSuffix": args.tag_suffix if args.source == "changelog" else None,
             "bodyVersion": body_version,
-        }
+        })
+    return batch, draft

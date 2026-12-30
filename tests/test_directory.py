@@ -6,6 +6,7 @@ import json
 import tempfile
 import unittest
 import zipfile
+from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import patch
 from urllib.error import HTTPError
@@ -322,6 +323,7 @@ class DirectoryBuild(unittest.TestCase):
             directory.render(Path(tmp))
 
 
+@patch.dict("os.environ", GITHUB_ACTIONS="", GITHUB_OUTPUT="", DIRECTORY_EXCLUSIONS="")
 class DirectoryAudit(unittest.TestCase):
     def setUp(self):
         self.payload = package("1.1.0", "120107, 16001")
@@ -540,7 +542,7 @@ class DirectoryAudit(unittest.TestCase):
             self.assertEqual(json.dumps(projects), initial)
             self.assertEqual(
                 {p.name for p in Path(tmp).iterdir()},
-                {"report.md", "candidates.json", "curseforge-seen.json", "github-seen.json"},
+                {"report.md", "candidates.json", "curseforge-seen.json", "github-seen.json", "cache-start.txt"},
             )
             self.assertNotIn("sample-2000", (Path(tmp) / "report.md").read_text(encoding="utf-8"))
 
@@ -553,6 +555,7 @@ class DirectoryAudit(unittest.TestCase):
             patch.dict("os.environ", CURSEFORGE_API_KEY="test-key"),
             patch("sys.stdout", new_callable=io.StringIO) as output,
         ):
+            audit.expire_local_cache(datetime.now(timezone.utc).date())
             cache = Path(tmp) / "curseforge-seen.json"
             cache.write_text("[21]")
             with self.assertRaises(SystemExit) as failure:
@@ -572,6 +575,7 @@ class DirectoryAudit(unittest.TestCase):
             patch.dict("os.environ", CURSEFORGE_API_KEY=""),
             patch("sys.stdout", new_callable=io.StringIO) as output,
         ):
+            audit.expire_local_cache(datetime.now(timezone.utc).date())
             cache = Path(tmp) / "curseforge-seen.json"
             cache.write_text(json.dumps(list(range(1, 2003))))
             with self.assertRaises(SystemExit):
@@ -628,17 +632,21 @@ class DirectoryAudit(unittest.TestCase):
             discovery.search(set(), report, errors)
         self.assertIn("HTTP 403", str(errors))
 
-    def test_watchlist_stops_when_listed_by_folder_or_repository(self):
-        projects = directory.load()
-        known = discovery.known_repositories(projects)
-        watched = discovery.watchlist(projects, known)
-        self.assertIn("tythompson/justlevel", known)
-        self.assertIn("tythompson/tygear", known)
-        self.assertNotIn("tythompson/justlevel", watched)
-        known.add("cjber/ledger-forever")
-        watched = discovery.watchlist([project(folder="HUDforever")], known)
-        self.assertNotIn("cjber/hud-forever", watched)
-        self.assertNotIn("cjber/ledger-forever", watched)
+    def test_watchlist_only_resolves_public_unexpired_project_ids(self):
+        for row in json.loads(discovery.WATCH.read_text()):
+            self.assertEqual(set(row), {"id", "until"})
+            self.assertIs(type(row["id"]), int)
+        with tempfile.TemporaryDirectory() as tmp:
+            watch = Path(tmp) / "watch.json"
+            watch.write_text(json.dumps([
+                {"id": i, "until": "3000-01-01"} for i in [1, 2, 3, 4]
+            ] + [{"id": 5, "until": "2020-01-01"}]))
+            repo = dict(id=1, full_name="Team/Addon", private=False, fork=False)
+            with (patch.object(discovery, "WATCH", watch),
+                  patch.object(discovery, "github", side_effect=[repo, dict(repo, id=2, private=True),
+                                dict(repo, id=3, full_name="team/known"), discovery.GitHubError("HTTP 404")]) as get):
+                self.assertEqual(discovery.watchlist({"team/known"}), {"team/addon"})
+                self.assertEqual([x.args[0] for x in get.call_args_list], [f"repositories/{i}" for i in range(1, 5)])
 
     def test_release_watch_compares_published_dates_not_api_order(self):
         repo = {"full_name": "User/Addon", "private": False, "fork": False}
@@ -766,6 +774,7 @@ class DirectoryAudit(unittest.TestCase):
             patch.dict("os.environ", CURSEFORGE_API_KEY=""),
             patch("sys.stdout", new_callable=io.StringIO),
         ):
+            audit.expire_local_cache(datetime.now(timezone.utc).date())
             for name in ("github-seen.json", "curseforge-seen.json"):
                 (Path(tmp) / name).write_text("{")
             audit.main(["--discover", "--curseforge-discover"])

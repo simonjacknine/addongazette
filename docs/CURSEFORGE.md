@@ -18,3 +18,6 @@ Packaging by hand? [Import a changelog](https://simonjacknine.github.io/addongaz
 [Check your ZIP](https://simonjacknine.github.io/addongazette/#check) and run `/gazette check MyAddon` in WoW with your folder name.
 After release, [add a badge to your project page](https://simonjacknine.github.io/addongazette/#publish).
 [List your addon](https://github.com/simonjacknine/addongazette/blob/main/docs/DIRECTORY.md#list-your-addon) once to get your **Provider Verified** badge after review.
+
+Gazette keeps reading history in WoW. Studio checks files in your browser.
+[Privacy and private directory requests](https://simonjacknine.github.io/addongazette/privacy.html#contact)

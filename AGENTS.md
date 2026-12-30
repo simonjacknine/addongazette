@@ -1,5 +1,12 @@
 # Addon Gazette
 
+## Protect maintainer and requester data
+
+Use the [local identity checks](docs/PRIVACY_OPERATIONS.md#maintainer-git-identity)
+for SimonJackNine’s commits. Keep personal contact data, private requests,
+raw discovery evidence and draft notes out of commits, public issues and
+workflow output. Use synthetic values in tests.
+
 ## One newspaper per addon update
 
 Every new numeric Addon Gazette release gets the next **Travel Edition**.

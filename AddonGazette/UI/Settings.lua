@@ -98,7 +98,6 @@ function NS.SetupSettings()
     info:SetWidth(510)
     info:SetPoint("TOPLEFT", 18, -358)
     info:SetJustifyH("LEFT")
-    info:SetText(text.retention)
     local message = panel:CreateFontString(nil, "ARTWORK", "GameFontNormal")
     panel.cleanupMessage = message
     message:SetPoint("TOPLEFT", info, "BOTTOMLEFT", 0, -50)
@@ -107,17 +106,23 @@ function NS.SetupSettings()
     message:SetMaxLines(3)
     message:SetNonSpaceWrap(true)
 
-    local pending
+    local pending, erasing
     local function reset()
-        pending, panel.preview = nil, nil
+        pending, panel.preview, erasing = nil, nil, nil
         panel.cancel:Hide()
+        panel.confirmErase:Hide()
+        panel.clean:Show()
+        panel.erase:Show()
+        info:SetText(text.retention)
         local demo = NS.IsDemo()
         local detail = demo and text.retention .. "\n" .. text.demo or text.retention
         UI.setHelp(autoClean, text.autoClean.label, text.autoClean.tip, detail)
         describe(panel.clean, text.clean, nil, detail)
         panel.clean:SetEnabled(not demo)
+        describe(panel.erase, text.erase, nil, demo and text.demo or text.confirmErase.tip)
+        panel.erase:SetEnabled(not demo)
         autoClean:SetEnabled(not demo)
-        message:SetText(demo and text.demo or "")
+        message:SetText(demo and text.demo or NS.importsPaused and text.erased or "")
     end
     panel.clean = UI.button(panel, 288, function()
         if NS.IsDemo() then return reset() end
@@ -133,14 +138,59 @@ function NS.SetupSettings()
             message:SetText(warning .. "\n" .. cleanupSummary(plan))
             pending, panel.preview = plan, count
             describe(panel.clean, text.confirm, count, text.retention)
+            panel.erase:Hide()
             panel.cancel:Show()
         end
     end)
     panel.clean:SetMotionScriptsWhileDisabled(true)
     panel.clean:SetPoint("TOPLEFT", info, "BOTTOMLEFT", 0, -15)
-    panel.cancel = UI.button(panel, 145, reset)
+    panel.cancel = UI.button(panel, 212, reset)
     describe(panel.cancel, text.cancel)
     panel.cancel:SetPoint("LEFT", panel.clean, "RIGHT", 8, 0)
+
+    -- Replace the erase button with Cancel. A double click at the original
+    -- position must never confirm deletion of the entire account archive.
+    local function combatCancel()
+        reset()
+        message:SetText(text.eraseCombat)
+    end
+    panel.erase = UI.button(panel, 212, function()
+        if pending or NS.IsDemo() then return end
+        if InCombatLockdown() then return combatCancel() end
+        erasing = true
+        autoClean:SetEnabled(false)
+        info:SetText(text.erase.tip)
+        panel.clean:Hide()
+        panel.erase:Hide()
+        panel.confirmErase:Show()
+        panel.cancel:Show()
+        message:SetText(text.confirmErase.tip)
+    end)
+    panel.erase:SetMotionScriptsWhileDisabled(true)
+    panel.erase:SetPoint("LEFT", panel.clean, "RIGHT", 8, 0)
+    panel.confirmErase = UI.button(panel, 288, function()
+        if not erasing then return end
+        if InCombatLockdown() then return combatCancel() end
+        if not NS.EraseAccount() then return reset() end
+        NS.ClearAlerts()
+        NS.ClearDiagnostics()
+        NS.ResetLauncher()
+        NS.CenterWindow()
+        NS.RefreshSettings()
+        if UI.window then
+            if UI.window.stopOpening then UI.window.stopOpening() end
+            UI.reset()
+            UI.navigate("news")
+        end
+    end)
+    describe(panel.confirmErase, text.confirmErase)
+    panel.confirmErase:SetPoint("TOPLEFT", panel.clean)
+    panel:RegisterEvent("PLAYER_REGEN_DISABLED")
+    panel:SetScript("OnEvent", function()
+        if erasing then combatCancel() end
+    end)
+    reset()
+
     function NS.RefreshSettings()
         UI.hideGamepadMenu(panel)
         for key, entry in pairs(checks) do entry.button:SetChecked((NS.DB[key] == true) ~= entry.inverse) end

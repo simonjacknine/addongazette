@@ -12,6 +12,27 @@ function NS.RegisterGazette()
     -- Add new releases first. Keep published IDs and translations together.
     local releases = {
         {
+            id=1005004, version="1.5.4", date="2026-12-30",
+            headline=german and "Mit einem leeren Gazette-Archiv neu anfangen" or "Start fresh with an empty Gazette archive",
+            changes={
+                change("added",
+                    "In Settings → AddOns → Addon Gazette → Archive, select Erase all Gazette data… and confirm outside combat and demo mode. This permanently clears notes, subscriptions, read status and settings for all characters on this account in this WoW client.",
+                    "Unter Einstellungen → AddOns → Addon Gazette → Archiv kannst du „Alle Gazette-Daten löschen…“ wählen. Bestätige außerhalb von Kampf und Demo, um Patchnotes, Abos, Lesestatus und Einstellungen aller Charaktere dieses Kontos im aktuellen WoW-Client dauerhaft zu löschen."),
+                change("added",
+                    "After you erase your data, imports pause until your next login or /reload. Installed addons can then supply their patch notes again.",
+                    "Nach dem Löschen pausiert der Import bis zum nächsten Login oder /reload. Installierte Addons können dann wieder Patchnotes liefern."),
+                change("changed",
+                    "The new illustrated newspaper takes you to the Great Forge. Choose Every time under Opening animation to see it whenever you open Gazette.",
+                    "Die neue Zeitungsausgabe führt dich in die Große Schmiede. Wähle unter „Öffnungsanimation“ die Option „Jedes Mal“, um sie bei jedem Öffnen von Gazette zu sehen."),
+                change("changed",
+                    "Provider Studio and the directory now ask before saving your theme. Use Clear saved theme to remove a previous choice. Both pages link to privacy information and private contact instructions.",
+                    "Provider Studio und das Verzeichnis speichern dein Farbschema nur auf Wunsch. Mit „Clear saved theme“ löschst du eine frühere Auswahl. Auf beiden Seiten findest du Hinweise zum Datenschutz und zur vertraulichen Kontaktaufnahme."),
+                change("changed",
+                    "Addon authors using GitHub release drafts can still preview them without exposing the notes. To generate a draft provider, build locally or in a private repository. Rebuild after publication to save the final release ID.",
+                    "Als Addon-Autor kannst du GitHub-Entwürfe weiterhin prüfen, ohne die Patchnotes offenzulegen. Erstelle den Provider für einen Entwurf lokal oder in einem privaten Repository. Erstelle ihn nach der Veröffentlichung erneut, um die endgültige Release-ID zu speichern."),
+            },
+        },
+        {
             id=1005003, version="1.5.3", date="2026-12-29",
             headline=german and "Erst lesen, dann abonnieren" or "Preview updates before you subscribe",
             changes={

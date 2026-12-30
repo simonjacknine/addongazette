@@ -387,6 +387,11 @@ end
 function UI.drawNews()
     local w = UI.window
     w.newsLogin.check:SetShown(NS.DB.autoOpen == true)
+    if NS.importsPaused and not NS.IsDemo() then
+        w.headline:SetText(L("Daily News"))
+        footer(0, -48)
+        return emptyPage(w, nil, NS.SettingsText.erased)
+    end
     if not NS.IsDemo() and not NS.DB.welcomed and not NS.HasSubscriptions() then
         w.headline:SetText(L("Welcome to Addon Gazette!"))
         footer(0, -48)

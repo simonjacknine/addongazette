@@ -28,7 +28,7 @@ enable both addons, type `/gazette` and select the star next to Next! in the cat
 To send players directly to Addon Gazette on CurseForge, [copy the player link or banner](https://simonjacknine.github.io/addongazette/#publish).
 You can use it as soon as your integration ships. Reserve **Provider Verified** for reviewed builds.
 
-**Submit once per addon.** Future releases need no new submission. Handwritten providers are welcome. Use the same form to report a rename, a broken integration or a request to archive the listing. Keep API keys and private links out of the issue. The directory uses public release information. It collects no player or installation data.
+**Submit once per addon.** Future releases need no new submission. Handwritten providers are welcome. Use the same form for public integration updates. For confidential corrections, removal or an objection to discovery, use [private contact](https://simonjacknine.github.io/addongazette/privacy.html#contact). Keep personal data, API keys and private links out of issues. The directory uses public release information. It collects no player or installation data.
 
 ## Get the form link in your workflow
 
@@ -52,7 +52,7 @@ Replace the sample ID with your own.
     curseforge-project-id: '123456'
 ```
 
-The opt-in step writes a link to the job summary and `${{ steps.check.outputs.directory-url }}`. The project ID opens a stable CurseForge redirect. For tag builds, the step can suggest a GitHub release URL. Check both links and submit after publishing. The action never posts issues or requests cross-repository write access.
+The opt-in step writes a link to the job summary and `${{ steps.check.outputs.directory-url }}`. The project ID opens a stable CurseForge redirect. For a valid tag, the step suggests a release URL only when the GitHub event confirms the calling repository is public, there is no `repository` override and `allow-drafts` is off. Otherwise it only prefills the project ID and its link. Opening the form sends the prefilled values to GitHub. Check both links and submit after publishing. The action never posts issues or requests cross-repository write access.
 
 Once listed, you can remove the two directory inputs. Keep your usual provider and package checks in your own release workflow.
 
@@ -153,21 +153,72 @@ python3 tools/audit_directory.py --discover --curseforge-discover
 python3 tools/discovery_issues.py
 ```
 
-The second command previews issues by default. Find `report.md`, `candidates.json` and `issue-previews.md` in `dist/directory-review/` or the `directory-review` artifact.
+Find the issue number or the 12-character reference from the notification in
+`dist/directory-review/issue-previews.md`. This local checklist includes the proposed
+entry and release evidence, even when notification has already succeeded. Public
+search results rotate. If a candidate is missing, repeat the private review with
+the same source access and check the matching release before listing.
+
+Keep this directory private. It also contains `report.md`, `candidates.json`
+and up to 2,000 cached findings for each source. A local scan expires the whole
+cache after 14 days from initialization, with no extension on reuse. Remove the
+review directory after review or a removal request. No cleanup runs while the
+tools are idle.
 
 #### Review issues and notifications
 
-Only a successful scheduled or push scan of the current `main` in `simonjacknine/addongazette` can start the separate `issues: write` job. It posts only in this repository. A candidate needs a public stable release ZIP from GitHub or CurseForge with a TOC that directly loads Lua containing both provider registration and the pending queue.
+Only a successful scheduled or push scan of the current `main` in
+`simonjacknine/addongazette` can start the separate `issues: write` job. A
+candidate needs a public stable release ZIP with a TOC that directly loads Lua
+containing both provider registration and the pending queue.
 
-- New issues are assigned to `simonjacknine`. If an open listing request already covers the addon, the job adds one draft comment per new addon and mentions `@simonjacknine`. GitHub delivers notifications according to the account’s [notification settings](https://github.com/settings/notifications).
-- Known projects, closed matches and subsequent releases do not trigger new issues. **Keep the hidden HTML markers** when editing issues or comments so later scans can recognize the addon.
-- Each run sends up to ten notifications. The summary flags additional candidates for the next scan and conflicting project IDs for manual review. If a GitHub write times out, the next run checks both issues and comments before attempting another write.
-- Each draft starts with `status: review`. When the TOC supplies a project ID, [CFWidget](https://cfwidget.com/#api) can fill in public details for an exact match without an API key. Missing fields stay `null`. Check the ZIP with [the offline verifier](#maintain-the-list) and complete the entry before adding it. Discovery never publishes listings.
+- GitHub Actions reports aggregate coverage and counts. Each run starts fresh.
+  Only when the writer needs to notify someone does the scanner pass a
+  `directory-review` artifact containing SHA-256 fingerprints of project keys and
+  matching aliases. It expires after one day. Fingerprints can be matched against
+  known values. Treat them as pseudonymous. The public workflow keeps release
+  evidence and personal details out of its artifacts, logs and summaries.
+- The writer assigns a generic issue to `simonjacknine` in this repository or
+  adds a generic mention to a matching open request. GitHub delivers notifications
+  according to the account’s [notification settings](https://github.com/settings/notifications).
+  Keep project details private until reviewed.
+- Closed matches, known projects and previously notified projects are skipped.
+  Preserve the hidden matching markers. These fingerprints can persist in
+  public issues and comments. The writer also recognizes older markers.
+  Each complete run checks the issue history again and sends up to ten notices.
+- A local draft starts with `status: review`. [CFWidget](https://cfwidget.com/#api)
+  can supply public details for an exact TOC project ID. Missing fields stay
+  `null`. Check the ZIP with the [offline verifier](#maintain-the-list) before
+  approving an entry. Discovery never publishes listings.
+
+#### Excluding projects from discovery
+
+For an accepted [private request](https://simonjacknine.github.io/addongazette/privacy.html#contact),
+remove any active watch ID and add the minimum necessary identifiers to the
+`DIRECTORY_EXCLUSIONS` Actions **secret** on the main repository. Use one key per
+line and include both source identifiers if available. The same environment
+variable applies to private local scans. Keep the private list outside Git and
+out of shell history. These are fictitious examples.
+
+```text
+repo:example/example-addon
+cf:123456
+slug:example-addon
+folder:ExampleAddon
+```
+
+Repository names and CurseForge IDs or slugs can prevent package checks at
+the source. Other identifiers only become available during inspection. These
+suppress the matching review, including related entries from another source.
+Malformed keys stop the scan. Verify the exclusion in a preview. Remove any
+public listing and its generated data separately, review older public records
+and delete private review copies. Revisit stored keys when discovery ends or
+the requester changes their preference.
 
 #### How candidates are found
 
 - **GitHub.** The job searches public commits and pull requests from the past 30 days, READMEs and indexed code. It samples up to 100 results per query, excludes private repositories, forks, archived repositories and known projects, and combines matching sources. Code hits in tests, demos, fixtures and examples are ignored. Up to 12 additional repositories are sampled each day, rotating through larger result sets.
-- **Release watch.** [The watchlist](../tools/directory_watch.json) maps GitHub repositories to installed addon folders. Entries are checked independently of search results. A matching directory folder or recorded repository stops the watch automatically. Keep mappings for projects listed with only CurseForge evidence to avoid duplicate suggestions.
+- **Release watch.** [The watchlist](../tools/directory_watch.json) stores public GitHub repository IDs and an exclusive UTC end date. IDs can be resolved publicly. Resolve the current repository name in memory and skip private, archived, forked, known and expired projects. Remove entries when a watch ends. Matching against the directory also excludes known folders after package inspection.
 - **Game ZIPs.** The job checks the most recently published stable release and any newer latest preview among the first 30 releases. Drafts are excluded. It checks uploaded ZIP assets for all five clients, giving each client's specific TOC precedence. It verifies file size and GitHub's SHA-256 digest when supplied. XML-only registration, indirect loading and custom adapters may require manual checks.
 - **Optional CurseForge sample.** Set `CURSEFORGE_API_KEY` only if you have a [developer API key](https://docs.curseforge.com/rest-api/). Keep the author upload token separate. The job samples up to 30 recently updated WoW Forever projects and checks permitted stable downloads. Without the key, GitHub still runs. Projects published solely on CurseForge may go undetected.
 
@@ -175,8 +226,8 @@ Only a successful scheduled or push scan of the current `main` in `simonjacknine
 
 If GitHub explicitly denies the built-in Actions token access to the code index, the summary flags reduced coverage. Commits, PRs, READMEs and release checks continue. To enable the index, supply an optional read-only `DIRECTORY_GITHUB_TOKEN` with public code search access. No write permission is needed.
 
-Code search gets up to four minutes within the 12-minute scan budget. It stops while at least three minutes remain for release and package checks, provided earlier queries left that much time. If the code index stays rate-limited or runs out of time, the summary shows **Preview only**. The job still checks releases, saves evidence and prepares issue previews. It sends no notifications on that run. The next complete scan rechecks issue history before sending anything.
+Code search gets up to four minutes within the 12-minute scan budget. It stops while at least three minutes remain for release and package checks, provided earlier queries left that much time. If the code index stays rate-limited or runs out of time, the summary shows **Preview only**. The job still checks releases and reports coverage. It sends no notifications on that run. The next complete scan rechecks issue history before sending anything.
 
-Other active source failures, incomplete API responses and failed package checks fail the job after collecting other results. The summary and the 14-day `directory-review` artifact retain diagnostics. The scanner honors GitHub’s rate-limit headers within the available time. If no delay is supplied, search retries after 65 seconds and then 130 seconds when time permits. Other transient errors get one retry. If a failure persists, check the named source and rerun. Running only `--curseforge-discover` with no key fails because there is no active source.
+Other active source failures, incomplete API responses and failed package checks fail the job after collecting other results. The public summary reports counts only. Rerun the scan privately for detailed diagnostics. The scanner honors GitHub’s rate-limit headers within the available time. If no delay is supplied, search retries after 65 seconds and then 130 seconds when time permits. Other transient errors get one retry. If a failure persists, check the source privately and rerun. Running only `--curseforge-discover` with no key fails because there is no active source.
 
-The job attempts up to 32 new GitHub downloads per run. Each ZIP is limited to 32 MiB and 4,000 entries. The scanner reads up to 8 MiB per file and 64 MiB total. It marks partial scans, oversized packages and deferred downloads in the summary. Each branch restores up to 2,000 GitHub asset findings and 2,000 CurseForge file IDs from its last successful run. Replaced assets are checked again even when the tag is unchanged. Failed checks are retried on later runs.
+The job attempts up to 32 new GitHub downloads per run. Each ZIP is limited to 32 MiB and 4,000 entries. The scanner reads up to 8 MiB per file and 64 MiB total. The local report marks partial scans, oversized packages and deferred downloads. Replaced assets are checked again even when the tag is unchanged. Failed checks are retried on later runs.

@@ -8,6 +8,7 @@ import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+from unittest.mock import patch
 
 from lupa.lua51 import LuaRuntime
 
@@ -145,7 +146,8 @@ class Generation(unittest.TestCase):
         self.cli("preview", *args, error="TOC version")
         args.append("--tag-suffix=-hotfix")
         self.cli("preview", *args, error="draft")
-        result = self.cli("generate", *args, "--allow-drafts")
+        with patch.dict(os.environ, GITHUB_ACTIONS=""):
+            result = self.cli("generate", *args, "--allow-drafts")
         self.assertIn("unpublished", result.stderr)
         p = self.provider()
         self.assertEqual((p.currentVersion, p.currentReleaseId), ("1.10.0", 1010000))
@@ -316,8 +318,15 @@ class Generation(unittest.TestCase):
             "--name",
             "Atlas",
         ]
-        self.cli("generate", *args, "--init-state")
+        with patch.dict(os.environ, GIT_AUTHOR_NAME="Personal", GIT_COMMITTER_NAME="Personal",
+                        GIT_AUTHOR_EMAIL="private@example.invalid", GIT_COMMITTER_EMAIL="private@example.invalid"):
+            self.cli("generate", *args, "--init-state")
         self.assertIn("gazette-state/Atlas", git("ls-remote", "origin"))
+        identity = git("--git-dir", str(remote), "show", "-s", "--format=%an <%ae>%n%cn <%ce>",
+                       "gazette-state/Atlas")
+        self.assertEqual(identity.splitlines(), [
+            "Gazette Release <41898282+github-actions[bot]@users.noreply.github.com>"
+        ] * 2)
         self.log.write_text("## 2.0.0-rc\n- New\n" + LOG.removeprefix("# Changelog"))
         self.cli("generate", *args)
         self.assertEqual(self.provider().currentReleaseId, 3)

@@ -1,5 +1,8 @@
 # Addon Gazette development
 
+See [privacy operations](PRIVACY_OPERATIONS.md) for private requests, retention,
+Git identity checks and historical cleanup.
+
 ## Repository layout
 
 The folder to ship is [AddonGazette](../AddonGazette/). Its

@@ -17,10 +17,30 @@ even during the demo. It never imports, subscribes or marks anything read.
 | `invalid_batch` | Follow the one-based path into the response. `releases[2].changes[1].type` points to the first change of the second returned release. Use `fixed` instead of `fix`. |
 | `missing_current` or `version_mismatch` | Include the installed ID once. Its version must match exactly, including any suffix. |
 | `already_registered` | Another ID was accepted this session. Reload the UI for a new ID. The original registration remains ready. |
+| `archive_reset` | Imports are paused after erasing local data. They resume on the next login or manual `/reload`. |
 | `provider_error` | Test your callback locally with a nil anchor and the previous highest ID. After correcting the data, retry from the catalog or reload. |
 | Queue overflow | Only positions 1 through 256 are processed. Register once per addon, and register directly if the API is present. |
 
 See [all error codes](API.md#errors) and [batch limits](API.md#batch-limits).
+
+## Erase local Gazette data
+
+1. Exit the demo and wait for combat to end.
+2. Open **Settings → AddOns → Addon Gazette → Archive → Erase all Gazette data…**.
+3. Choose **Cancel** to keep everything or **Erase permanently** to reset
+   Gazette for every character on this account in the current WoW client.
+   Closing Settings or entering combat cancels a pending confirmation.
+
+This removes all archived releases, provider profiles, subscriptions, mute
+choices, read status and preferences. Undo cannot restore them. Active addons
+can supply their bundled notes again at the next login or manual `/reload`.
+
+WoW writes SavedVariables on a normal logout or UI reload and may retain a
+backup. To remove the files yourself, close WoW and delete only
+`WTF/Account/<account>/SavedVariables/AddonGazette.lua` and its
+`AddonGazette.lua.bak` backup in the affected client. Check separate
+backups if needed. For support, share only relevant diagnostic lines with
+names and private chat removed. Keep your SavedVariables files private.
 
 ## WoW Forever gamepad warnings
 

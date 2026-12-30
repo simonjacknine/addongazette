@@ -103,6 +103,13 @@ local function createMinimapButton(openSettings)
 end
 
 local launcher
+function NS.ResetLauncher()
+    if not launcher then return end
+    launcher:SetScript("OnUpdate", nil)
+    positionButton(launcher)
+    NS.UpdateLauncher()
+end
+
 function NS.UpdateLauncher()
     if not launcher then return end
     local count = NS.NewsCount(true)

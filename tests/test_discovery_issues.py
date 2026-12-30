@@ -34,7 +34,7 @@ class Drafts(unittest.TestCase):
         same = record(fileId=10)
         era = record(fileId=11, digest="sha256:" + "2" * 64, clients=["wow_classic_era"], version="2")
         group, = drafts.group([combined, era, same, combined], [])
-        candidate = drafts.draft(group, {})
+        candidate = drafts.draft(group)
         entry = candidate.entry
         self.assertEqual(directory.validate([entry]), [entry])
         self.assertEqual(entry["status"], "review")
@@ -56,7 +56,7 @@ class Drafts(unittest.TestCase):
         row = record(name="|cffffabcdSample|r", version="@project-version@", category="```\n@team",
                      description="![image](https://bad.invalid)", author="@everyone")
         del row["slug"], row["projectId"]
-        candidate = drafts.draft([row], {})
+        candidate = drafts.draft([row])
         self.assertEqual(candidate.title, "[Discovery] New Addon Gazette integration detected – Sample")
         for field in ("version", "category", "description", "slug", "projectId"):
             self.assertIsNone(candidate.entry[field])
@@ -93,17 +93,17 @@ class Drafts(unittest.TestCase):
             drafts.group([row], [dict(projectId=123)], enrich=True)
             lookup.assert_not_called()
             group, = drafts.group([dict(row), dict(row)], [], enrich=True)
-            self.assertEqual(drafts.draft(group, {}).entry["slug"], "found")
+            self.assertEqual(drafts.draft(group).entry["slug"], "found")
             lookup.assert_called_once_with(123)
             lookup.return_value = {}
             group, = drafts.group([row], [], enrich=True)
-            self.assertIsNone(drafts.draft(group, {}).entry["slug"])
+            self.assertIsNone(drafts.draft(group).entry["slug"])
 
     def test_transitive_identity_and_conflict(self):
         groups = drafts.group([record(), record(folder="Renamed", slug="sample", projectId=123),
                                record(folder="Renamed", fileId=45)], [])
         self.assertEqual(len(groups), 1)
-        candidate = drafts.draft(groups[0], {})
+        candidate = drafts.draft(groups[0])
         self.assertIsNone(candidate.entry["folder"])
         self.assertIn("/gazette check Renamed", candidate.body)
         self.assertIn("/gazette check Sample", candidate.body)
@@ -128,6 +128,13 @@ class Notifications(unittest.TestCase):
                      patch.object(issues, "post", side_effect=self.post), patch("sys.stdout", new_callable=io.StringIO)):
             mock.start()
             self.addCleanup(mock.stop)
+
+    def publish(self):
+        # The privileged job only receives the minimized output of the scanner.
+        records = json.loads(self.path.read_text())
+        candidates = issues.prepare(records, [], [], set())
+        issues.save_notices(self.root / "notifications.json", map(issues.notice, candidates))
+        issues.run(True)
 
     def get(self, endpoint):
         if endpoint == issues.API + "/commits/main":
@@ -161,30 +168,81 @@ class Notifications(unittest.TestCase):
         self.assertIn("has_candidates=true", (self.root / "outputs").read_text())
         self.assertIn("```json", (self.root / "issue-previews.md").read_text())
         self.assertFalse(self.writes)
-        issues.run(True)
+        self.publish()
         self.assertEqual(self.items[0]["assignees"], [{"login": "simonjacknine"}])
         self.items[0]["title"] = "Renamed"
         self.path.write_text(json.dumps([record(version="2", folder="Renamed", slug="another", name="New name")]))
-        issues.run(True)
+        self.publish()
         self.items[0]["state"] = "closed"
         self.items[0]["assignees"] = []
-        issues.run(True)
+        self.publish()
         self.assertEqual(self.writes, ["issues"])
+
+    def test_public_handoff_and_notices_omit_names_and_evidence_but_local_checklist_survives(self):
+        self.publish()
+        issues.main([])
+        for text in ((self.root / "summary").read_text(), (self.root / "notifications.json").read_text(),
+                     json.dumps(self.items), (self.root / "outputs").read_text()):
+            for private in ["Sample", "Maintainer", "team/sample", "Core/News", "cf:123", "Find quests."]:
+                self.assertNotIn(private, text)
+        self.assertEqual(json.loads((self.root / "notifications.json").read_text()), [])
+        self.assertFalse((self.root / "issue-previews.md").is_file())
+        issues.run()
+        details = (self.root / "issue-previews.md").read_text()
+        self.assertIn("Core/News.lua", details)
+        self.assertIn("issues/1", details)
+        self.assertIn(self.items[0]["title"], details)
+
+    def test_legacy_marker_keeps_previously_closed_ticket_suppressed(self):
+        self.items = [ticket(42, body="<!-- addon-gazette-discovery:v1 cf:123 -->",
+                             state="closed", user="github-actions[bot]")]
+        self.publish()
+        self.assertFalse(self.writes)
+
+    def test_writer_refuses_duplicate_references(self):
+        item = [["a" * 64], ["b" * 64]]
+        (self.root / "notifications.json").write_text(json.dumps([item, item]))
+        with self.assertRaises(ValueError):
+            issues.run(True)
+        self.assertFalse(self.writes)
+
+    def test_writer_refuses_cleartext_handoff(self):
+        path = self.root / "notifications.json"
+        for value in ([record()], [[["folder:sample"], []]], [[["a" * 64], ["name:private"]]]):
+            path.write_text(json.dumps(value))
+            with self.assertRaises(ValueError):
+                issues.run(True)
+        self.assertFalse(self.writes)
+
+    def test_exclusions_cover_connected_identities_before_enrichment(self):
+        alias = record(folder="Renamed", fileId=10)
+        with patch.object(drafts.discovery_project, "lookup") as lookup:
+            for key in ("folder:renamed", "repo:team/sample", "cf:123", "slug:sample"):
+                first = record()
+                del first["slug"]
+                self.assertFalse(issues.prepare([first, alias], [], [], {key}))
+            lookup.assert_not_called()
+        with patch.dict(os.environ, DIRECTORY_EXCLUSIONS="  repo:TEam/Sample\nCF:123"):
+            self.assertEqual(drafts.exclusions(), {"repo:team/sample", "cf:123"})
+        with patch.dict(os.environ, DIRECTORY_EXCLUSIONS="invalid"), self.assertRaises(ValueError):
+            drafts.exclusions()
 
     def test_tracking_issue_gets_one_comment_per_addon_even_after_replay(self):
         self.items = [ticket(22, "[Directory] Rollout",
-                             "- [ ] https://github.com/Cjber/ledger-forever/releases\n"
-                             "- [ ] https://github.com/cjber/hud-forever/releases")]
-        ledger = record(folder="LedgerForever", slug="ledger-forever", fileId=66)
-        hud = record(folder="HUDForever", projectId=999, slug="hud-forever",
-                     github=dict(record()["github"], repository="cjber/hud-forever"))
-        self.path.write_text(json.dumps([ledger, hud, ledger]))
-        issues.run(True)
-        issues.run(True)
+                             "- [ ] https://github.com/Team/first/releases\n"
+                             "- [ ] https://github.com/team/second/releases")]
+        first = record(folder="First", slug="first",
+                        github=dict(record()["github"], repository="team/first"))
+        second = record(folder="Second", projectId=999, slug="second",
+                        github=dict(record()["github"], repository="team/second"))
+        self.path.write_text(json.dumps([first, second, first]))
+        self.publish()
+        self.publish()
         self.assertEqual(self.writes, ["issues/22/assignees", "issues/22/comments", "issues/22/comments"])
         for comment in self.comments:
             self.assertEqual(comment["body"].count("@simonjacknine"), 1)
-            self.assertIn("```json", comment["body"])
+            self.assertNotIn("```json", comment["body"])
+            self.assertNotIn("team/second", comment["body"])
 
     def test_existing_form_and_closed_title_match_ignore_outreach_and_pull_requests(self):
         self.items = [
@@ -193,22 +251,22 @@ class Notifications(unittest.TestCase):
             ticket(4, "Sample request", "### CurseForge project\nhttps://www.curseforge.com/wow/addons/sample\n"
                    "### Release with Gazette support\nhttps://github.com/team/sample/releases/tag/v1", "closed"),
         ]
-        issues.run(True)
+        self.publish()
         self.assertEqual(self.writes, [])
         self.items[2]["state"] = "open"
-        issues.run(True)
+        self.publish()
         self.assertEqual(self.writes, ["issues/4/assignees", "issues/4/comments"])
         self.items[2]["body"] = ""
-        issues.run(True)
+        self.publish()
         self.assertEqual(len(self.writes), 2)
 
     def test_unrelated_issue_link_and_other_projects_in_one_repository(self):
         self.items = [ticket(1, "[Directory] Rollout", "Migration https://github.com/team/sample/issues/33")]
-        issues.run(True)
+        self.publish()
         self.items[1]["state"] = "closed"
         self.path.write_text(json.dumps([record(folder="Second", name="Second", projectId=987, slug="second")]))
-        issues.run(True)
-        issues.run(True)
+        self.publish()
+        self.publish()
         self.assertEqual(self.writes, ["issues", "issues"])
 
     def test_reconcile_lost_response_and_failed_assignment_no_second_issue(self):
@@ -217,16 +275,20 @@ class Notifications(unittest.TestCase):
             item["assignees"] = []
             raise issues.gh.GitHubError("Timeout after posting")
         with patch.object(issues, "post", side_effect=timeout), self.assertRaises(issues.gh.GitHubError):
-            issues.run(True)
-        issues.run(True)
-        issues.run(True)
+            self.publish()
+        self.publish()
+        self.publish()
         self.assertEqual(self.writes, ["issues", "issues/1/assignees"])
 
     def test_writer_rechecks_submissions_that_arrive_after_preview(self):
         issues.run()
         self.assertIn("create", (self.root / "issue-previews.md").read_text())
+        path = self.root / "notifications.json"
+        issues.save_notices(path, [issues.notice(drafts.draft([record()]))])
+        issues.main(["--public"])
+        self.assertEqual(len(json.loads(path.read_text())), 1)
         self.items = [ticket(9, "[Directory] Sample Addon", "https://github.com/team/sample/releases")]
-        issues.run(True)
+        issues.main(["--publish"])
         self.assertEqual(self.writes, ["issues/9/assignees", "issues/9/comments"])
 
     def test_ambiguous_projects_do_not_block_other_notifications(self):
@@ -234,19 +296,19 @@ class Notifications(unittest.TestCase):
         self.path.write_text(json.dumps([record(), record(projectId=456), other]))
         issues.run()
         self.assertIn("conflicting CurseForge identities", (self.root / "issue-previews.md").read_text())
-        issues.run(True)
+        self.publish()
         self.assertEqual(self.writes, ["issues"])
-        self.assertIn("folder:other", self.items[0]["body"])
+        self.assertIn(issues.fingerprint("folder:other"), self.items[0]["body"])
 
     def test_limit_defers_only_excess_notifications_without_duplicates(self):
         other = record(folder="Other", projectId=333, slug="other", name="Other")
         self.path.write_text(json.dumps([record(), other]))
         with patch.object(issues, "LIMIT", 1):
-            issues.run(True)
+            self.publish()
             self.assertEqual(self.writes, ["issues"])
             self.assertIn("1 sent · 1 deferred", (self.root / "summary").read_text())
-            issues.run(True)
-            issues.run(True)
+            self.publish()
+            self.publish()
         self.assertEqual(self.writes, ["issues", "issues"])
         self.assertNotEqual(self.items[0]["title"], self.items[1]["title"])
 
@@ -258,15 +320,15 @@ class Notifications(unittest.TestCase):
                 raise issues.gh.GitHubError("Lost comment response")
             return result
         with patch.object(issues, "post", side_effect=timeout), self.assertRaises(issues.gh.GitHubError):
-            issues.run(True)
+            self.publish()
         self.items[0].update(title="Edited", body="")
-        issues.run(True)
+        self.publish()
         self.assertEqual(self.writes, ["issues/4/assignees", "issues/4/comments"])
 
     def test_no_post_when_history_not_fully_read(self):
         with patch.object(issues.gh, "github", side_effect=[{"sha": "current"}, [], issues.gh.GitHubError("failed")]):
             with self.assertRaises(issues.gh.GitHubError):
-                issues.run(True)
+                self.publish()
         self.assertFalse(self.writes)
 
     def test_all_pages_and_bot_comments_only(self):
@@ -285,7 +347,7 @@ class Notifications(unittest.TestCase):
                            ("GITHUB_REF", "refs/heads/draft"), ("GITHUB_REPOSITORY", "other/addongazette"),
                            ("GITHUB_REPOSITORY_ID", "42"), ("GITHUB_ACTIONS", "false"), ("GITHUB_SHA", "old")]:
             with self.subTest(key=key), patch.dict(os.environ, {key: value}), self.assertRaises(ValueError):
-                issues.run(True)
+                self.publish()
         self.assertFalse(self.writes)
 
     def test_no_candidates_no_api(self):
@@ -311,6 +373,12 @@ class Workflow(unittest.TestCase):
         self.assertIn("github.event_name == 'schedule' || github.event_name == 'push'", notify)
         self.assertNotIn("secrets.", notify)
         self.assertIn("actions/download-artifact@", notify)
+        self.assertIn("--curseforge-discover --public", discover)
+        self.assertIn("discovery_issues.py --public", discover)
+        self.assertIn("dist/directory-review/notifications.json", discover)
+        self.assertTrue(discover.rstrip().endswith("retention-days: 1"))
+        for private in ("candidates.json", "issue-previews.md", "-seen.json", "gh run download"):
+            self.assertNotIn(private, source)
         self.assertIn("python3 tools/discovery_issues.py --publish", notify)
 
     def test_write_uses_json_stdin_fixed_endpoint_and_no_retry_or_secret_leak(self):

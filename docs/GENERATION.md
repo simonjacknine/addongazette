@@ -1,6 +1,6 @@
 # Generate patch notes at release time
 
-**Reader 1.5.2 · Provider API v1.1** · [Action inputs](../action.yml)
+**Reader 1.5.4 · Provider API v1.1** · [Action inputs](../action.yml)
 
 **[Existing workflow](https://simonjacknine.github.io/addongazette/#existing) · Add two steps**
 to your GitHub Actions release job. [Generate before packaging and verify before upload](#add-to-an-existing-build).
@@ -171,13 +171,14 @@ to include the required checkout or event settings.
 | `validate` (default) | [Check a trusted Lua file](VALIDATION.md) with the existing validation inputs. |
 | `lint` | [Check changelog formatting](#check-the-format) without generating Lua. |
 | `release-notes` | [Write the selected tag's Markdown](#generate-github-release-notes) and return `release-notes-path`. |
-| `preview` | Validate a candidate in temporary storage and show a Lua excerpt in the job summary. The output and ID ledger stay untouched. |
+| `preview` | Validate a candidate in temporary storage. GitHub drafts show a result without note text. Other previews show a Lua excerpt in the job summary. The provider file and ID ledger stay untouched. |
 | `generate` | Validate every supplied language and both load orders, then write the provider. |
 | `migrate` | [Export a trusted provider](#migrate-a-provider) after explicit confirmation. |
 | `verify-zip` | Require one exact copy of each staged file at the expected game path. Run after generation or validation. |
 
-The generation modes export `release-id`, `version`, `release-count` and
-`provider-path`. The path is empty in preview. Add `id: gazette` to the generation
+The `generate` and `preview` modes export `release-id`, `version`, `release-count`,
+[`draft`](#drafts-and-hotfix-tags) and `provider-path`. The path is empty in
+preview. Add `id: gazette` to the generation
 step to read the installed ID from `${{ steps.gazette.outputs.release-id }}`.
 Override `provider` for a nested file and `addon-name` if the folder differs
 from the TOC stem.
@@ -192,6 +193,12 @@ remove both inputs and keep verifying your own builds. The action can also
 [prepare an optional relation](DIRECTORY.md#optional-curseforge-dependency)
 for your existing CurseForge uploader.
 
+The form always includes your public CurseForge project ID. The release
+link is suggested only when the GitHub event confirms a public caller
+repository and the step uses neither a `repository` override nor
+`allow-drafts: true`. Otherwise, fill in the public release link after
+publishing. Review the URL before opening the form.
+
 ## Try it locally
 
 Install [the CLI and Lupa](VALIDATION.md#local-check) and Node.js 20 or
@@ -205,8 +212,9 @@ gazette generate --tag v1.10.0 --toc dist/MyAddon/MyAddon.toc
 gazette verify-zip dist/MyAddon.zip --toc dist/MyAddon/MyAddon.toc
 ```
 
-`generate --dry-run` is equivalent to `preview`. The CLI writes preview Lua
-to standard output and diagnostics to standard error. Use `--output` to
+`generate --dry-run` is equivalent to `preview`. The CLI writes diagnostics
+to standard error. It writes preview Lua to standard output except for
+unpublished GitHub drafts. Use `--output` to
 choose the Lua file. The default is next to the TOC, or in the current
 directory without a TOC. A supplied manifest must list the provider once
 and have one matching version. An optional leading `v` is accepted for
@@ -590,7 +598,7 @@ release JSON response or event with a boolean `draft` field and a nonempty
 body. A published release continues to work without the option.
 
 ```yaml
-mode: generate
+mode: preview
 source: github
 release-file: release.json
 tag: v1.1.5-hotfix
@@ -614,10 +622,31 @@ fix to existing readers, publish a new version such as `1.1.6`.
 Without a file, `--allow-drafts` searches the repository's visible releases
 for exactly one matching tag. The GitHub token must be able to read drafts.
 If the runner has limited access, supply a trusted JSON export instead.
-A draft import does not publish to GitHub. Generated files, job summaries
-and ledgers can contain private notes. Use a private job and avoid persisting
-draft text until it is final. Published-event workflows run after publication.
-Use a tag or manual trigger to prepare an earlier build.
+Keep that file outside your repository and package. A release marked
+`draft: false` follows the usual preview and generation rules even with
+`allow-drafts: true`.
+
+**While the release is a draft**
+
+- Use `preview` or `generate --dry-run` to validate it. Gazette withholds
+  draft text in terminal output and job summaries, including parser and
+  provider validation diagnostics. Build metadata such as version,
+  release count and provisional ID can still appear.
+- To test the actual provider, run `generate` locally in a disposable
+  staging directory or use the Action in a private repository. The Action
+  refuses draft generation when the caller is public, internal or unconfirmed.
+  In a private build, the provider and ZIP **contain the unpublished text**.
+  Keep uploads, caches and artifact sharing off. Use trusted runners and
+  delete the staging directory after testing. BigWigs uses Git intent-to-add
+  for a new draft provider to package the working copy without staging its text.
+- Draft builds can read a ledger but never create, update or push one.
+  The ID remains provisional. Use a clean workspace and regenerate after
+  publication to record the final ID and text. Repeat `--init-state` if
+  this is the first published build.
+
+These safeguards rely on GitHub's boolean `draft` flag. Treat arbitrary
+Markdown, tag annotations, translations and commit subjects as publishable
+input. Other workflow steps can read the working directory.
 
 ## Other release sources
 
@@ -690,6 +719,7 @@ jobs:
       tag-suffix: '-hotfix'
   check-curseforge:
     needs: package
+    if: needs.package.outputs.sha256 != ''
     uses: ./.github/workflows/provider-curseforge.yml
     with:
       addon: MyAddon
@@ -702,6 +732,16 @@ the ZIP, then uploads `MyAddon-package` and `MyAddon-gazette-reference` as
 workflow artifacts. Choose `source: github` for GitHub release notes. The
 optional `state` input selects a committed sequence ledger. Pass translations
 and aliases as above. These templates target numeric TOC versions.
+
+**Already using GitHub drafts?** Switch public draft builds to `mode: preview`.
+For private draft testing, update any copied [release workflow](provider-release.yml).
+Changing the Action reference alone leaves your own upload steps in place.
+In `generate` and `preview`, the `draft` output is `'true'` for GitHub drafts
+and `'false'` otherwise. When drafts are enabled, require
+`steps.generate.outputs.draft == 'false'` before sharing files. The template
+checks the draft ZIP locally on the runner and skips the digest and artifact
+uploads. Skip dependent upload jobs when the digest is empty. Run the workflow
+again after publication to build the final package.
 
 The second job downloads both artifacts from the same run, checks the entire
 ZIP against the build's SHA-256 and compares its TOC and Lua bytes with the

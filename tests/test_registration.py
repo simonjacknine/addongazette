@@ -12,6 +12,9 @@ class RegistrationTests(unittest.TestCase):
             "GAZETTE_DIRECTORY": "true",
             "GAZETTE_PROJECT_ID": "1849454",
             "GITHUB_REPOSITORY": "owner/demo",
+            "GAZETTE_CALLER": "owner/demo",
+            "GAZETTE_PRIVATE": "false",
+            "GAZETTE_VISIBILITY": "public",
             "GITHUB_REF_TYPE": "tag",
             "GITHUB_REF_NAME": "v1.1.5-hotfix",
         }
@@ -33,17 +36,32 @@ class RegistrationTests(unittest.TestCase):
         self.assertEqual(
             fields["release"], ["https://github.com/owner/demo/releases/tag/v1.1.5-hotfix"]
         )
-        self.env["GAZETTE_PRIVATE"] = "true"
-        self.assertNotIn("release", self.fields())
-        del self.env["GAZETTE_PRIVATE"]
         self.env["GITHUB_REF_TYPE"] = "branch"
         self.assertNotIn("release", self.fields())
-        self.env.update(GAZETTE_TAG="v1+build", GAZETTE_REPO="other/owner")
+        self.env.update(GAZETTE_TAG="v1+build")
         self.assertEqual(
-            self.fields()["release"], ["https://github.com/other/owner/releases/tag/v1%2Bbuild"]
+            self.fields()["release"], ["https://github.com/owner/demo/releases/tag/v1%2Bbuild"]
         )
         self.env["GAZETTE_TAG"] = "tag\nkey=value"
         self.assertNotIn("release", self.fields())
+
+    def test_only_prefill_the_verified_public_caller(self):
+        base = self.env
+        for key, value in (
+            ("GAZETTE_PRIVATE", "true"), ("GAZETTE_PRIVATE", "False"),
+            ("GAZETTE_VISIBILITY", "internal"), ("GAZETTE_VISIBILITY", "private"),
+            ("GAZETTE_CALLER", "other/fork"), ("GAZETTE_ALLOW_DRAFTS", "true"),
+            ("GAZETTE_REPO", "other/private"), ("GAZETTE_REPO", "owner/demo"),
+            ("GAZETTE_PRIVATE", None), ("GAZETTE_VISIBILITY", None),
+            ("GAZETTE_CALLER", None), ("GITHUB_REPOSITORY", None),
+        ):
+            with self.subTest(key=key, value=value):
+                self.env = base.copy()
+                if value is None:
+                    self.env.pop(key)
+                else:
+                    self.env[key] = value
+                self.assertEqual(set(self.fields()), {"template", "title", "project"})
 
     def test_invalid_inputs_and_optional_relation(self):
         for key, value in (

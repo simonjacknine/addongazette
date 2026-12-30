@@ -7,6 +7,21 @@ Addon versions use three numeric components. The provider API has its own versio
 
 ## [Unreleased]
 
+## [1.5.4] - 2026-12-30
+
+headline: Start fresh with an empty Gazette archive
+
+### Added
+
+- In Settings → AddOns → Addon Gazette → Archive, select **Erase all Gazette data…** and confirm outside combat and demo mode. This permanently clears notes, subscriptions, read status and settings for all characters on this account in this WoW client.
+- After you erase your data, imports pause until your next login or `/reload`. Installed addons can then supply their patch notes again.
+
+### Changed
+
+- The new illustrated newspaper takes you to the Great Forge. Choose **Every time** under Opening animation to see it whenever you open Gazette.
+- Provider Studio and the directory now ask before saving your theme. Use **Clear saved theme** to remove a previous choice. Both pages link to privacy information and private contact instructions.
+- Addon authors using GitHub release drafts can still preview them without exposing the notes. To generate a draft provider, build locally or in a private repository. Rebuild after publication to save the final release ID.
+
 ## [1.5.3] - 2026-12-29
 
 headline: Preview updates before you subscribe

@@ -45,6 +45,10 @@ if locale == "deDE" then
         warning = "Gelesene Einträge werden endgültig aus dem Kontoarchiv gelöscht.",
         empty = "Keine Einträge zu löschen.",
         removed = "Entfernt: %d",
+        erase = option("Alle Gazette-Daten löschen…", "Archiv, Abos, Lesestatus und Einstellungen aller Charaktere dieses Kontos im aktuellen WoW-Client löschen?"),
+        confirmErase = option("Endgültig löschen", "Kein Rückgängig. Aktive Addons liefern nach /reload wieder Patchnotes."),
+        erased = "Gazette-Daten gelöscht. Aktive Addons liefern nach /reload oder beim nächsten Login wieder Patchnotes.",
+        eraseCombat = "Bitte erst nach dem Kampf löschen.",
     }
 elseif locale == "frFR" then
     NS.SettingsText = {
@@ -84,6 +88,10 @@ elseif locale == "frFR" then
         warning = "Les notes lues seront définitivement supprimées du compte.",
         empty = "Aucune note à supprimer.",
         removed = "Notes supprimées · %d",
+        erase = option("Effacer toutes les données…", "Effacer les archives, abonnements, états de lecture et réglages de Gazette pour tout le compte sur ce client WoW ?"),
+        confirmErase = option("Effacer définitivement", "Action irréversible. Les addons actifs renverront leurs notes après /reload."),
+        erased = "Données effacées. Les addons actifs renverront leurs notes après /reload ou à la prochaine connexion.",
+        eraseCombat = "Attendez la fin du combat pour effacer les données.",
     }
 elseif locale == "esES" or locale == "esMX" then
     NS.SettingsText = {
@@ -123,6 +131,10 @@ elseif locale == "esES" or locale == "esMX" then
         warning = "Las notas leídas se eliminarán definitivamente de tu cuenta.",
         empty = "No hay notas que eliminar.",
         removed = "Notas eliminadas · %d",
+        erase = option("Borrar datos de Gazette…", "¿Borrar archivo, suscripciones, estado de lectura y ajustes de Gazette para toda la cuenta en este cliente de WoW?"),
+        confirmErase = option("Borrar definitivamente", "No se puede deshacer. Los addons activos enviarán sus notas tras /reload."),
+        erased = "Datos borrados. Los addons activos enviarán sus notas tras /reload o al volver a entrar.",
+        eraseCombat = "Espera a que termine el combate para borrar los datos.",
     }
 elseif locale == "itIT" then
     NS.SettingsText = {
@@ -162,6 +174,10 @@ elseif locale == "itIT" then
         warning = "Le note lette saranno eliminate definitivamente dall’account.",
         empty = "Nessuna nota da eliminare.",
         removed = "Note eliminate · %d",
+        erase = option("Elimina dati di Gazette…", "Eliminare archivio, abbonamenti, stato di lettura e opzioni di Gazette per tutto l’account in questo client di WoW?"),
+        confirmErase = option("Elimina definitivamente", "Non potrai annullare. Gli addon attivi invieranno le note dopo /reload."),
+        erased = "Dati eliminati. Gli addon attivi invieranno le note dopo /reload o al prossimo accesso.",
+        eraseCombat = "Attendi la fine del combattimento per eliminare i dati.",
     }
 elseif locale == "ptBR" then
     NS.SettingsText = {
@@ -201,6 +217,10 @@ elseif locale == "ptBR" then
         warning = "As notas lidas serão apagadas permanentemente da sua conta.",
         empty = "Não há nada para apagar.",
         removed = "Notas apagadas %d",
+        erase = option("Apagar dados do Gazette…", "Apagar arquivo, assinaturas, estado de leitura e ajustes do Gazette para toda a conta neste cliente do WoW?"),
+        confirmErase = option("Apagar permanentemente", "Não dá para desfazer. Addons ativos enviarão notas após /reload."),
+        erased = "Dados apagados. Os addons ativos enviarão notas após /reload ou no próximo login.",
+        eraseCombat = "Espere o fim do combate para apagar os dados.",
     }
 elseif locale == "ptPT" then
     NS.SettingsText = {
@@ -240,6 +260,10 @@ elseif locale == "ptPT" then
         warning = "As notas lidas serão apagadas em definitivo da conta.",
         empty = "Não há nada para apagar.",
         removed = "Notas apagadas %d",
+        erase = option("Eliminar dados do Gazette…", "Eliminar arquivo, subscrições, estado de leitura e definições do Gazette de toda a conta neste cliente de WoW?"),
+        confirmErase = option("Eliminar definitivamente", "Não é possível anular. Os addons ativos enviarão notas após /reload."),
+        erased = "Dados eliminados. Os addons ativos enviarão notas após /reload ou no próximo início de sessão.",
+        eraseCombat = "Aguarda o fim do combate para eliminar os dados.",
     }
 elseif locale == "ruRU" then
     NS.SettingsText = {
@@ -279,6 +303,10 @@ elseif locale == "ruRU" then
         warning = "Прочитанные записи будут навсегда удалены из архива учётной записи.",
         empty = "Нет записей для удаления.",
         removed = "Удалено записей — %d",
+        erase = option("Удалить данные Gazette…", "Удалить архив, подписки, отметки о прочтении и настройки Gazette для всей учётной записи в этом клиенте WoW?"),
+        confirmErase = option("Удалить навсегда", "Отмена невозможна. Активные аддоны снова передадут заметки после /reload."),
+        erased = "Данные удалены. Активные аддоны снова передадут заметки после /reload или при следующем входе.",
+        eraseCombat = "Дождитесь конца боя, чтобы удалить данные.",
     }
 elseif locale == "koKR" then
     NS.SettingsText = {
@@ -318,6 +346,10 @@ elseif locale == "koKR" then
         warning = "이미 읽은 노트가 계정에서 영구 삭제됩니다.",
         empty = "삭제할 노트가 없습니다.",
         removed = "삭제한 노트 %d개",
+        erase = option("Gazette 데이터 삭제…", "이 WoW 클라이언트에서 계정 전체의 Gazette 보관함, 구독, 읽음 상태 및 설정을 삭제할까요?"),
+        confirmErase = option("영구 삭제", "되돌릴 수 없습니다. /reload 후 활성 애드온이 패치 노트를 다시 보냅니다."),
+        erased = "데이터를 삭제했습니다. /reload 또는 다음 로그인 시 활성 애드온이 패치 노트를 다시 보냅니다.",
+        eraseCombat = "전투가 끝난 후 삭제하세요.",
     }
 elseif locale == "jaJP" then
     NS.SettingsText = {
@@ -357,6 +389,10 @@ elseif locale == "jaJP" then
         warning = "既読のノートをアカウントから完全に削除します。",
         empty = "削除できるノートはありません。",
         removed = "削除済み %d件",
+        erase = option("Gazette データを削除…", "この WoW クライアントでアカウント全体のアーカイブ、購読、既読状態、設定を削除しますか？"),
+        confirmErase = option("完全に削除", "元に戻せません。/reload 後に有効なアドオンが再びノートを送信します。"),
+        erased = "削除しました。/reload または次回ログイン時に有効なアドオンが再びノートを送信します。",
+        eraseCombat = "戦闘終了後に削除してください。",
     }
 elseif locale == "zhCN" then
     NS.SettingsText = {
@@ -396,6 +432,10 @@ elseif locale == "zhCN" then
         warning = "这些已读更新说明将从账号中永久删除。",
         empty = "没有可删除的记录。",
         removed = "已删除 %d 条记录",
+        erase = option("清除所有 Gazette 数据…", "要清除此 WoW 客户端中整个账号的 Gazette 存档、订阅、已读状态和设置吗？"),
+        confirmErase = option("永久清除", "此操作无法撤销。执行 /reload 后，已启用的插件会重新提供更新说明。"),
+        erased = "已清除数据。执行 /reload 或下次登录后，已启用的插件会重新提供更新说明。",
+        eraseCombat = "请在战斗结束后清除数据。",
     }
 elseif locale == "zhTW" then
     NS.SettingsText = {
@@ -435,6 +475,10 @@ elseif locale == "zhTW" then
         warning = "這些已讀更新說明將從帳號中永久刪除。",
         empty = "沒有可刪除的紀錄。",
         removed = "已刪除 %d 筆紀錄",
+        erase = option("清除所有 Gazette 資料…", "確定要清除此 WoW 用戶端中整個帳號的 Gazette 封存紀錄、訂閱、已讀狀態和設定嗎？"),
+        confirmErase = option("永久清除", "此操作無法復原。執行 /reload 後，已啟用的插件會再次提供更新說明。"),
+        erased = "資料已清除。執行 /reload 或下次登入後，已啟用的插件會再次提供更新說明。",
+        eraseCombat = "請在戰鬥結束後清除資料。",
     }
 elseif locale == "trTR" then
     NS.SettingsText = {
@@ -474,6 +518,10 @@ elseif locale == "trTR" then
         warning = "Okunmuş notlar hesabından kalıcı olarak silinecek.",
         empty = "Silinecek not yok.",
         removed = "Silinen not sayısı %d",
+        erase = option("Gazette verilerini sil…", "Bu WoW istemcisinde tüm hesabın Gazette arşivi, abonelikleri, okuma durumu ve ayarları silinsin mi?"),
+        confirmErase = option("Kalıcı olarak sil", "Geri alınamaz. Etkin eklentiler /reload sonrasında tekrar not gönderir."),
+        erased = "Veriler silindi. Etkin eklentiler /reload sonrasında veya bir sonraki girişte tekrar not gönderir.",
+        eraseCombat = "Verileri silmek için savaşın bitmesini bekle.",
     }
 else
     NS.SettingsText = {
@@ -513,5 +561,9 @@ else
         warning = "This permanently removes read notes from your account.",
         empty = "Nothing to remove.",
         removed = "Removed: %d",
+        erase = option("Erase all Gazette data…", "Erase the Gazette archive, subscriptions, read status and settings for all characters on this account in this WoW client?"),
+        confirmErase = option("Erase permanently", "This cannot be undone. Active addons will supply notes again after /reload."),
+        erased = "Gazette data erased. Active addons will supply notes again after /reload or at next login.",
+        eraseCombat = "Wait until combat ends to erase data.",
     }
 end

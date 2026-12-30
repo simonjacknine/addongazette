@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="Where Addon Gazette keeps patch notes, how to clear data and how to request a private correction or removal.">
+<title>Privacy &amp; private contact · Addon Gazette</title>
+<style>
+:root { color-scheme:dark; --paper:#0b1c1f; --ink:#fff4db; --body:#c9d8d3; --line:#375654; --gold:#ffda95; --link:#91dfca }
+@media(prefers-color-scheme:light) {
+    :root { color-scheme:light; --paper:#fffbf2; --ink:#112f30; --body:#364b4b; --line:#a8b8b2; --gold:#854417; --link:#006358 }
+}
+body { background:var(--paper); color:var(--body); font:1.04rem/1.6 system-ui,sans-serif; margin:auto; padding:0 6vw; max-width:48rem; overflow-wrap:anywhere }
+header,nav,footer { display:flex; flex-wrap:wrap; align-items:center; gap:.3em 1.25em; font-size:.94rem }
+header { padding:1.4rem 0; border-bottom:1px solid var(--line) }
+header a:first-child { margin-right:auto; font:bold 1.45rem Georgia,serif; color:var(--ink); text-decoration:none }
+a { color:var(--link); text-underline-offset:.2em }
+a:focus-visible { outline:2px solid currentColor; outline-offset:3px }
+h1,h2 { color:var(--ink); font-family:Georgia,serif; letter-spacing:-.03em; line-height:1.12 }
+h1 { margin:.75em 0 .4em; font-size:clamp(2.6rem,6vw,4.6rem) }
+h2 { font-size:1.85rem; margin:0 0 .55em }
+strong { color:var(--ink) }
+li { margin:.65em 0 }
+li::marker,code { color:var(--gold) }
+code { font-size:.93em }
+section,footer { border-top:1px solid var(--line); padding:1.8rem 0 .55rem; margin-top:1.5rem }
+section:target h2 { color:var(--gold) }
+footer { margin-bottom:2em }
+@media print { :root { --ink:black; --body:black; --paper:white; --gold:black; --link:#064540 } h2 { break-after:avoid } }
+</style>
+</head>
+<body>
+<header><a href="index.html">Addon Gazette</a> <a href="index.html">Provider Studio</a> <a href="addons/index.html">Directory</a></header>
+<main>
+<h1>Privacy &amp; private contact</h1>
+<p>Your reading history stays in your WoW client. You can use the addon and edit notes in Studio without a Gazette account. The public directory uses project information from authors and public releases.</p>
+<nav aria-label="Privacy topics"><a href="#contact">Private request</a><a href="#game">In WoW</a><a href="#studio">In your browser</a><a href="#actions">Builds</a><a href="#directory">Directory</a><a href="#rights">Your rights</a></nav>
+
+<section id="contact">
+<h2>Send a private request</h2>
+<p><strong>SimonJackNine</strong> maintains Addon Gazette and is responsible for the project’s website and directory. For access, corrections, removal or an objection to discovery, use a private invitation. Your request does not need to appear in the public issue tracker.</p>
+<ol>
+<li>Sign in to GitHub and <a href="https://github.com/new">create an empty repository</a> in your personal account. Use a neutral name like <code>gazette-contact</code> and select <strong>Private</strong>. Leave it separate from your code and all existing projects.</li>
+<li>Under <strong>Settings → Collaborators → Add people</strong>, invite <a href="https://github.com/simonjacknine">simonjacknine</a>. A collaborator can read and write in the repository. Check that the visibility is private and that only the intended account has access.</li>
+<li>In that private repository, create an issue with the project link or ID and the change you want. The maintainer can read and reply after accepting the invitation. Do not send passwords, player account IDs, saved variables or identity documents. For a general question you can omit the project link.</li>
+<li>Check the reply in that repository. You control access and retention there. Remove the collaborator and delete the temporary repository when you are done.</li>
+</ol>
+<p>This route requires a GitHub account. GitHub handles invitations, issue content and notifications. It is not end-to-end encrypted. The maintainer uses your handle and request to respond and, where needed, check the project connection. Separate working copies are deleted after resolution unless a legal duty requires retention. A minimal project identifier can remain to honor an exclusion.</p>
+</section>
+
+<section id="game">
+<h2>Reading and erasing notes in WoW</h2>
+<p>When a provider loads, Gazette can import notes before you subscribe. It saves releases, import dates, versions, author profiles, subscriptions, muted addons, unread markers and settings in <code>AddonGazetteDB</code> for the account in that client. Other addons share the WoW environment. Gazette does not send this archive to a server.</p>
+<p>The catalog reads installed addon metadata. To show which addons are inactive for your character, it passes the character GUID to WoW’s local loadability check without saving it. Search text and demo choices stay in memory. Review local <code>/gazette check</code> output and crop out chat and player names before sharing anything.</p>
+<p>Unsubscribing leaves the archive searchable. There is no time limit. Optional cleanup protects the latest 20 releases per addon, the installed release, unread notes and notes you can undo.</p>
+<p><strong>To erase the archive and preferences</strong>, use Settings → AddOns → Addon Gazette → Archive → Erase all Gazette data, then confirm outside combat and demo mode. Imports pause until the next UI reload or login. Installed providers may then supply their notes again.</p>
+<p>On versions without that control, or to remove a backup, close WoW first. Remove only <code>AddonGazette.lua</code> and its <code>.bak</code> if present under the client’s <code>WTF/Account/&lt;account&gt;/SavedVariables/</code> folder. Check any separate backups you maintain.</p>
+</section>
+
+<section id="studio">
+<h2>Studio and the website</h2>
+<p>GitHub Pages serves the website and <a href="https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages">logs visitor IP addresses for security</a>. This site uses no analytics or advertising trackers. Studio processes imported files in the browser. The ZIP check inspects structure without running the addon. Studio does not upload your files. Search and filters run locally.</p>
+<p>Close the tab to end editing. Files you downloaded and content copied to your clipboard may remain on your device. A full import can preserve unpublished text in the project JSON and Markdown export. Review both before sharing. Only published sections of that import go into the generated Lua.</p>
+<p>The theme switch works without saving a choice. Select <strong>Remember theme on this device</strong> in Studio’s Resources or the directory footer to save only light or dark in browser local storage. Both pages check for that preference on load. The setting lasts until you clear it. Uncheck the option or use <strong>Clear saved theme</strong> to withdraw it and remove any earlier theme setting. Browser site settings can also clear local storage.</p>
+<p>External links take you to other services. If you embed a hosted badge in a project description, the reader’s browser or the site’s image proxy may request the PNG from GitHub.</p>
+</section>
+
+<section id="actions">
+<h2>GitHub Actions and releases</h2>
+<p>Workflows run in the repository selected by their author. The Gazette Action does not report installations to the directory. Optional dependency metadata helps players find Gazette. Opting into directory registration prepares a link in the job summary. Opening it sends its prefilled fields to GitHub. Posting the form makes them public.</p>
+<p>Review notes before committing, tagging or uploading. Logs, summaries, generated files and the release history ledger can be visible to repository readers. Keep drafts in a private workspace. Check the <a href="https://github.com/simonjacknine/addongazette/blob/main/docs/GENERATION.md">rules for draft generation</a> for your Action version. Older versions can show draft text in summaries.</p>
+<p>For Gazette’s own public builds the tag handoff contains the ZIP and notes and expires after one day. Website build artifacts expire after two days. Public releases can remain available on GitHub and CurseForge. GitHub manages workflow logs, repository history and their retention separately.</p>
+</section>
+
+<section id="directory">
+<h2>How projects enter the directory</h2>
+<p>Authors can submit public GitHub issues. Your GitHub name and everything submitted there are public. We also check public GitHub commits, pull requests, code, READMEs and release files for integrations, independently of submissions. We may check public CurseForge releases and use CFWidget for metadata and project download totals during builds. Those totals do not identify players or measure active installations.</p>
+<p>Checks can process public account names, project IDs, repository links, versions and release evidence. We use these to verify support, avoid duplicate requests and keep the directory accurate. A project can be checked without being listed. A maintainer reviews listings before publication.</p>
+<p>Automated reviews report counts. Generic review notices can include project fingerprints for duplicate detection. These can be matched against known projects. The handoff artifact expires after one day. The public list of watched project IDs is time-limited. Published cards, links and downloadable data remain until corrected or removed. Git history, existing issue threads, notices and third-party copies can persist after removal.</p>
+<p><a href="#contact">Request a correction, removal or exclusion from future discovery</a>. We keep only the identifiers needed to honor an objection while discovery is operating, or until you ask us to reconsider.</p>
+</section>
+
+<section id="rights">
+<h2>Your choices and rights</h2>
+<p>Where the GDPR applies, we rely on legitimate interests in delivering and protecting the site, finding and verifying published integrations and answering requests (Article 6(1)(f)). Remembering your theme is optional and based on consent (Article 6(1)(a)). Withdrawal applies going forward. We process requests to meet applicable legal obligations under Article 6(1)(c).</p>
+<p><strong>You may object to processing based on legitimate interests for reasons relating to your situation.</strong> You can also ask for access, correction, erasure, restriction or portability where applicable. You may complain to a data protection authority, including one where you live or work. No automated decision with legal or similarly significant effects is made about you.</p>
+<p>Public information is available worldwide. GitHub and other service providers can process data outside your country, including in the United States. See <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub’s privacy statement</a> for its handling, retention and international transfer safeguards. You can <a href="#contact">ask the maintainer</a> about a specific source, recipient, retention period or safeguard.</p>
+</section>
+</main>
+<footer><a href="#contact">Private contact</a> <a href="index.html">Provider Studio</a> <a href="addons/index.html">Directory</a> <a href="https://github.com/simonjacknine/addongazette">Source on GitHub</a></footer>
+</body>
+</html>

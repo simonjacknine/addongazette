@@ -2,38 +2,72 @@
 <html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="Find verified addons for your WoW client, install Addon Gazette and read their patch notes in game.">
 <link rel="icon" href="data:image/png;base64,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">
 <title>Addon directory · Addon Gazette</title>
 <script>
-// Restore the theme before the first paint, even in the standalone HTML build.
+// Only an explicit "Remember" choice persists across visits. Do not treat
+// a theme from the old automatic-saving switch as permission to save again.
 (() => {
-    const key = "addongazette.studio.theme";
+    const key = "addongazette.rememberedTheme";
     const root = document.documentElement;
-    try {
-        if (localStorage.getItem(key) === "light") root.dataset.theme = "light";
-    } catch {
-        // Storage can be blocked for local files or by browser privacy settings.
+    const valid = value => value === "dark" || value === "light";
+    function read() {
+        try {
+            return localStorage.getItem(key);
+        } catch {
+            return null; // Storage can be blocked even in standalone HTML.
+        }
     }
+    let saved = read();
+    if (valid(saved)) root.dataset.theme = saved;
 
     document.addEventListener("DOMContentLoaded", () => {
         const toggle = document.getElementById("themeSwitch");
+        const remember = document.getElementById("rememberTheme");
+        const status = document.getElementById("themeStatus");
         function sync() {
             const dark = root.dataset.theme === "dark";
             toggle.setAttribute("aria-checked", String(dark));
             toggle.title = dark ? "Switch to light mode" : "Switch to dark mode";
+            remember.checked = valid(saved);
         }
-        sync();
+        function persist(enabled) {
+            try {
+                localStorage.removeItem("addongazette.studio.theme");
+                if (enabled) localStorage.setItem(key, root.dataset.theme);
+                else localStorage.removeItem(key);
+                saved = enabled ? root.dataset.theme : null;
+                status.textContent = enabled ? "Theme saved on this device." : "Saved theme cleared.";
+            } catch {
+                status.textContent = "Could not change saved preferences. Check your browser settings.";
+            }
+            sync();
+        }
         toggle.addEventListener("click", () => {
             root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
-            sync();
-            try {
-                localStorage.setItem(key, root.dataset.theme);
-            } catch {
-                // Keep the selection for the current page when storage is unavailable.
-            }
+            // Only the checkbox can opt in, including after a browser history restore.
+            saved = read();
+            if (valid(saved)) persist(true);
+            else sync();
         });
+        remember.addEventListener("change", () => persist(remember.checked));
+        document.getElementById("forgetTheme").addEventListener("click", () => persist(false));
+        // A withdrawal in another tab must also disable writes in this one.
+        function refresh() {
+            saved = read();
+            status.textContent = "";
+            sync();
+        }
+        window.addEventListener("storage", event => {
+            if (event.key === key || event.key === null) refresh();
+        });
+        window.addEventListener("pageshow", event => {
+            if (event.persisted) refresh();
+        });
+        sync();
     });
 })();
 
@@ -823,6 +857,16 @@ footer { gap:16px;font-size:14px;justify-content:center;padding:24px 0;border-to
     h1 { font-size:11.8vw }
     .intro p { font-size:16px }
 }
+.themePreference {
+    display:flex; flex-wrap:wrap; align-items:center; justify-content:center;
+    gap:6px 18px; padding:0 0 24px; color:var(--muted); font-size:14px;
+}
+.themePreference label { display:flex; align-items:center; gap:8px; min-height:42px; cursor:pointer }
+.themePreference input {
+    flex:none; width:16px; height:16px; min-height:0; margin:0; padding:0;
+    accent-color:var(--brass); cursor:pointer;
+}
+.themePreference button { background:none; border:none; color:var(--teal); padding:4px; font:inherit }
 </style>
 </head>
 <body>
@@ -915,7 +959,7 @@ footer { gap:16px;font-size:14px;justify-content:center;padding:24px 0;border-to
         <span class="clients">WoW Forever</span>
     </p>
     <div class="links">
-        <p class="download-count"><data value="6068952">6,068,952</data> CurseForge downloads</p>
+        <p class="download-count"><data value="6116105">6,116,105</data> CurseForge downloads</p>
         <a class="download" href="https://www.curseforge.com/wow/addons/skillup-forever/download/" aria-label="Download SkillUp Forever on CurseForge" title="Download SkillUp Forever on CurseForge"><svg aria-hidden="true"><use href="#download-icon"/></svg></a>
         <a class="project" href="https://www.curseforge.com/wow/addons/skillup-forever" aria-label="SkillUp Forever on CurseForge">CurseForge <svg aria-hidden="true"><use href="#external"/></svg></a>
         <details>
@@ -950,7 +994,7 @@ footer { gap:16px;font-size:14px;justify-content:center;padding:24px 0;border-to
         <span class="clients">WoW Forever</span>
     </p>
     <div class="links">
-        <p class="download-count"><data value="5280370">5,280,370</data> CurseForge downloads</p>
+        <p class="download-count"><data value="5290524">5,290,524</data> CurseForge downloads</p>
         <a class="download" href="https://www.curseforge.com/wow/addons/shortest-path-forever/download/" aria-label="Download Shortest Path Forever on CurseForge" title="Download Shortest Path Forever on CurseForge"><svg aria-hidden="true"><use href="#download-icon"/></svg></a>
         <a class="project" href="https://www.curseforge.com/wow/addons/shortest-path-forever" aria-label="Shortest Path Forever on CurseForge">CurseForge <svg aria-hidden="true"><use href="#external"/></svg></a>
         <details>
@@ -985,7 +1029,7 @@ footer { gap:16px;font-size:14px;justify-content:center;padding:24px 0;border-to
         <span class="clients">WoW Forever · Retail · Classic Era / Hardcore · Burning Crusade Classic Anniversary · Mists of Pandaria Classic</span>
     </p>
     <div class="links">
-        <p class="download-count"><data value="463877">463,877</data> CurseForge downloads</p>
+        <p class="download-count"><data value="469421">469,421</data> CurseForge downloads</p>
         <a class="download" href="https://www.curseforge.com/wow/addons/next/download/" aria-label="Download Next! on CurseForge" title="Download Next! on CurseForge"><svg aria-hidden="true"><use href="#download-icon"/></svg></a>
         <a class="project" href="https://www.curseforge.com/wow/addons/next" aria-label="Next! on CurseForge">CurseForge <svg aria-hidden="true"><use href="#external"/></svg></a>
         <details>
@@ -1020,7 +1064,7 @@ footer { gap:16px;font-size:14px;justify-content:center;padding:24px 0;border-to
         <span class="clients">WoW Forever</span>
     </p>
     <div class="links">
-        <p class="download-count"><data value="185074">185,074</data> CurseForge downloads</p>
+        <p class="download-count"><data value="185389">185,389</data> CurseForge downloads</p>
         <a class="download" href="https://www.curseforge.com/wow/addons/adventure-guide-forever/download/" aria-label="Download Adventure Guide Forever on CurseForge" title="Download Adventure Guide Forever on CurseForge"><svg aria-hidden="true"><use href="#download-icon"/></svg></a>
         <a class="project" href="https://www.curseforge.com/wow/addons/adventure-guide-forever" aria-label="Adventure Guide Forever on CurseForge">CurseForge <svg aria-hidden="true"><use href="#external"/></svg></a>
         <details>
@@ -1055,7 +1099,7 @@ footer { gap:16px;font-size:14px;justify-content:center;padding:24px 0;border-to
         <span class="clients">WoW Forever</span>
     </p>
     <div class="links">
-        <p class="download-count"><data value="46895">46,895</data> CurseForge downloads</p>
+        <p class="download-count"><data value="46925">46,925</data> CurseForge downloads</p>
         <a class="download" href="https://www.curseforge.com/wow/addons/tweaks-forever/download/" aria-label="Download Tweaks Forever on CurseForge" title="Download Tweaks Forever on CurseForge"><svg aria-hidden="true"><use href="#download-icon"/></svg></a>
         <a class="project" href="https://www.curseforge.com/wow/addons/tweaks-forever" aria-label="Tweaks Forever on CurseForge">CurseForge <svg aria-hidden="true"><use href="#external"/></svg></a>
         <details>
@@ -1160,7 +1204,7 @@ footer { gap:16px;font-size:14px;justify-content:center;padding:24px 0;border-to
         <span class="clients">WoW Forever</span>
     </p>
     <div class="links">
-        <p class="download-count"><data value="9197">9,197</data> CurseForge downloads</p>
+        <p class="download-count"><data value="9221">9,221</data> CurseForge downloads</p>
         <a class="download" href="https://www.curseforge.com/wow/addons/commissions-forever/download/" aria-label="Download Commissions Forever on CurseForge" title="Download Commissions Forever on CurseForge"><svg aria-hidden="true"><use href="#download-icon"/></svg></a>
         <a class="project" href="https://www.curseforge.com/wow/addons/commissions-forever" aria-label="Commissions Forever on CurseForge">CurseForge <svg aria-hidden="true"><use href="#external"/></svg></a>
         <details>
@@ -1195,7 +1239,7 @@ footer { gap:16px;font-size:14px;justify-content:center;padding:24px 0;border-to
         <span class="clients">WoW Forever</span>
     </p>
     <div class="links">
-        <p class="download-count"><data value="2908">2,908</data> CurseForge downloads</p>
+        <p class="download-count"><data value="5229">5,229</data> CurseForge downloads</p>
         <a class="download" href="https://www.curseforge.com/wow/addons/skycoat/download/" aria-label="Download Skycoat on CurseForge" title="Download Skycoat on CurseForge"><svg aria-hidden="true"><use href="#download-icon"/></svg></a>
         <a class="project" href="https://www.curseforge.com/wow/addons/skycoat" aria-label="Skycoat on CurseForge">CurseForge <svg aria-hidden="true"><use href="#external"/></svg></a>
         <details>
@@ -1265,7 +1309,7 @@ footer { gap:16px;font-size:14px;justify-content:center;padding:24px 0;border-to
         <span class="clients">WoW Forever</span>
     </p>
     <div class="links">
-        <p class="download-count"><data value="1984">1,984</data> CurseForge downloads</p>
+        <p class="download-count"><data value="2018">2,018</data> CurseForge downloads</p>
         <a class="download" href="https://www.curseforge.com/wow/addons/gathering-guide-forever/download/" aria-label="Download Gathering Guide Forever on CurseForge" title="Download Gathering Guide Forever on CurseForge"><svg aria-hidden="true"><use href="#download-icon"/></svg></a>
         <a class="project" href="https://www.curseforge.com/wow/addons/gathering-guide-forever" aria-label="Gathering Guide Forever on CurseForge">CurseForge <svg aria-hidden="true"><use href="#external"/></svg></a>
         <details>
@@ -1300,7 +1344,7 @@ footer { gap:16px;font-size:14px;justify-content:center;padding:24px 0;border-to
         <span class="clients">WoW Forever</span>
     </p>
     <div class="links">
-        <p class="download-count"><data value="1013">1,013</data> CurseForge downloads</p>
+        <p class="download-count"><data value="1018">1,018</data> CurseForge downloads</p>
         <a class="download" href="https://www.curseforge.com/wow/addons/vaedrins-forage-daylightui-plugin/download/" aria-label="Download Vaedrin&#x27;s Forage (DaylightUI Plugin) on CurseForge" title="Download Vaedrin&#x27;s Forage (DaylightUI Plugin) on CurseForge"><svg aria-hidden="true"><use href="#download-icon"/></svg></a>
         <a class="project" href="https://www.curseforge.com/wow/addons/vaedrins-forage-daylightui-plugin" aria-label="Vaedrin&#x27;s Forage (DaylightUI Plugin) on CurseForge">CurseForge <svg aria-hidden="true"><use href="#external"/></svg></a>
         <details>
@@ -1335,7 +1379,7 @@ footer { gap:16px;font-size:14px;justify-content:center;padding:24px 0;border-to
         <span class="clients">WoW Forever</span>
     </p>
     <div class="links">
-        <p class="download-count"><data value="903">903</data> CurseForge downloads</p>
+        <p class="download-count"><data value="908">908</data> CurseForge downloads</p>
         <a class="download" href="https://www.curseforge.com/wow/addons/gearlink-forever/download/" aria-label="Download Gearlink: Guild Craft &amp; Inspect on CurseForge" title="Download Gearlink: Guild Craft &amp; Inspect on CurseForge"><svg aria-hidden="true"><use href="#download-icon"/></svg></a>
         <a class="project" href="https://www.curseforge.com/wow/addons/gearlink-forever" aria-label="Gearlink: Guild Craft &amp; Inspect on CurseForge">CurseForge <svg aria-hidden="true"><use href="#external"/></svg></a>
         <details>
@@ -1370,7 +1414,7 @@ footer { gap:16px;font-size:14px;justify-content:center;padding:24px 0;border-to
         <span class="clients">WoW Forever</span>
     </p>
     <div class="links">
-        <p class="download-count"><data value="540">540</data> CurseForge downloads</p>
+        <p class="download-count"><data value="561">561</data> CurseForge downloads</p>
         <a class="download" href="https://www.curseforge.com/wow/addons/tygear/download/" aria-label="Download TyGear on CurseForge" title="Download TyGear on CurseForge"><svg aria-hidden="true"><use href="#download-icon"/></svg></a>
         <a class="project" href="https://www.curseforge.com/wow/addons/tygear" aria-label="TyGear on CurseForge">CurseForge <svg aria-hidden="true"><use href="#external"/></svg></a>
         <details>
@@ -1405,7 +1449,7 @@ footer { gap:16px;font-size:14px;justify-content:center;padding:24px 0;border-to
         <span class="clients">WoW Forever</span>
     </p>
     <div class="links">
-        <p class="download-count"><data value="377">377</data> CurseForge downloads</p>
+        <p class="download-count"><data value="398">398</data> CurseForge downloads</p>
         <a class="download" href="https://www.curseforge.com/wow/addons/vaedrins-cure-grid-daylightui-plugin/download/" aria-label="Download Vaedrin&#x27;s Cure Grid (DaylightUI Plugin) on CurseForge" title="Download Vaedrin&#x27;s Cure Grid (DaylightUI Plugin) on CurseForge"><svg aria-hidden="true"><use href="#download-icon"/></svg></a>
         <a class="project" href="https://www.curseforge.com/wow/addons/vaedrins-cure-grid-daylightui-plugin" aria-label="Vaedrin&#x27;s Cure Grid (DaylightUI Plugin) on CurseForge">CurseForge <svg aria-hidden="true"><use href="#external"/></svg></a>
         <details>
@@ -1440,7 +1484,7 @@ footer { gap:16px;font-size:14px;justify-content:center;padding:24px 0;border-to
         <span class="clients">WoW Forever</span>
     </p>
     <div class="links">
-        <p class="download-count"><data value="310">310</data> CurseForge downloads</p>
+        <p class="download-count"><data value="342">342</data> CurseForge downloads</p>
         <a class="download" href="https://www.curseforge.com/wow/addons/justlevel/download/" aria-label="Download JustLevel on CurseForge" title="Download JustLevel on CurseForge"><svg aria-hidden="true"><use href="#download-icon"/></svg></a>
         <a class="project" href="https://www.curseforge.com/wow/addons/justlevel" aria-label="JustLevel on CurseForge">CurseForge <svg aria-hidden="true"><use href="#external"/></svg></a>
         <details>
@@ -1475,7 +1519,7 @@ footer { gap:16px;font-size:14px;justify-content:center;padding:24px 0;border-to
         <span class="clients">WoW Forever</span>
     </p>
     <div class="links">
-        <p class="download-count"><data value="277">277</data> CurseForge downloads</p>
+        <p class="download-count"><data value="308">308</data> CurseForge downloads</p>
         <a class="download" href="https://www.curseforge.com/wow/addons/vaedrins-prices-daylightui-plugin/download/" aria-label="Download Vaedrin&#x27;s Prices (DaylightUI Plugin) on CurseForge" title="Download Vaedrin&#x27;s Prices (DaylightUI Plugin) on CurseForge"><svg aria-hidden="true"><use href="#download-icon"/></svg></a>
         <a class="project" href="https://www.curseforge.com/wow/addons/vaedrins-prices-daylightui-plugin" aria-label="Vaedrin&#x27;s Prices (DaylightUI Plugin) on CurseForge">CurseForge <svg aria-hidden="true"><use href="#external"/></svg></a>
         <details>
@@ -1510,7 +1554,7 @@ footer { gap:16px;font-size:14px;justify-content:center;padding:24px 0;border-to
         <span class="clients">WoW Forever</span>
     </p>
     <div class="links">
-        <p class="download-count"><data value="212">212</data> CurseForge downloads</p>
+        <p class="download-count"><data value="218">218</data> CurseForge downloads</p>
         <a class="download" href="https://www.curseforge.com/wow/addons/vaedrins-pocket-notes-daylightui-plugin/download/" aria-label="Download Vaedrin&#x27;s Pocket Notes (DaylightUI Plugin) on CurseForge" title="Download Vaedrin&#x27;s Pocket Notes (DaylightUI Plugin) on CurseForge"><svg aria-hidden="true"><use href="#download-icon"/></svg></a>
         <a class="project" href="https://www.curseforge.com/wow/addons/vaedrins-pocket-notes-daylightui-plugin" aria-label="Vaedrin&#x27;s Pocket Notes (DaylightUI Plugin) on CurseForge">CurseForge <svg aria-hidden="true"><use href="#external"/></svg></a>
         <details>
@@ -1545,7 +1589,7 @@ footer { gap:16px;font-size:14px;justify-content:center;padding:24px 0;border-to
         <span class="clients">WoW Forever</span>
     </p>
     <div class="links">
-        <p class="download-count"><data value="201">201</data> CurseForge downloads</p>
+        <p class="download-count"><data value="214">214</data> CurseForge downloads</p>
         <a class="download" href="https://www.curseforge.com/wow/addons/vaedrins-dungeon-map-daylightui-plugin/download/" aria-label="Download Vaedrin&#x27;s Dungeon Map (DaylightUI Plugin) on CurseForge" title="Download Vaedrin&#x27;s Dungeon Map (DaylightUI Plugin) on CurseForge"><svg aria-hidden="true"><use href="#download-icon"/></svg></a>
         <a class="project" href="https://www.curseforge.com/wow/addons/vaedrins-dungeon-map-daylightui-plugin" aria-label="Vaedrin&#x27;s Dungeon Map (DaylightUI Plugin) on CurseForge">CurseForge <svg aria-hidden="true"><use href="#external"/></svg></a>
         <details>
@@ -1580,7 +1624,7 @@ footer { gap:16px;font-size:14px;justify-content:center;padding:24px 0;border-to
         <span class="clients">WoW Forever · Retail · Classic Era / Hardcore · Burning Crusade Classic Anniversary · Mists of Pandaria Classic</span>
     </p>
     <div class="links">
-        <p class="download-count"><data value="122">122</data> CurseForge downloads</p>
+        <p class="download-count"><data value="126">126</data> CurseForge downloads</p>
         <a class="download" href="https://www.curseforge.com/wow/addons/inputmonitor/download/" aria-label="Download Input Monitor on CurseForge" title="Download Input Monitor on CurseForge"><svg aria-hidden="true"><use href="#download-icon"/></svg></a>
         <a class="project" href="https://www.curseforge.com/wow/addons/inputmonitor" aria-label="Input Monitor on CurseForge">CurseForge <svg aria-hidden="true"><use href="#external"/></svg></a>
         <details>
@@ -1615,7 +1659,7 @@ footer { gap:16px;font-size:14px;justify-content:center;padding:24px 0;border-to
         <span class="clients">WoW Forever</span>
     </p>
     <div class="links">
-        <p class="download-count"><data value="115">115</data> CurseForge downloads</p>
+        <p class="download-count"><data value="120">120</data> CurseForge downloads</p>
         <a class="download" href="https://www.curseforge.com/wow/addons/vaedrins-milestones-daylightui-plugin/download/" aria-label="Download Vaedrin&#x27;s Milestones (DaylightUI Plugin) on CurseForge" title="Download Vaedrin&#x27;s Milestones (DaylightUI Plugin) on CurseForge"><svg aria-hidden="true"><use href="#download-icon"/></svg></a>
         <a class="project" href="https://www.curseforge.com/wow/addons/vaedrins-milestones-daylightui-plugin" aria-label="Vaedrin&#x27;s Milestones (DaylightUI Plugin) on CurseForge">CurseForge <svg aria-hidden="true"><use href="#external"/></svg></a>
         <details>
@@ -1694,13 +1738,18 @@ footer { gap:16px;font-size:14px;justify-content:center;padding:24px 0;border-to
     <section class="numbers">
         <h2>About these numbers</h2>
         <p>“Verified since” marks the first release we checked for the project. Open Details for each client's version and date.</p>
-        <p><strong>12,098,705</strong> lifetime CurseForge downloads across all versions and clients of the listed verified addons, including downloads before Gazette support. This total cannot tell us how many players use Gazette. Checked 30 Dec 2026 UTC.</p>
+        <p><strong>12,164,423</strong> lifetime CurseForge downloads across all versions and clients of the listed verified addons, including downloads before Gazette support. This total cannot tell us how many players use Gazette. Checked 30 Dec 2026 UTC.</p>
     </section>
     <footer>
         <a href="https://github.com/simonjacknine/addongazette/blob/main/docs/DIRECTORY.md#verification">How we verify integrations</a>
-        <span>Addon Gazette 1.5.2 · API v1.1</span>
+        <a href="../privacy.html">Privacy &amp; private contact</a>
         <a href="addons.json" download>Directory data</a>
     </footer>
+    <div class="themePreference">
+        <label><input id="rememberTheme" type="checkbox" autocomplete="off"> Remember theme on this device</label>
+        <button type="button" id="forgetTheme">Clear saved theme</button>
+        <small id="themeStatus" role="status"></small>
+    </div>
 </main>
 <script>
 "use strict";

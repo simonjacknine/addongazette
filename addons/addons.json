@@ -205,6 +205,29 @@
       "fileId": 10366362
     },
     {
+      "projectId": 1705879,
+      "slug": "legacy-forever",
+      "name": "Legacy Forever",
+      "folder": "LegacyForever",
+      "category": "Achievements",
+      "description": "Find unfinished Legacy challenges on the world map and track the ones you choose.",
+      "flavor": "WoW Forever",
+      "status": "verified",
+      "checkedOn": "2027-01-01",
+      "version": "2.5.38",
+      "fileId": 10740438,
+      "github": {
+        "repository": "cjber/legacy-forever",
+        "tag": "v2.5.38",
+        "asset": "LegacyForever-v2.5.38-forever.zip",
+        "digest": "sha256:753c23d739c875e6b1f6b445d537ebc3aa2a7e80386c66bbb879d79505cfbf69"
+      },
+      "image": {
+        "source": "https://raw.githubusercontent.com/cjber/legacy-forever/9bc1a3de5023fc2d1ef48d16906e2d9ce9256853/media/icon-400.png",
+        "sha256": "b2ce5d0a1115892c296bfb1d1aecb88907d196e633bbfe82fc14bf49b05d370a"
+      }
+    },
+    {
       "projectId": 1709717,
       "slug": "next",
       "name": "Next!",

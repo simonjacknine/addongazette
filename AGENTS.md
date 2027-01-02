@@ -65,3 +65,7 @@ exist, including when resuming a draft for publication.
 
 Report the editor's verdict to the maintainer only. Keep review comments out
 of public notes. Flag unsupported claims and omit purely internal changes.
+
+## JackNine development workflow
+
+Apply the versioned [JackNine Development Standard](docs/DEVELOPMENT_WORKFLOW.md) on every task, including when Superpowers is unavailable. Follow existing project-specific checks and release instructions. Default to **local iteration** on a scoped branch/worktree: implement, test, prepare local test artifacts and keep local checkpoints/commits as appropriate. Do not push, open a PR or request a remote review merely because a task or chat turn is finished. **GitHub delivery** begins only on explicit maintainer handover for the scoped work, including a task explicitly requested through PR/merge. Feedback or local acceptance alone is not handover. Audit the entire outgoing history and current diff before pushing. AI may merge only after authorized handover, authenticated Codex Code Review of the exact current PR head without unresolved blocking findings, all required checks passing, and no required in-game/manual test or other human approval outstanding. Recheck after changes; never bypass protections. Do not publish, tag or upload a release without explicit maintainer authorization. Keep private captures, credentials and unrelated local data out of Git and release artifacts.
